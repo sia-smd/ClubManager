@@ -1,0 +1,91 @@
+window.PoolApi = (function () {
+    async function post(url, data) {
+        const res = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify({ type: "success", data: data ?? {} })
+        });
+        return await res.json();
+    }
+
+    function isSuccess(result) {
+        return result && result.type === "success";
+    }
+
+    function getMessage(result, fallback) {
+        return (result && result.message) || fallback || "خطای نامشخص";
+    }
+
+    function showAlert(el, message) {
+        if (!el) return;
+        el.textContent = message;
+        el.classList.remove("d-none", "alert-success");
+        el.classList.add("alert-danger");
+    }
+
+    function hideAlert(el) {
+        if (!el) return;
+        el.classList.add("d-none");
+    }
+
+    function statusBadge(isActive) {
+        return isActive
+            ? '<span class="badge bg-success">فعال</span>'
+            : '<span class="badge bg-secondary">غیرفعال</span>';
+    }
+
+    function formatDate(value) {
+        if (!value) return "—";
+        const d = new Date(value);
+        if (isNaN(d.getTime())) return "—";
+        return d.toLocaleDateString("fa-IR");
+    }
+
+    function toDateTimeLocal(value) {
+        if (!value) return "";
+        const d = new Date(value);
+        if (isNaN(d.getTime())) return "";
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function fromDateTimeLocal(value) {
+        if (!value) return null;
+        return new Date(value).toISOString();
+    }
+
+    function escapeHtml(text) {
+        if (text == null) return "";
+        const div = document.createElement("div");
+        div.textContent = String(text);
+        return div.innerHTML;
+    }
+
+    function editButton(item) {
+        const encoded = encodeURIComponent(JSON.stringify(item));
+        return `<button type="button" class="btn btn-sm btn-outline-primary btn-edit" data-item="${encoded}" title="ویرایش">
+            <i class="bi bi-pencil"></i></button>`;
+    }
+
+    function parseEditItem(btn) {
+        return JSON.parse(decodeURIComponent(btn.getAttribute("data-item")));
+    }
+
+    return {
+        post,
+        isSuccess,
+        getMessage,
+        showAlert,
+        hideAlert,
+        statusBadge,
+        formatDate,
+        toDateTimeLocal,
+        fromDateTimeLocal,
+        escapeHtml,
+        editButton,
+        parseEditItem
+    };
+})();

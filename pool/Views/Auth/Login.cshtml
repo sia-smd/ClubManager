@@ -1,0 +1,89 @@
+﻿@{
+    ViewData["Title"] = "ورود به سیستم";
+    Layout = "_LoginLayout";
+}
+
+<div class="login-wrapper">
+    <div class="login-card">
+        <div class="login-header">
+            <div class="login-logo">
+                <i class="bi bi-water"></i>
+            </div>
+            <h1>مدیریت باشگاه</h1>
+            <p>ورود به پنل کاربری</p>
+        </div>
+
+        <form id="loginForm" class="login-form" novalidate>
+            <div class="mb-3">
+                <label for="username" class="form-label">نام کاربری</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-person"></i></span>
+                    <input type="text" id="username" name="username" class="form-control" placeholder="نام کاربری خود را وارد کنید" required autocomplete="username" />
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label for="password" class="form-label">رمز عبور</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                    <input type="password" id="password" name="password" class="form-control" placeholder="رمز عبور" required autocomplete="current-password" />
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-login w-100" id="loginBtn">
+                <i class="bi bi-box-arrow-in-left"></i>
+                ورود
+            </button>
+        </form>
+
+        <div id="loginAlert" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const form = document.getElementById("loginForm");
+    const alertBox = document.getElementById("loginAlert");
+    const btn = document.getElementById("loginBtn");
+
+    form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        alertBox.classList.add("d-none");
+
+        const username = document.getElementById("username").value.trim();
+        const password = document.getElementById("password").value;
+
+        const payload = {
+            type: "success",
+            data: { username, password }
+        };
+
+        btn.disabled = true;
+        try {
+            const res = await fetch("@Url.Action("Login", "Auth")", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await res.json();
+
+            if (result.type === "success") {
+                const url = result.data?.redirectUrl || "/Home/Index";
+                window.location.href = url;
+                return;
+            }
+
+            alertBox.textContent = result.message || "خطا در ورود";
+            alertBox.classList.remove("d-none");
+        } catch {
+            alertBox.textContent = "خطا در ارتباط با سرور";
+            alertBox.classList.remove("d-none");
+        } finally {
+            btn.disabled = false;
+        }
+    });
+})();
+</script>
+}

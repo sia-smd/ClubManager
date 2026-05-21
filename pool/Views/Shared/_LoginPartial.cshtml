@@ -1,0 +1,16 @@
+﻿@inject IHttpContextAccessor HttpContextAccessor
+
+<ul class="navbar-nav ms-auto">
+    <!-- ms-auto باعث میشه به راست بره -->
+    @if (HttpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated ?? false)
+    {
+        <li class="nav-item d-flex align-items-center">
+            <span class="nav-link text-dark text-center me-3">
+                کاربر: <strong>@HttpContextAccessor.HttpContext.User.Identity.Name</strong>
+            </span>
+            <form class="d-inline" asp-controller="Auth" asp-action="Logout" method="post">
+                <button type="submit" class="btn btn-danger btn-sm">خروج</button>
+            </form>
+        </li>
+    }
+</ul>

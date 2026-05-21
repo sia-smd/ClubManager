@@ -1,0 +1,39 @@
+@{
+    ViewData["Title"] = "داشبورد مدیر";
+}
+
+<div class="row g-3">
+    <div class="col-12">
+        <div class="panel-card panel-card-primary">
+            <div class="panel-card-icon"><i class="bi bi-shield-check"></i></div>
+            <div>
+                <h2 class="h5 mb-1">سلام، @ViewData["DisplayName"]</h2>
+                <p class="mb-0 text-muted">پنل مدیریت — دسترسی کامل به تنظیمات و گزارشات</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="stat-card">
+            <span class="stat-label">نقش</span>
+            <span class="stat-value">مدیر سیستم</span>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="stat-card">
+            <span class="stat-label">وضعیت</span>
+            <span class="stat-value text-success">فعال</span>
+        </div>
+    </div>
+    <div class="col-12">
+        <div class="stat-card">
+            <span class="stat-label mb-2 d-block">تعاریف پایه</span>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-controller="PaidType" asp-action="Index" class="btn btn-outline-primary btn-sm">روش پرداخت</a>
+                <a asp-controller="Bank" asp-action="Index" class="btn btn-outline-primary btn-sm">بانک‌ها</a>
+                <a asp-controller="TypeService" asp-action="Index" class="btn btn-outline-primary btn-sm">مدل پکیج</a>
+                <a asp-controller="DiscountSite" asp-action="Index" class="btn btn-outline-primary btn-sm">سایت تخفیفی</a>
+            </div>
+        </div>
+    </div>
+</div>

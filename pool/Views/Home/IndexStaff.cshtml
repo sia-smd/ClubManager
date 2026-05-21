@@ -1,0 +1,29 @@
+@{
+    ViewData["Title"] = "داشبورد";
+    var role = ViewData["RoleName"]?.ToString() ?? "کاربر";
+}
+
+<div class="row g-3">
+    <div class="col-12">
+        <div class="panel-card">
+            <div class="panel-card-icon"><i class="bi bi-person-workspace"></i></div>
+            <div>
+                <h2 class="h5 mb-1">سلام، @ViewData["DisplayName"]</h2>
+                <p class="mb-0 text-muted">نقش شما: <strong>@role</strong></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-6">
+        <div class="stat-card">
+            <span class="stat-label">دسترسی</span>
+            <span class="stat-value">پرسنل / اپراتور</span>
+        </div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="stat-card">
+            <span class="stat-label">گزارشات</span>
+            <span class="stat-value">از منوی کناری</span>
+        </div>
+    </div>
+</div>

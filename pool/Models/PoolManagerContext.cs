@@ -1,0 +1,207 @@
+﻿using System;
+using System.Collections.Generic;
+using Microsoft.EntityFrameworkCore;
+
+namespace pool.Models;
+
+public partial class PoolManagerContext : DbContext
+{
+    public PoolManagerContext()
+    {
+    }
+
+    public PoolManagerContext(DbContextOptions<PoolManagerContext> options)
+        : base(options)
+    {
+    }
+
+    public virtual DbSet<Bank> Banks { get; set; }
+
+    public virtual DbSet<BuffetItem> BuffetItems { get; set; }
+
+    public virtual DbSet<Chart> Charts { get; set; }
+
+    public virtual DbSet<Company> Companies { get; set; }
+
+    public virtual DbSet<CompanyService> CompanyServices { get; set; }
+
+    public virtual DbSet<Credit> Credits { get; set; }
+
+    public virtual DbSet<CreditDetail> CreditDetails { get; set; }
+
+    public virtual DbSet<DiscountSite> DiscountSites { get; set; }
+
+    public virtual DbSet<Message> Messages { get; set; }
+
+    public virtual DbSet<PaidType> PaidTypes { get; set; }
+
+    public virtual DbSet<Role> Roles { get; set; }
+
+    public virtual DbSet<TypeService> TypeServices { get; set; }
+
+    public virtual DbSet<Unit> Units { get; set; }
+
+    public virtual DbSet<User> Users { get; set; }
+
+    public virtual DbSet<UserCompany> UserCompanies { get; set; }
+
+    public virtual DbSet<UserCompanyService> UserCompanyServices { get; set; }
+
+    public virtual DbSet<UserOridinaryCompany> UserOridinaryCompanies { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Bank>(entity =>
+        {
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+        });
+
+        modelBuilder.Entity<BuffetItem>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__BuffetIt__3214EC0766FBE1AA");
+
+            entity.Property(e => e.CreateDate).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.MinStockQuantity).HasDefaultValue(0);
+
+            entity.HasOne(d => d.Company).WithMany(p => p.BuffetItems)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BuffetItems_Company");
+        });
+
+        modelBuilder.Entity<Chart>(entity =>
+        {
+            entity.Property(e => e.ChartPercent).HasDefaultValue(1.00m);
+        });
+
+        modelBuilder.Entity<Company>(entity =>
+        {
+            entity.Property(e => e.CreateDate).HasDefaultValueSql("(getdate())");
+        });
+
+        modelBuilder.Entity<CompanyService>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__CompanyS__C51BB00AA97447B2");
+
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+
+            entity.HasOne(d => d.Company).WithMany(p => p.CompanyServices)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CompanyServices_Company");
+        });
+
+        modelBuilder.Entity<Credit>(entity =>
+        {
+            entity.HasOne(d => d.Bank).WithMany(p => p.Credits).HasConstraintName("FK_Credit_Bank");
+
+            entity.HasOne(d => d.CompanyService).WithMany(p => p.Credits).HasConstraintName("FK_Credit_CompanyServices");
+
+            entity.HasOne(d => d.DiscountSite).WithMany(p => p.Credits).HasConstraintName("FK_Credit_DiscountSites");
+
+            entity.HasOne(d => d.PaidType).WithMany(p => p.Credits).HasConstraintName("FK_Credit_PaidType");
+
+            entity.HasOne(d => d.Type).WithMany(p => p.Credits).HasConstraintName("FK_Credit_TypeService");
+        });
+
+        modelBuilder.Entity<CreditDetail>(entity =>
+        {
+            entity.HasOne(d => d.BuffetItem).WithMany(p => p.CreditDetails)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CreditDetail_BuffetItems");
+
+            entity.HasOne(d => d.Credit).WithMany(p => p.CreditDetails)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CreditDetail_Credit");
+        });
+
+        modelBuilder.Entity<DiscountSite>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Discount__B9DCB963285E31DE");
+        });
+
+        modelBuilder.Entity<Message>(entity =>
+        {
+            entity.Property(e => e.CreationDate).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+        });
+
+        modelBuilder.Entity<PaidType>(entity =>
+        {
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+        });
+
+        modelBuilder.Entity<Role>(entity =>
+        {
+            entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<TypeService>(entity =>
+        {
+            entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<Unit>(entity =>
+        {
+            entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.CreateDate).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+        });
+
+        modelBuilder.Entity<UserCompany>(entity =>
+        {
+            entity.Property(e => e.CreateDate).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+
+            entity.HasOne(d => d.Role).WithMany(p => p.UserCompanies)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserCompany_Roles");
+
+            entity.HasOne(d => d.Unit).WithMany(p => p.UserCompanies)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserCompany_Units");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserCompanies)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserCompany_Users");
+        });
+
+        modelBuilder.Entity<UserCompanyService>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__UserComp__3214EC076795F75A");
+
+            entity.Property(e => e.PaymentStatus).HasDefaultValue("Paid");
+            entity.Property(e => e.PurchaseDate).HasDefaultValueSql("(getdate())");
+
+            entity.HasOne(d => d.CompanyService).WithMany(p => p.UserCompanyServices)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserCompanyServices_CompanyServices");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserCompanyServices).HasConstraintName("FK_UserCompanyServices_Users");
+        });
+
+        modelBuilder.Entity<UserOridinaryCompany>(entity =>
+        {
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+
+            entity.HasOne(d => d.Chart).WithMany(p => p.UserOridinaryCompanies).HasConstraintName("FK_UserOridinaryCompany_Chart");
+
+            entity.HasOne(d => d.Company).WithMany(p => p.UserOridinaryCompanies)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserOridinaryCompany_Company");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserOridinaryCompanies)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserOridinaryCompany_Users");
+        });
+
+        OnModelCreatingPartial(modelBuilder);
+    }
+
+    partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
+}

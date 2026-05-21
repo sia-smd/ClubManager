@@ -1,0 +1,74 @@
+@{
+    ViewData["Title"] = "بانک‌ها";
+}
+
+<partial name="_PageToolbar" />
+
+<div class="admin-card">
+    <div class="table-responsive">
+        <table class="table table-hover admin-table mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>نام بانک</th>
+                    <th>نام کاربری</th>
+                    <th>وضعیت</th>
+                    <th class="text-center" style="width:70px">ویرایش</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="5" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="formModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">افزودن بانک</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="dataForm">
+                <input type="hidden" id="recordId" value="0" />
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="bankName">نام بانک</label>
+                            <input type="text" class="form-control" id="bankName" required maxlength="50" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="username">نام کاربری</label>
+                            <input type="text" class="form-control" id="username" maxlength="50" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="apiKey">کلید API</label>
+                            <input type="text" class="form-control" id="apiKey" maxlength="50" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="securityCode">کد امنیتی</label>
+                            <input type="text" class="form-control" id="securityCode" maxlength="50" />
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="isActive" checked />
+                                <label class="form-check-label" for="isActive">فعال</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="formAlert" class="alert alert-danger d-none mt-3 mb-0"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-primary" id="btnSave">ذخیره</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/bank.js" asp-append-version="true"></script>
+}

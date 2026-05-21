@@ -1,0 +1,238 @@
+﻿@{
+    ViewData["Title"] = "Error - خطا";
+}
+
+<head>
+   
+    <title>@ViewData["Title"]</title>
+
+    <style>
+        /* تعریف keyframes */
+        @@keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @@keyframes pulse {
+            0% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.05);
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        @@keyframes shake {
+            0%, 100% {
+                transform: translateX(0);
+            }
+
+            10%, 30%, 50%, 70%, 90% {
+                transform: translateX(-5px);
+            }
+
+            20%, 40%, 60%, 80% {
+                transform: translateX(5px);
+            }
+        }
+        .error-card {
+            background: white;
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        .error-header {
+            background: linear-gradient(135deg, #ff4757, #ff6b6b);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .error-icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+            animation: pulse 2s infinite;
+        }
+
+        .error-body {
+            padding: 40px 30px;
+        }
+
+        .error-title {
+            color: #2f3542;
+            font-weight: 700;
+            margin-bottom: 15px;
+            font-size: 1.8rem;
+        }
+
+        .error-subtitle {
+            color: #747d8c;
+            font-size: 1.1rem;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .error-details {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 25px 0;
+            border-right: 4px solid #ff4757;
+        }
+
+        .error-actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 30px;
+        }
+        .error-code {
+            background: #2f3542;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 25px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+
+        .technical-info {
+            background: #fff9f9;
+            border: 1px solid #ffe0e0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .shake {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        /* RTL adjustments */
+        .rtl-text {
+            text-align: right;
+            direction: rtl;
+        }
+
+        /* Responsive adjustments */
+        @@media (max-width: 768px) {
+            .error-card {
+                margin: 10px;
+            }
+
+            .error-body {
+                padding: 30px 20px;
+            }
+
+            .error-actions {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .btn-primary, .btn-outline-secondary {
+                width: 100%;
+                max-width: 250px;
+            }
+        }
+
+        @@media (max-width: 576px) {
+            .error-header {
+                padding: 20px;
+            }
+
+            .error-icon {
+                font-size: 3rem;
+            }
+
+            .error-title {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-md-8 col-lg-6">
+                <div class="card error-card">
+                    <!-- Header -->
+                    <div class="error-header">
+                        <i class="bi bi-exclamation-triangle error-icon"></i>
+                        <h1 class="h2 mb-0">خطای سیستم</h1>
+                        <p class="mb-0 opacity-75">System Error</p>
+                    </div>
+
+                    <!-- Body -->
+                    <div class="error-body rtl-text">
+                        <!-- Error Code -->
+                        <div class="text-center mb-4">
+                            <span class="error-code">کد خطا: 500</span>
+                        </div>
+
+                        <!-- Main Message -->
+                        <h2 class="error-title text-center">متأسفانه مشکلی در سیستم رخ داده است</h2>
+                        <p class="error-subtitle text-center">
+                            سیستم با خطای داخلی مواجه شده است. لطفاً چند دقیقه دیگر مجدداً تلاش کنید
+                            یا در صورت تکرار خطا با پشتیبانی فنی تماس بگیرید.
+                        </p>
+
+                        <!-- English Message -->
+                        <div class="text-center mb-4">
+                            <p class="text-muted english-text">
+                                The system encountered an internal error. Please try again in a few minutes
+                                or contact technical support if the problem persists.
+                            </p>
+                        </div>
+
+                     
+
+                        <!-- Action Buttons -->
+                        <div class="error-actions">
+                            <button class="btn btn-primary" onclick="window.location.href='/'">
+                                <i class="bi bi-house-door me-2"></i>
+                                بازگشت به صفحه اصلی
+                            </button>
+
+                            <button class="btn btn-outline-secondary" onclick="history.back()">
+                                <i class="bi bi-arrow-right me-2"></i>
+                                بازگشت به صفحه قبل
+                            </button>
+
+                           
+                        </div>
+
+                        <!-- Support Contact -->
+                        <div class="text-center mt-4 pt-3 border-top">
+                            <p class="text-muted small">
+                                <i class="bi bi-telephone me-2"></i>
+                                پشتیبانی فنی:
+                                <a href="tel:+982100000000" class="text-decoration-none">۰۲۱-۰۰۰۰۰۰۰۰</a>
+                                |
+                                <a href="mailto:support@example.com" class="text-decoration-none">support@example.com</a>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+

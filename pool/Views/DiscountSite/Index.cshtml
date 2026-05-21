@@ -1,0 +1,74 @@
+@{
+    ViewData["Title"] = "سایت‌های تخفیفی";
+}
+
+<partial name="_PageToolbar" />
+
+<div class="admin-card">
+    <div class="table-responsive">
+        <table class="table table-hover admin-table mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>نام سایت</th>
+                    <th>درصد</th>
+                    <th>از</th>
+                    <th>تا</th>
+                    <th>وضعیت</th>
+                    <th class="text-center" style="width:70px">ویرایش</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="formModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">افزودن سایت تخفیفی</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="dataForm">
+                <input type="hidden" id="recordId" value="0" />
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="siteName">نام سایت</label>
+                            <input type="text" class="form-control" id="siteName" required maxlength="100" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="discountPercent">درصد تخفیف</label>
+                            <input type="number" class="form-control" id="discountPercent" min="0" max="100" step="0.01" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="startDate">از تاریخ</label>
+                            <input type="datetime-local" class="form-control" id="startDate" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="endDate">تا تاریخ</label>
+                            <input type="datetime-local" class="form-control" id="endDate" />
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="isActive" checked />
+                                <label class="form-check-label" for="isActive">فعال</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="formAlert" class="alert alert-danger d-none mt-3 mb-0"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-primary" id="btnSave">ذخیره</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/discountsite.js" asp-append-version="true"></script>
+}
