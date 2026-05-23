@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using pool.Helper;
 using pool.Models;
 using pool.Models.Dtos.Admin;
 using pool.Services;
@@ -19,17 +20,12 @@ public class PaidTypeController : BaseController
     [HttpGet]
     public IActionResult Index() => TryView(() => View());
 
-    private int? GetCompanyIdFromClaims()
-    {
-        var value = User.FindFirst("CompanyId")?.Value;
-        return int.TryParse(value, out var id) ? id : null;
-    }
-
     [HttpPost]
     public Task<IActionResult> List([FromBody] ApiResult<ListRequestDto>? input) =>
         TryApiAsync<List<PaidTypeDto>>(async () =>
         {
-            var list = await _service.GetListAsync(input?.Data?.ActiveOnly ?? false);
+            var companyId = this.RequireCompanyId();
+            var list = await _service.GetListAsync(companyId, input?.Data?.ActiveOnly ?? false);
             return ApiSuccessResult<List<PaidTypeDto>>.Create(list, title: "موفق");
         });
 
@@ -41,17 +37,11 @@ public class PaidTypeController : BaseController
             if (dto is null || string.IsNullOrWhiteSpace(dto.PaidTypeName))
                 return ApiFailedResult<PaidTypeDto>.Create("نام روش پرداخت الزامی است");
 
-            if (dto.CompanyId <= 0)
-            {
-                var companyId = GetCompanyIdFromClaims();
-                if (companyId is null or <= 0)
-                    return ApiFailedResult<PaidTypeDto>.Create("شناسه شرکت الزامی است");
-                dto.CompanyId = companyId.Value;
-            }
+            var companyId = this.RequireCompanyId();
 
             try
             {
-                var created = await _service.CreateAsync(dto);
+                var created = await _service.CreateAsync(dto, companyId);
                 return ApiSuccessResult<PaidTypeDto>.Create(created, title: "موفق", message: "روش پرداخت ثبت شد");
             }
             catch (Exception ex)
@@ -67,9 +57,12 @@ public class PaidTypeController : BaseController
             var dto = input?.Data;
             if (dto is null || dto.Id <= 0 || string.IsNullOrWhiteSpace(dto.PaidTypeName))
                 return ApiFailedResult<PaidTypeDto>.Create("اطلاعات نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+
             try
             {
-                var updated = await _service.UpdateAsync(dto);
+                var updated = await _service.UpdateAsync(dto, companyId);
                 return ApiSuccessResult<PaidTypeDto>.Create(updated, title: "موفق", message: "روش پرداخت ویرایش شد");
             }
             catch (Exception ex)

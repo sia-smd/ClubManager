@@ -10,7 +10,7 @@
 
 <nav class="sidebar-nav">
     <a class="sidebar-link @(IsActive("Home", "Index") ? "active" : "")"
-       asp-controller="Home" asp-action="Index">
+       href="@Url.Action("Index", "Home")">
         <i class="bi bi-speedometer2"></i>
         <span>داشبورد</span>
     </a>
@@ -20,29 +20,29 @@
         <div class="sidebar-section-title">تعاریف پایه</div>
 
         <a class="sidebar-link @(IsActive("PaidType", "Index") ? "active" : "")"
-           asp-controller="PaidType" asp-action="Index">
+           href="@Url.Action("Index", "PaidType")">
             <i class="bi bi-credit-card"></i>
             <span>روش پرداخت</span>
         </a>
         <a class="sidebar-link @(IsActive("Bank", "Index") ? "active" : "")"
-           asp-controller="Bank" asp-action="Index">
+           href="@Url.Action("Index", "Bank")">
             <i class="bi bi-bank"></i>
             <span>بانک‌ها</span>
         </a>
         <a class="sidebar-link @(IsActive("TypeService", "Index") ? "active" : "")"
-           asp-controller="TypeService" asp-action="Index">
+           href="@Url.Action("Index", "TypeService")">
             <i class="bi bi-box-seam"></i>
             <span>مدل پکیج</span>
         </a>
         <a class="sidebar-link @(IsActive("DiscountSite", "Index") ? "active" : "")"
-           asp-controller="DiscountSite" asp-action="Index">
+           href="@Url.Action("Index", "DiscountSite")">
             <i class="bi bi-percent"></i>
             <span>سایت تخفیفی</span>
         </a>
     }
 
     <a class="sidebar-link @(IsActive("Home", "Reports") ? "active" : "")"
-       asp-controller="Home" asp-action="Reports">
+       href="@Url.Action("Reports", "Home")">
         <i class="bi bi-bar-chart-line"></i>
         <span>گزارشات</span>
     </a>

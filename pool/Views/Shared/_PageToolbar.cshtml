@@ -1,10 +1,17 @@
+
+<h1>TEST TOOLBAR</h1>
+
 <div class="admin-toolbar">
-    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">
+    <a href="@Url.Action("Index", "Home")" class="btn btn-outline-secondary">
         <i class="bi bi-speedometer2"></i>
-        <span class="d-none d-sm-inline">داشبورد</span>
+        <span >داشبورد</span>
     </a>
-    <button type="button" class="btn btn-primary" id="btnAdd">
+    <button type="button"
+            class="btn btn-primary"
+            id="btnAdd"
+            data-bs-toggle="modal"
+            data-bs-target="#formModal">
         <i class="bi bi-plus-lg"></i>
-        افزودن
+        افزودن رکورد جدید
     </button>
 </div>

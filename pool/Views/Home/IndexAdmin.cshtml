@@ -29,10 +29,10 @@
         <div class="stat-card">
             <span class="stat-label mb-2 d-block">تعاریف پایه</span>
             <div class="d-flex flex-wrap gap-2">
-                <a asp-controller="PaidType" asp-action="Index" class="btn btn-outline-primary btn-sm">روش پرداخت</a>
-                <a asp-controller="Bank" asp-action="Index" class="btn btn-outline-primary btn-sm">بانک‌ها</a>
-                <a asp-controller="TypeService" asp-action="Index" class="btn btn-outline-primary btn-sm">مدل پکیج</a>
-                <a asp-controller="DiscountSite" asp-action="Index" class="btn btn-outline-primary btn-sm">سایت تخفیفی</a>
+                <a href="@Url.Action("Index", "PaidType")" class="btn btn-outline-primary btn-sm">روش پرداخت</a>
+                <a href="@Url.Action("Index", "Bank")" class="btn btn-outline-primary btn-sm">بانک‌ها</a>
+                <a href="@Url.Action("Index", "TypeService")" class="btn btn-outline-primary btn-sm">مدل پکیج</a>
+                <a href="@Url.Action("Index", "DiscountSite")" class="btn btn-outline-primary btn-sm">سایت تخفیفی</a>
             </div>
         </div>
     </div>

@@ -54,9 +54,9 @@ public class BankService
         var entity = new Bank
         {
             BankName = dto.BankName.Trim(),
-            ApiKey = dto.ApiKey,
-            SecurityCode = dto.SecurityCode,
-            Username = dto.Username,
+            ApiKey = dto.ApiKey??"",
+            SecurityCode = dto.SecurityCode ?? "",
+            Username = dto.Username ?? "",
             IsActive = dto.IsActive
         };
         _db.Banks.Add(entity);

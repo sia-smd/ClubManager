@@ -16,8 +16,8 @@ public class HomeController : BaseController
     public IActionResult Index() =>
         TryView(() =>
         {
-            var role = User.FindFirst("UserRole")?.Value ?? "Member";
-            var displayName = User.FindFirst("DisplayName")?.Value ?? User.Identity?.Name ?? "کاربر";
+            var role = User.GetUserRole() ?? "Member";
+            var displayName = User.GetDisplayName() ?? "کاربر";
 
             ViewData["RoleName"] = role;
             ViewData["DisplayName"] = displayName;
@@ -33,7 +33,7 @@ public class HomeController : BaseController
     public IActionResult Reports() =>
         TryView(() =>
         {
-            ViewData["RoleName"] = User.FindFirst("UserRole")?.Value ?? "Member";
+            ViewData["RoleName"] = User.GetUserRole() ?? "Member";
             return View();
         });
 
@@ -45,8 +45,8 @@ public class HomeController : BaseController
     public Task<IActionResult> DashboardInfo() =>
         TryApiAsync(() =>
         {
-            var role = User.FindFirst("UserRole")?.Value ?? "Member";
-            var displayName = User.FindFirst("DisplayName")?.Value ?? User.Identity?.Name ?? "کاربر";
+            var role = User.GetUserRole() ?? "Member";
+            var displayName = User.GetDisplayName() ?? "کاربر";
 
             var data = new
             {

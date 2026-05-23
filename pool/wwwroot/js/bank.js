@@ -3,7 +3,8 @@
     const tableBody = document.getElementById("tableBody");
     const form = document.getElementById("dataForm");
     const modalEl = document.getElementById("formModal");
-    const modal = modalEl ? new bootstrap.Modal(modalEl) : null;
+    const modal = modalEl ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
+    const btnAdd = document.getElementById("btnAdd");
     const formAlert = document.getElementById("formAlert");
     const modalTitle = document.getElementById("modalTitle");
     const recordId = document.getElementById("recordId");
@@ -56,7 +57,12 @@
         modal?.show();
     }
 
-    document.getElementById("btnAdd")?.addEventListener("click", () => openModal("add", null));
+    if (btnAdd) {
+        btnAdd.addEventListener("click", function (e) {
+            e.preventDefault();
+            openModal("add", null);
+        });
+    }
 
     form.addEventListener("submit", async function (e) {
         e.preventDefault();

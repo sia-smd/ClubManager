@@ -13,9 +13,9 @@ public class PaidTypeService
         _db = db;
     }
 
-    public async Task<List<PaidTypeDto>> GetListAsync(bool activeOnly)
+    public async Task<List<PaidTypeDto>> GetListAsync(int companyId, bool activeOnly)
     {
-        var query = _db.PaidTypes.AsQueryable();
+        var query = _db.PaidTypes.Where(x => x.CompanyId == companyId);
         if (activeOnly)
             query = query.Where(x => x.IsActive);
 
@@ -31,9 +31,9 @@ public class PaidTypeService
             .ToListAsync();
     }
 
-    public async Task<PaidTypeDto?> GetByIdAsync(int id) =>
+    public async Task<PaidTypeDto?> GetByIdAsync(int id, int companyId) =>
         await _db.PaidTypes
-            .Where(x => x.Id == id)
+            .Where(x => x.Id == id && x.CompanyId == companyId)
             .Select(x => new PaidTypeDto
             {
                 Id = x.Id,
@@ -43,12 +43,12 @@ public class PaidTypeService
             })
             .FirstOrDefaultAsync();
 
-    public async Task<PaidTypeDto> CreateAsync(PaidTypeCreateDto dto)
+    public async Task<PaidTypeDto> CreateAsync(PaidTypeCreateDto dto, int companyId)
     {
         var entity = new PaidType
         {
             PaidTypeName = dto.PaidTypeName.Trim(),
-            CompanyId = dto.CompanyId,
+            CompanyId = companyId,
             IsActive = dto.IsActive
         };
         _db.PaidTypes.Add(entity);
@@ -56,13 +56,13 @@ public class PaidTypeService
         return Map(entity);
     }
 
-    public async Task<PaidTypeDto> UpdateAsync(PaidTypeUpdateDto dto)
+    public async Task<PaidTypeDto> UpdateAsync(PaidTypeUpdateDto dto, int companyId)
     {
-        var entity = await _db.PaidTypes.FindAsync(dto.Id)
+        var entity = await _db.PaidTypes
+            .FirstOrDefaultAsync(x => x.Id == dto.Id && x.CompanyId == companyId)
             ?? throw new InvalidOperationException("روش پرداخت یافت نشد");
 
         entity.PaidTypeName = dto.PaidTypeName.Trim();
-        entity.CompanyId = dto.CompanyId;
         entity.IsActive = dto.IsActive;
 
         await _db.SaveChangesAsync();

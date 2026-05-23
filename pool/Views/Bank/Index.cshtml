@@ -1,8 +1,8 @@
 @{
     ViewData["Title"] = "بانک‌ها";
 }
-
-<partial name="_PageToolbar" />
+<div class="container">
+    @await Html.PartialAsync("_PageToolbar")
 
 <div class="admin-card">
     <div class="table-responsive">
@@ -22,7 +22,7 @@
         </table>
     </div>
 </div>
-
+</div>
 <div class="modal fade" id="formModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">

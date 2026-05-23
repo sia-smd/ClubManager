@@ -1,7 +1,7 @@
 @using pool.Helper
 @{
-    var displayName = User.FindFirst("DisplayName")?.Value ?? User.Identity?.Name ?? "کاربر";
-    var roleName = User.FindFirst("UserRole")?.Value ?? "";
+    var displayName = User.GetDisplayName() ?? "کاربر";
+    var roleName = User.GetUserRole() ?? "";
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var isAdmin = AdminClaims.IsAdmin(User);
@@ -13,7 +13,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - مدیریت باشگاه</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="app-body">
