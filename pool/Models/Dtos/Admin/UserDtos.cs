@@ -1,0 +1,43 @@
+namespace pool.Models.Dtos.Admin;
+
+public class UserListItemDto
+{
+    public int Id { get; set; }
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public string? Mobile { get; set; }
+    public string? NationalId { get; set; }
+    public string? RoleName { get; set; }
+    public string? RoleFarsiName { get; set; }
+    public bool IsActive { get; set; }
+}
+
+public class UserCreateDto
+{
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Mobile { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string NationalId { get; set; } = string.Empty;
+    public int RoleId { get; set; }
+}
+
+public class NationalIdCheckDto
+{
+    public string NationalId { get; set; } = string.Empty;
+}
+
+public class UserCreateResultDto : UserListItemDto
+{
+    public bool NationalIdAlreadyInSystem { get; set; }
+    public bool AddedToCompany { get; set; }
+    public bool AlreadyInCompany { get; set; }
+}
+
+public class RoleOptionDto
+{
+    public int Id { get; set; }
+    public string? RoleName { get; set; }
+    public string? FarsiName { get; set; }
+}

@@ -1,0 +1,82 @@
+@{
+    ViewData["Title"] = "افزودن کاربر";
+}
+
+<div class="container">
+    @await Html.PartialAsync("_PageToolbar")
+
+    <div class="admin-card">
+        <div class="table-responsive">
+            <table class="table table-hover admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>نام</th>
+                        <th>نام خانوادگی</th>
+                        <th>موبایل</th>
+                        <th>کد ملی</th>
+                        <th>نقش</th>
+                        <th>وضعیت</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr><td colspan="7" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="formModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">افزودن کاربر جدید</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="dataForm">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="firstName">نام</label>
+                            <input type="text" class="form-control" id="firstName" required maxlength="50" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="lastName">نام خانوادگی</label>
+                            <input type="text" class="form-control" id="lastName" required maxlength="50" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="mobile">شماره موبایل</label>
+                            <input type="text" class="form-control" id="mobile" required maxlength="11" placeholder="09xxxxxxxxx" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="nationalId">کد ملی</label>
+                            <input type="text" class="form-control" id="nationalId" required maxlength="12" />
+                            <span id="nationalIdHint" class="national-id-hint d-none">این کد در سامانه وجود دارد</span>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="password">رمز عبور</label>
+                            <input type="password" class="form-control" id="password" required maxlength="100" autocomplete="new-password" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="roleId">نقش</label>
+                            <select class="form-select" id="roleId" required>
+                                <option value="">در حال بارگذاری نقش‌ها...</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="formAlert" class="alert alert-danger d-none mt-3 mb-0"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-primary" id="btnSave">ذخیره</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/user.js" asp-append-version="true"></script>
+}

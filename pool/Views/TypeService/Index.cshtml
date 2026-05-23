@@ -1,25 +1,29 @@
 @{
     ViewData["Title"] = "مدل‌های پکیج";
 }
-<div class="container">
-@await Html.PartialAsync("_PageToolbar")
 
-<div class="admin-card">
-    <div class="table-responsive">
-        <table class="table table-hover admin-table mb-0">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>شناسه</th>
-                    <th>نام مدل</th>
-                    <th class="text-center" style="width:70px">ویرایش</th>
-                </tr>
-            </thead>
-            <tbody id="tableBody"></tbody>
-        </table>
+<div class="container">
+    @await Html.PartialAsync("_PageToolbar")
+
+    <div class="admin-card">
+        <div class="table-responsive">
+            <table class="table table-hover admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>شناسه</th>
+                        <th>نام مدل</th>
+                        <th class="text-center" style="width:70px">ویرایش</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr><td colspan="4" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
-</div>
+
 <div class="modal fade" id="formModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -30,10 +34,6 @@
             <form id="dataForm">
                 <input type="hidden" id="recordId" value="0" />
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label" for="typeServiceId">شناسه</label>
-                        <input type="number" class="form-control" id="typeServiceId" min="1" required />
-                    </div>
                     <div class="mb-3">
                         <label class="form-label" for="typeServiceName">نام مدل پکیج</label>
                         <input type="text" class="form-control" id="typeServiceName" required maxlength="50" />

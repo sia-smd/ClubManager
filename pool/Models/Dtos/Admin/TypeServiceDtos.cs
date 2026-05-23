@@ -8,7 +8,6 @@ public class TypeServiceDto
 
 public class TypeServiceCreateDto
 {
-    public int Id { get; set; }
     public string TypeServiceName { get; set; } = string.Empty;
 }
 

@@ -1,27 +1,13 @@
 (function () {
-    const urls = {
-        list: "/TypeService/List",
-        create: "/TypeService/Create",
-        update: "/TypeService/Update",
-        nextId: "/TypeService/GetNextId"
-    };
+    const urls = { list: "/TypeService/List", create: "/TypeService/Create", update: "/TypeService/Update" };
     const tableBody = document.getElementById("tableBody");
     const form = document.getElementById("dataForm");
     const modalEl = document.getElementById("formModal");
     const modal = modalEl ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
-    const btnAdd = document.getElementById("btnAdd");
     const formAlert = document.getElementById("formAlert");
     const modalTitle = document.getElementById("modalTitle");
     const recordId = document.getElementById("recordId");
-    const idInput = document.getElementById("typeServiceId");
-
-    async function loadNextId() {
-        try {
-            const result = await PoolApi.post(urls.nextId, {});
-            if (PoolApi.isSuccess(result) && result.data?.nextId)
-                idInput.value = result.data.nextId;
-        } catch { /* optional */ }
-    }
+    const btnAdd = document.getElementById("btnAdd");
 
     async function loadTable() {
         tableBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>';
@@ -61,10 +47,7 @@
         PoolApi.hideAlert(formAlert);
         recordId.value = mode === "edit" ? item.id : "0";
         modalTitle.textContent = mode === "edit" ? "ویرایش مدل پکیج" : "افزودن مدل پکیج";
-        idInput.value = item?.id || idInput.value;
-        idInput.readOnly = mode === "edit";
         document.getElementById("typeServiceName").value = item?.typeServiceName || "";
-        if (mode === "add") loadNextId();
         modal?.show();
     }
 
@@ -81,16 +64,11 @@
         const btn = document.getElementById("btnSave");
         btn.disabled = true;
         const isEdit = parseInt(recordId.value, 10) > 0;
-        const name = document.getElementById("typeServiceName").value.trim();
-        const id = parseInt(idInput.value, 10);
+        const payload = { typeServiceName: document.getElementById("typeServiceName").value.trim() };
+        if (isEdit) payload.id = parseInt(recordId.value, 10);
 
         try {
-            let result;
-            if (isEdit) {
-                result = await PoolApi.post(urls.update, { id: parseInt(recordId.value, 10), typeServiceName: name });
-            } else {
-                result = await PoolApi.post(urls.create, { id, typeServiceName: name });
-            }
+            const result = await PoolApi.post(isEdit ? urls.update : urls.create, payload);
             if (PoolApi.isSuccess(result)) {
                 modal?.hide();
                 location.reload();

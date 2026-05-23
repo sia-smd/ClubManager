@@ -3,7 +3,7 @@
     var role = ViewData["RoleName"]?.ToString() ?? "کاربر";
 }
 
-<div class="row g-3">
+<div class="row g-3 mb-4">
     <div class="col-12">
         <div class="panel-card">
             <div class="panel-card-icon"><i class="bi bi-person-workspace"></i></div>
@@ -13,17 +13,68 @@
             </div>
         </div>
     </div>
-
-    <div class="col-12 col-md-6">
-        <div class="stat-card">
-            <span class="stat-label">دسترسی</span>
-            <span class="stat-value">پرسنل / اپراتور</span>
-        </div>
-    </div>
-    <div class="col-12 col-md-6">
-        <div class="stat-card">
-            <span class="stat-label">گزارشات</span>
-            <span class="stat-value">از منوی کناری</span>
-        </div>
-    </div>
 </div>
+
+<div class="admin-card staff-credit-card">
+    <div class="staff-credit-header">
+        <h2 class="h5 mb-0"><i class="bi bi-receipt"></i> ثبت تراکنش / اعتبار</h2>
+    </div>
+    <form id="creditForm" class="staff-credit-form">
+        <div class="row g-3">
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="paidDateDisplay">تاریخ پرداخت</label>
+                <input type="text" class="form-control" id="paidDateDisplay" autocomplete="off" />
+                <input type="hidden" id="paidDate" />
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="typeId">نوع سرویس</label>
+                <select class="form-select" id="typeId" required></select>
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="paidTypeId">روش پرداخت</label>
+                <select class="form-select" id="paidTypeId" required></select>
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="companyServiceId">پکیج</label>
+                <select class="form-select" id="companyServiceId" required></select>
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="bankId">بانک</label>
+                <select class="form-select" id="bankId" required></select>
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="discountSiteId">سایت تخفیفی</label>
+                <select class="form-select" id="discountSiteId"></select>
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="transactionNumber">شماره تراکنش</label>
+                <input type="text" class="form-control" id="transactionNumber" maxlength="50" />
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="quantity">تعداد</label>
+                <input type="number" class="form-control" id="quantity" value="1" min="1" required />
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="salePrice">قیمت واحد (ریال)</label>
+                <input type="number" class="form-control" id="salePrice" min="0" required />
+                <div class="form-text" id="originalPriceHint"></div>
+            </div>
+        </div>
+        <div id="creditFormAlert" class="alert d-none mt-3 mb-0"></div>
+        <div class="mt-3">
+            <button type="submit" class="btn btn-primary" id="btnCreditSave">
+                <i class="bi bi-check-lg"></i> ثبت
+            </button>
+        </div>
+    </form>
+</div>
+
+@section Styles {
+    <link href="~/lib/DatePicker/mds.bs.datetimepicker.style.css" rel="stylesheet" />
+}
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/lib/DatePicker/mds.bs.datetimepicker.js"></script>
+    <script src="~/js/staff-credit.js" asp-append-version="true"></script>
+}

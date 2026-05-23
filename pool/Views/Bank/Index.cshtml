@@ -1,28 +1,30 @@
 @{
     ViewData["Title"] = "بانک‌ها";
 }
+
 <div class="container">
     @await Html.PartialAsync("_PageToolbar")
 
-<div class="admin-card">
-    <div class="table-responsive">
-        <table class="table table-hover admin-table mb-0">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>نام بانک</th>
-                    <th>نام کاربری</th>
-                    <th>وضعیت</th>
-                    <th class="text-center" style="width:70px">ویرایش</th>
-                </tr>
-            </thead>
-            <tbody id="tableBody">
-                <tr><td colspan="5" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>
-            </tbody>
-        </table>
+    <div class="admin-card">
+        <div class="table-responsive">
+            <table class="table table-hover admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>نام بانک</th>
+                        <th>نام کاربری</th>
+                        <th>وضعیت</th>
+                        <th class="text-center" style="width:70px">ویرایش</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr><td colspan="5" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
-</div>
+
 <div class="modal fade" id="formModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">

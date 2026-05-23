@@ -25,6 +25,12 @@ public partial class DiscountSite
 
     public bool? IsActive { get; set; }
 
+    public int? CompanyId { get; set; }
+
+    [ForeignKey("CompanyId")]
+    [InverseProperty("DiscountSites")]
+    public virtual Company? Company { get; set; }
+
     [InverseProperty("DiscountSite")]
     public virtual ICollection<Credit> Credits { get; set; } = new List<Credit>();
 }

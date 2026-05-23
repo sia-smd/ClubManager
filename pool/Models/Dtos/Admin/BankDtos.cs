@@ -4,6 +4,7 @@ public class BankDto
 {
     public int Id { get; set; }
     public string BankName { get; set; } = string.Empty;
+    public int? CompanyId { get; set; }
     public string? ApiKey { get; set; }
     public string? SecurityCode { get; set; }
     public string? Username { get; set; }

@@ -13,9 +13,9 @@ public class DiscountSiteService
         _db = db;
     }
 
-    public async Task<List<DiscountSiteDto>> GetListAsync(bool activeOnly)
+    public async Task<List<DiscountSiteDto>> GetListAsync(int companyId, bool activeOnly)
     {
-        var query = _db.DiscountSites.AsQueryable();
+        var query = _db.DiscountSites.Where(x => x.CompanyId == companyId);
         if (activeOnly)
             query = query.Where(x => x.IsActive == true);
 
@@ -25,6 +25,7 @@ public class DiscountSiteService
             {
                 Id = x.Id,
                 SiteName = x.SiteName,
+                CompanyId = x.CompanyId,
                 DiscountPercent = x.DiscountPercent,
                 StartDate = x.StartDate,
                 EndDate = x.EndDate,
@@ -33,25 +34,12 @@ public class DiscountSiteService
             .ToListAsync();
     }
 
-    public async Task<DiscountSiteDto?> GetByIdAsync(int id) =>
-        await _db.DiscountSites
-            .Where(x => x.Id == id)
-            .Select(x => new DiscountSiteDto
-            {
-                Id = x.Id,
-                SiteName = x.SiteName,
-                DiscountPercent = x.DiscountPercent,
-                StartDate = x.StartDate,
-                EndDate = x.EndDate,
-                IsActive = x.IsActive ?? false
-            })
-            .FirstOrDefaultAsync();
-
-    public async Task<DiscountSiteDto> CreateAsync(DiscountSiteCreateDto dto)
+    public async Task<DiscountSiteDto> CreateAsync(DiscountSiteCreateDto dto, int companyId)
     {
         var entity = new DiscountSite
         {
             SiteName = dto.SiteName.Trim(),
+            CompanyId = companyId,
             DiscountPercent = dto.DiscountPercent,
             StartDate = dto.StartDate,
             EndDate = dto.EndDate,
@@ -62,9 +50,10 @@ public class DiscountSiteService
         return Map(entity);
     }
 
-    public async Task<DiscountSiteDto> UpdateAsync(DiscountSiteUpdateDto dto)
+    public async Task<DiscountSiteDto> UpdateAsync(DiscountSiteUpdateDto dto, int companyId)
     {
-        var entity = await _db.DiscountSites.FindAsync(dto.Id)
+        var entity = await _db.DiscountSites
+            .FirstOrDefaultAsync(x => x.Id == dto.Id && x.CompanyId == companyId)
             ?? throw new InvalidOperationException("سایت تخفیفی یافت نشد");
 
         entity.SiteName = dto.SiteName.Trim();
@@ -81,6 +70,7 @@ public class DiscountSiteService
     {
         Id = entity.Id,
         SiteName = entity.SiteName,
+        CompanyId = entity.CompanyId,
         DiscountPercent = entity.DiscountPercent,
         StartDate = entity.StartDate,
         EndDate = entity.EndDate,

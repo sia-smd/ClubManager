@@ -28,23 +28,12 @@ public class TypeServiceController : BaseController
         });
 
     [HttpPost]
-    public Task<IActionResult> GetNextId() =>
-        TryApiAsync<object>(async () =>
-        {
-            var nextId = await _service.GetNextIdAsync();
-            return ApiSuccessResult<object>.Create(new { nextId }, title: "موفق");
-        });
-
-    [HttpPost]
     public Task<IActionResult> Create([FromBody] ApiResult<TypeServiceCreateDto>? input) =>
         TryApiAsync<TypeServiceDto>(async () =>
         {
             var dto = input?.Data;
             if (dto is null || string.IsNullOrWhiteSpace(dto.TypeServiceName))
                 return ApiFailedResult<TypeServiceDto>.Create("نام مدل پکیج الزامی است");
-
-            if (dto.Id <= 0)
-                dto.Id = await _service.GetNextIdAsync();
 
             try
             {

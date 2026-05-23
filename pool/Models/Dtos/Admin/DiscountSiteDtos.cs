@@ -4,6 +4,7 @@ public class DiscountSiteDto
 {
     public int Id { get; set; }
     public string? SiteName { get; set; }
+    public int? CompanyId { get; set; }
     public decimal? DiscountPercent { get; set; }
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }

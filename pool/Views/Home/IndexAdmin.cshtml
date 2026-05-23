@@ -14,17 +14,58 @@
     </div>
 
     <div class="col-12 col-md-6 col-xl-4">
-        <div class="stat-card">
+        <div class="stat-card stat-card-role">
             <span class="stat-label">نقش</span>
             <span class="stat-value">مدیر سیستم</span>
         </div>
     </div>
     <div class="col-12 col-md-6 col-xl-4">
-        <div class="stat-card">
+        <div class="stat-card stat-card-status">
             <span class="stat-label">وضعیت</span>
             <span class="stat-value text-success">فعال</span>
         </div>
     </div>
+
+    <div class="col-12">
+        <div class="admin-card income-today-card">
+            <div class="income-today-header">
+                <div>
+                    <h2 class="h5 mb-1"><i class="bi bi-cash-coin"></i> درآمد امروز</h2>
+                    <p class="mb-0 small opacity-75">خلاصه تراکنش‌های ثبت‌شده امروز</p>
+                </div>
+                <a href="@Url.Action("Income", "Report")" class="btn btn-light btn-sm">گزارش تفصیلی</a>
+            </div>
+            <div id="todayIncomeTotals" class="income-totals-bar mt-3 mb-3"></div>
+            <div class="table-responsive income-table-wrap">
+                <table class="table admin-table mb-0 income-colored-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>پکیج</th>
+                            <th>نوع سرویس</th>
+                            <th>بانک</th>
+                            <th>سایت تخفیفی</th>
+                            <th>روش پرداخت</th>
+                            <th>مبلغ نهایی</th>
+                            <th>تخفیف</th>
+                            <th>مبلغ اصلی</th>
+                            <th>تعداد</th>
+                        </tr>
+                    </thead>
+                    <tbody id="todayIncomeBody">
+                        <tr><td colspan="10" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="income-grand-total-row">
+                            <td colspan="6" class="text-end">جمع درآمد امروز:</td>
+                            <td colspan="4" id="todayIncomeGrandTotal">—</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <div class="col-12">
         <div class="stat-card">
             <span class="stat-label mb-2 d-block">تعاریف پایه</span>
@@ -33,7 +74,15 @@
                 <a href="@Url.Action("Index", "Bank")" class="btn btn-outline-primary btn-sm">بانک‌ها</a>
                 <a href="@Url.Action("Index", "TypeService")" class="btn btn-outline-primary btn-sm">مدل پکیج</a>
                 <a href="@Url.Action("Index", "DiscountSite")" class="btn btn-outline-primary btn-sm">سایت تخفیفی</a>
+                <a href="@Url.Action("Index", "CompanyService")" class="btn btn-outline-primary btn-sm">پکیج‌ها</a>
+                <a href="@Url.Action("Create", "User")" class="btn btn-outline-primary btn-sm">افزودن کاربر</a>
             </div>
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/income-report-shared.js" asp-append-version="true"></script>
+    <script src="~/js/admin-dashboard.js" asp-append-version="true"></script>
+}

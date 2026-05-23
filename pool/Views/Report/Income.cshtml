@@ -1,0 +1,93 @@
+@{
+    ViewData["Title"] = "گزارش درآمد";
+}
+
+<div class="container">
+    <div class="admin-card mb-3 income-filter-card">
+        <div class="income-today-header">
+            <div>
+                <h2 class="h5 mb-1"><i class="bi bi-cash-stack"></i> گزارش درآمد</h2>
+                <p class="mb-0 small text-muted">جدول تفصیلی و نمودارها بر اساس بازه تاریخ</p>
+            </div>
+        </div>
+        <form id="incomeFilterForm" class="staff-credit-form mt-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label" for="fromDateDisplay">از تاریخ</label>
+                    <input type="text" class="form-control" id="fromDateDisplay" autocomplete="off" />
+                    <input type="hidden" id="fromDate" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="toDateDisplay">تا تاریخ</label>
+                    <input type="text" class="form-control" id="toDateDisplay" autocomplete="off" />
+                    <input type="hidden" id="toDate" />
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search"></i> نمایش گزارش
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-12 col-xl-6">
+            <div class="admin-card chart-card">
+                <h3 class="h6 chart-card-title"><i class="bi bi-bar-chart-line"></i> درآمد اصلی روزانه</h3>
+                <p class="chart-card-desc small text-muted mb-2">جمع مبلغ اصلی هر روز</p>
+                <div id="dailyIncomeChart" class="amchart-box">در حال بارگذاری...</div>
+            </div>
+        </div>
+        <div class="col-12 col-xl-6">
+            <div class="admin-card chart-card">
+                <h3 class="h6 chart-card-title"><i class="bi bi-pie-chart"></i> فروش بر اساس نوع سرویس</h3>
+                <p class="chart-card-desc small text-muted mb-2">تعداد و مبلغ نهایی هر نوع سرویس</p>
+                <div id="typeServiceChart" class="amchart-box">در حال بارگذاری...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="incomeDetailTotals" class="income-totals-bar mb-3"></div>
+
+    <div class="admin-card income-table-wrap">
+        <div class="table-responsive">
+            <table class="table admin-table mb-0 income-colored-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>تاریخ</th>
+                        <th>پکیج</th>
+                        <th>نوع سرویس</th>
+                        <th>بانک</th>
+                        <th>سایت تخفیفی</th>
+                        <th>روش پرداخت</th>
+                        <th>شماره تراکنش</th>
+                        <th>مبلغ نهایی</th>
+                        <th>تخفیف</th>
+                        <th>مبلغ اصلی</th>
+                    </tr>
+                </thead>
+                <tbody id="incomeDetailBody">
+                    <tr><td colspan="11" class="text-center text-muted py-4">بازه تاریخ را انتخاب و گزارش را بگیرید</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/lib/DatePicker/mds.bs.datetimepicker.style.css" rel="stylesheet" />
+}
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/income-report-shared.js" asp-append-version="true"></script>
+    <script src="~/lib/DatePicker/mds.bs.datetimepicker.js"></script>
+    <script src="~/lib/amcharts/amchart.js"></script>
+    <script src="~/lib/amcharts/Serial.js"></script>
+    <script src="~/lib/amcharts/light.js"></script>
+    <script src="~/lib/amcharts/lang/fa.js"></script>
+    <script src="~/js/income-charts.js" asp-append-version="true"></script>
+    <script src="~/js/income-report.js" asp-append-version="true"></script>
+}

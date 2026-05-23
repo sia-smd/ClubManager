@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using pool.Helper;
 using pool.Models;
 using pool.Models.Dtos.Admin;
 using pool.Services;
@@ -23,7 +24,8 @@ public class BankController : BaseController
     public Task<IActionResult> List([FromBody] ApiResult<ListRequestDto>? input) =>
         TryApiAsync<List<BankDto>>(async () =>
         {
-            var list = await _service.GetListAsync(input?.Data?.ActiveOnly ?? false);
+            var companyId = this.RequireCompanyId();
+            var list = await _service.GetListAsync(companyId, input?.Data?.ActiveOnly ?? false);
             return ApiSuccessResult<List<BankDto>>.Create(list, title: "موفق");
         });
 
@@ -34,9 +36,11 @@ public class BankController : BaseController
             var dto = input?.Data;
             if (dto is null || string.IsNullOrWhiteSpace(dto.BankName))
                 return ApiFailedResult<BankDto>.Create("نام بانک الزامی است");
+
+            var companyId = this.RequireCompanyId();
             try
             {
-                var created = await _service.CreateAsync(dto);
+                var created = await _service.CreateAsync(dto, companyId);
                 return ApiSuccessResult<BankDto>.Create(created, title: "موفق", message: "بانک ثبت شد");
             }
             catch (Exception ex)
@@ -52,9 +56,11 @@ public class BankController : BaseController
             var dto = input?.Data;
             if (dto is null || dto.Id <= 0 || string.IsNullOrWhiteSpace(dto.BankName))
                 return ApiFailedResult<BankDto>.Create("اطلاعات نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
             try
             {
-                var updated = await _service.UpdateAsync(dto);
+                var updated = await _service.UpdateAsync(dto, companyId);
                 return ApiSuccessResult<BankDto>.Create(updated, title: "موفق", message: "بانک ویرایش شد");
             }
             catch (Exception ex)

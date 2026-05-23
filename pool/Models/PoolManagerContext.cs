@@ -49,11 +49,17 @@ public partial class PoolManagerContext : DbContext
 
     public virtual DbSet<UserOridinaryCompany> UserOridinaryCompanies { get; set; }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
+        => optionsBuilder.UseSqlServer("Data Source=185.13.229.227;Initial Catalog=PoolManager;User ID=karamooz;Password=B@mdad3061401;Trust Server Certificate=true;");
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Bank>(entity =>
         {
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+
+            entity.HasOne(d => d.Company).WithMany(p => p.Banks).HasConstraintName("FK_Bank_Company");
         });
 
         modelBuilder.Entity<BuffetItem>(entity =>
@@ -118,6 +124,8 @@ public partial class PoolManagerContext : DbContext
         modelBuilder.Entity<DiscountSite>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__Discount__B9DCB963285E31DE");
+
+            entity.HasOne(d => d.Company).WithMany(p => p.DiscountSites).HasConstraintName("FK_DiscountSites_Company");
         });
 
         modelBuilder.Entity<Message>(entity =>
@@ -136,11 +144,6 @@ public partial class PoolManagerContext : DbContext
             entity.Property(e => e.Id).ValueGeneratedNever();
         });
 
-        modelBuilder.Entity<TypeService>(entity =>
-        {
-            entity.Property(e => e.Id).ValueGeneratedNever();
-        });
-
         modelBuilder.Entity<Unit>(entity =>
         {
             entity.Property(e => e.Id).ValueGeneratedNever();
@@ -148,7 +151,6 @@ public partial class PoolManagerContext : DbContext
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.CreateDate).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
         });

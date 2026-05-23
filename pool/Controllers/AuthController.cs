@@ -42,6 +42,29 @@ public class AuthController : BaseController
             if (result is null)
                 return ApiFailedResult<LoginResult>.Create("نام کاربری یا رمز عبور اشتباه است");
 
+            var message = result.RequiresCompanySelection
+                ? "لطفاً شرکت مورد نظر را انتخاب کنید"
+                : "ورود با موفقیت انجام شد";
+
+            return ApiSuccessResult<LoginResult>.Create(
+                result,
+                title: "موفق",
+                message: message);
+        });
+
+    [AllowAnonymous]
+    [HttpPost]
+    public Task<IActionResult> SelectCompany([FromBody] ApiResult<SelectCompanyRequestDto>? input) =>
+        TryApiAsync<LoginResult>(async () =>
+        {
+            var companyId = input?.Data?.CompanyId ?? 0;
+            if (companyId <= 0)
+                return ApiFailedResult<LoginResult>.Create("شرکت انتخاب‌شده معتبر نیست");
+
+            var result = await _authService.CompleteLoginWithCompanyAsync(companyId);
+            if (result is null)
+                return ApiFailedResult<LoginResult>.Create("انتخاب شرکت نامعتبر است یا نشست ورود منقضی شده است");
+
             return ApiSuccessResult<LoginResult>.Create(
                 result,
                 title: "موفق",

@@ -43,10 +43,16 @@ public partial class Company
     public DateTime CreateDate { get; set; }
 
     [InverseProperty("Company")]
+    public virtual ICollection<Bank> Banks { get; set; } = new List<Bank>();
+
+    [InverseProperty("Company")]
     public virtual ICollection<BuffetItem> BuffetItems { get; set; } = new List<BuffetItem>();
 
     [InverseProperty("Company")]
     public virtual ICollection<CompanyService> CompanyServices { get; set; } = new List<CompanyService>();
+
+    [InverseProperty("Company")]
+    public virtual ICollection<DiscountSite> DiscountSites { get; set; } = new List<DiscountSite>();
 
     [InverseProperty("Company")]
     public virtual ICollection<UserOridinaryCompany> UserOridinaryCompanies { get; set; } = new List<UserOridinaryCompany>();

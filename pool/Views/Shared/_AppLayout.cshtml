@@ -13,8 +13,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - مدیریت باشگاه</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap-icons.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="app-body">
     <div class="app-shell">
@@ -26,7 +27,7 @@
                 <span>Pool Manager</span>
             </div>
 
-            <partial name="_SidebarNav" model="(controller, action, isAdmin)" />
+            @await Html.PartialAsync("_SidebarNav", (controller, action, isAdmin))
 
             <div class="sidebar-user">
                 <div class="sidebar-user-name">@displayName</div>

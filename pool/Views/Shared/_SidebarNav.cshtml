@@ -14,7 +14,22 @@
         <i class="bi bi-speedometer2"></i>
         <span>داشبورد</span>
     </a>
+    <div class="sidebar-section-title">گزارشات</div>
 
+    @if (isAdmin)
+    {
+        <a class="sidebar-link @(IsActive("Report", "Income") ? "active" : "")"
+           href="@Url.Action("Income", "Report")">
+            <i class="bi bi-cash-stack"></i>
+            <span>گزارش درآمد</span>
+        </a>
+    }
+
+    <a class="sidebar-link @(IsActive("Home", "Reports") ? "active" : "")"
+       href="@Url.Action("Reports", "Home")">
+        <i class="bi bi-bar-chart-line"></i>
+        <span>گزارشات</span>
+    </a>
     @if (isAdmin)
     {
         <div class="sidebar-section-title">تعاریف پایه</div>
@@ -26,7 +41,7 @@
         </a>
         <a class="sidebar-link @(IsActive("Bank", "Index") ? "active" : "")"
            href="@Url.Action("Index", "Bank")">
-            <i class="bi bi-bank"></i>
+            <i class="bi bi-building"></i>
             <span>بانک‌ها</span>
         </a>
         <a class="sidebar-link @(IsActive("TypeService", "Index") ? "active" : "")"
@@ -39,11 +54,20 @@
             <i class="bi bi-percent"></i>
             <span>سایت تخفیفی</span>
         </a>
+        <a class="sidebar-link @(IsActive("CompanyService", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "CompanyService")">
+            <i class="bi bi-collection"></i>
+            <span>پکیج‌ها</span>
+        </a>
+
+        <div class="sidebar-section-title">کاربران</div>
+
+        <a class="sidebar-link @(IsActive("User", "Create") ? "active" : "")"
+           href="@Url.Action("Create", "User")">
+            <i class="bi bi-person-plus"></i>
+            <span>افزودن کاربر</span>
+        </a>
     }
 
-    <a class="sidebar-link @(IsActive("Home", "Reports") ? "active" : "")"
-       href="@Url.Action("Reports", "Home")">
-        <i class="bi bi-bar-chart-line"></i>
-        <span>گزارشات</span>
-    </a>
+   
 </nav>

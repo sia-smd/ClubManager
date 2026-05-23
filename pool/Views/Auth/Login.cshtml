@@ -10,30 +10,48 @@
                 <i class="bi bi-water"></i>
             </div>
             <h1>مدیریت باشگاه</h1>
-            <p>ورود به پنل کاربری</p>
+            <p id="loginSubtitle">ورود به پنل کاربری</p>
         </div>
 
         <form id="loginForm" class="login-form" novalidate>
-            <div class="mb-3">
-                <label for="username" class="form-label">نام کاربری</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-person"></i></span>
-                    <input type="text" id="username" name="username" class="form-control" placeholder="نام کاربری خود را وارد کنید" required autocomplete="username" />
+            <div id="credentialsStep">
+                <div class="mb-3">
+                    <label for="username" class="form-label">نام کاربری</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-person"></i></span>
+                        <input type="text" id="username" name="username" class="form-control" placeholder="نام کاربری خود را وارد کنید" required autocomplete="username" />
+                    </div>
                 </div>
+
+                <div class="mb-4">
+                    <label for="password" class="form-label">رمز عبور</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                        <input type="password" id="password" name="password" class="form-control" placeholder="رمز عبور" required autocomplete="current-password" />
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-login w-100" id="loginBtn">
+                    <i class="bi bi-box-arrow-in-left"></i>
+                    ورود
+                </button>
             </div>
 
-            <div class="mb-4">
-                <label for="password" class="form-label">رمز عبور</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                    <input type="password" id="password" name="password" class="form-control" placeholder="رمز عبور" required autocomplete="current-password" />
+            <div id="companyStep" class="d-none">
+                <div class="mb-3">
+                    <label for="companyId" class="form-label">انتخاب شرکت</label>
+                    <select id="companyId" class="form-select" required>
+                        <option value="">شرکت را انتخاب کنید...</option>
+                    </select>
                 </div>
+                <button type="button" class="btn btn-login w-100" id="selectCompanyBtn">
+                    <i class="bi bi-building"></i>
+                    ادامه
+                </button>
+                <button type="button" class="btn btn-link w-100 mt-2 text-muted" id="backToLoginBtn">
+                    بازگشت
+                </button>
             </div>
-
-            <button type="submit" class="btn btn-login w-100" id="loginBtn">
-                <i class="bi bi-box-arrow-in-left"></i>
-                ورود
-            </button>
         </form>
 
         <div id="loginAlert" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
@@ -45,45 +63,115 @@
 (function () {
     const form = document.getElementById("loginForm");
     const alertBox = document.getElementById("loginAlert");
-    const btn = document.getElementById("loginBtn");
+    const loginBtn = document.getElementById("loginBtn");
+    const selectCompanyBtn = document.getElementById("selectCompanyBtn");
+    const credentialsStep = document.getElementById("credentialsStep");
+    const companyStep = document.getElementById("companyStep");
+    const companySelect = document.getElementById("companyId");
+    const loginSubtitle = document.getElementById("loginSubtitle");
+    const backToLoginBtn = document.getElementById("backToLoginBtn");
+
+    function showAlert(message, isSuccess) {
+        alertBox.textContent = message;
+        alertBox.classList.remove("d-none", "alert-danger", "alert-success");
+        alertBox.classList.add(isSuccess ? "alert-success" : "alert-danger");
+    }
+
+    function hideAlert() {
+        alertBox.classList.add("d-none");
+    }
+
+    function showCompanyStep(companies) {
+        companySelect.innerHTML = '<option value="">شرکت را انتخاب کنید...</option>' +
+            companies.map(c => {
+                const role = c.roleFarsiName || c.roleName || "";
+                const label = role ? `${c.companyName} — ${role}` : c.companyName;
+                return `<option value="${c.companyId}">${label}</option>`;
+            }).join("");
+        credentialsStep.classList.add("d-none");
+        companyStep.classList.remove("d-none");
+        loginSubtitle.textContent = "شرکت خود را برای ورود انتخاب کنید";
+        hideAlert();
+    }
+
+    function showCredentialsStep() {
+        companyStep.classList.add("d-none");
+        credentialsStep.classList.remove("d-none");
+        loginSubtitle.textContent = "ورود به پنل کاربری";
+        hideAlert();
+    }
 
     form.addEventListener("submit", async function (e) {
         e.preventDefault();
-        alertBox.classList.add("d-none");
+        if (!credentialsStep.classList.contains("d-none")) {
+            await doLogin();
+        }
+    });
 
+    selectCompanyBtn.addEventListener("click", async function () {
+        hideAlert();
+        const companyId = parseInt(companySelect.value, 10);
+        if (!companyId) {
+            showAlert("لطفاً یک شرکت انتخاب کنید");
+            return;
+        }
+
+        selectCompanyBtn.disabled = true;
+        try {
+            const res = await fetch("@Url.Action("SelectCompany", "Auth")", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({ type: "success", data: { companyId } })
+            });
+            const result = await res.json();
+            if (result.type === "success") {
+                window.location.href = result.data?.redirectUrl || "/Home/Index";
+                return;
+            }
+            showAlert(result.message || "خطا در ورود");
+        } catch {
+            showAlert("خطا در ارتباط با سرور");
+        } finally {
+            selectCompanyBtn.disabled = false;
+        }
+    });
+
+    backToLoginBtn.addEventListener("click", function () {
+        showCredentialsStep();
+    });
+
+    async function doLogin() {
+        hideAlert();
         const username = document.getElementById("username").value.trim();
         const password = document.getElementById("password").value;
 
-        const payload = {
-            type: "success",
-            data: { username, password }
-        };
-
-        btn.disabled = true;
+        loginBtn.disabled = true;
         try {
             const res = await fetch("@Url.Action("Login", "Auth")", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                body: JSON.stringify(payload)
+                body: JSON.stringify({ type: "success", data: { username, password } })
             });
 
             const result = await res.json();
 
             if (result.type === "success") {
-                const url = result.data?.redirectUrl || "/Home/Index";
-                window.location.href = url;
+                if (result.data?.requiresCompanySelection && result.data.companies?.length) {
+                    showCompanyStep(result.data.companies);
+                    if (result.message) showAlert(result.message, true);
+                    return;
+                }
+                window.location.href = result.data?.redirectUrl || "/Home/Index";
                 return;
             }
 
-            alertBox.textContent = result.message || "خطا در ورود";
-            alertBox.classList.remove("d-none");
+            showAlert(result.message || "خطا در ورود");
         } catch {
-            alertBox.textContent = "خطا در ارتباط با سرور";
-            alertBox.classList.remove("d-none");
+            showAlert("خطا در ارتباط با سرور");
         } finally {
-            btn.disabled = false;
+            loginBtn.disabled = false;
         }
-    });
+    }
 })();
 </script>
 }

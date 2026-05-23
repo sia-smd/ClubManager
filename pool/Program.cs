@@ -5,12 +5,24 @@ using pool.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromMinutes(10);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<BankService>();
 builder.Services.AddScoped<PaidTypeService>();
 builder.Services.AddScoped<DiscountSiteService>();
 builder.Services.AddScoped<TypeServiceService>();
+builder.Services.AddScoped<CompanyServiceService>();
+builder.Services.AddScoped<CreditService>();
+builder.Services.AddScoped<IncomeReportService>();
+builder.Services.AddScoped<UserService>();
 
 builder.Services.AddDbContext<PoolManagerContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -52,6 +64,8 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
+
+app.UseSession();
 
 app.UseAuthentication(); 
 app.UseAuthorization();

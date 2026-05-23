@@ -18,7 +18,7 @@ public partial class Unit
 
     public int? CompanyId { get; set; }
 
-    public bool? Isactive { get; set; }
+    public bool? IsActive { get; set; }
 
     [InverseProperty("Unit")]
     public virtual ICollection<UserCompany> UserCompanies { get; set; } = new List<UserCompany>();
