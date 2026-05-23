@@ -74,6 +74,18 @@ window.PoolApi = (function () {
         return JSON.parse(decodeURIComponent(btn.getAttribute("data-item")));
     }
 
+    function parseMoney(value) {
+        if (value == null || value === "") return 0;
+        const digits = String(value).replace(/[^\d]/g, "");
+        return parseInt(digits, 10) || 0;
+    }
+
+    function formatMoney(value) {
+        const n = parseMoney(value);
+        if (!n) return "";
+        return n.toLocaleString("fa-IR");
+    }
+
     return {
         post,
         isSuccess,
@@ -86,6 +98,8 @@ window.PoolApi = (function () {
         fromDateTimeLocal,
         escapeHtml,
         editButton,
-        parseEditItem
+        parseEditItem,
+        parseMoney,
+        formatMoney
     };
 })();

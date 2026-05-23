@@ -64,6 +64,50 @@ public class CreditService
         };
     }
 
+    public async Task<IncomeReportResultDto> GetMyTodayAsync(int companyId, int userId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        var detailRows = await _db.Credits
+            .AsNoTracking()
+            .Include(c => c.CompanyService)
+            .Include(c => c.Type)
+            .Include(c => c.Bank)
+            .Include(c => c.DiscountSite)
+            .Include(c => c.PaidType)
+            .Where(c =>
+                c.ByUserId == userId &&
+                c.PaidDate == today &&
+                c.CompanyService != null &&
+                c.CompanyService.CompanyId == companyId)
+            .OrderByDescending(c => c.CreateDate)
+            .ThenByDescending(c => c.Id)
+            .Select(c => new IncomeDetailRowDto
+            {
+                Id = c.Id,
+                PaidDate = c.PaidDate.HasValue ? c.PaidDate.Value.ToString("yyyy-MM-dd") : null,
+                ServiceName = c.CompanyService!.ServiceName,
+                TypeServiceName = c.Type != null ? c.Type.TypeServiceName : null,
+                BankName = c.Bank != null ? c.Bank.BankName : null,
+                SiteName = c.DiscountSite != null ? c.DiscountSite.SiteName : null,
+                PaidTypeName = c.PaidType != null ? c.PaidType.PaidTypeName : null,
+                TransactionNumber = c.TransactionNumber,
+                FinalPrice = c.FinalPrice ?? 0,
+                Discount = c.Discount ?? 0,
+                PriceAmount = c.PriceAmount ?? 0
+            })
+            .ToListAsync();
+
+        return new IncomeReportResultDto
+        {
+            DetailRows = detailRows,
+            GrandTotalFinalPrice = detailRows.Sum(x => x.FinalPrice),
+            GrandTotalDiscount = detailRows.Sum(x => x.Discount),
+            GrandTotalPriceAmount = detailRows.Sum(x => x.PriceAmount),
+            TotalCount = detailRows.Count
+        };
+    }
+
     public async Task<List<long>> CreateAsync(CreditCreateDto dto, int companyId, int byUserId)
     {
         if (dto.Quantity <= 0)

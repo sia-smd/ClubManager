@@ -14,7 +14,10 @@
     const originalPriceHint = document.getElementById("originalPriceHint");
 
     let companyServicesMap = {};
-    let datePickerInstance = null;
+
+    function setSalePriceValue(amount) {
+        salePriceInput.value = amount > 0 ? PoolApi.formatMoney(amount) : "";
+    }
 
     function fillSelect(select, items, valueKey, labelKey, includeEmptyFirst) {
         const opts = [];
@@ -35,7 +38,7 @@
     function initDatePicker() {
         if (!paidDateDisplay || typeof mds === "undefined" || !mds.MdsPersianDateTimePicker) return;
         const today = new Date();
-        datePickerInstance = new mds.MdsPersianDateTimePicker(paidDateDisplay, {
+        new mds.MdsPersianDateTimePicker(paidDateDisplay, {
             targetTextSelector: "#paidDateDisplay",
             targetDateSelector: "#paidDate",
             selectedDate: today,
@@ -49,13 +52,28 @@
         const id = parseInt(companyServiceSelect.value, 10);
         const svc = companyServicesMap[id];
         if (svc) {
-            salePriceInput.value = svc.price;
-            originalPriceHint.textContent = `قیمت اصلی پکیج: ${Number(svc.price).toLocaleString("fa-IR")} ریال`;
+            setSalePriceValue(svc.price);
+            originalPriceHint.textContent = `قیمت اصلی پکیج: ${PoolApi.formatMoney(svc.price)} ریال`;
         } else {
-            salePriceInput.value = "";
+            setSalePriceValue(0);
             originalPriceHint.textContent = "";
         }
     }
+
+    salePriceInput.addEventListener("input", function () {
+        const pos = salePriceInput.selectionStart;
+        const raw = PoolApi.parseMoney(salePriceInput.value);
+        const formatted = raw > 0 ? PoolApi.formatMoney(raw) : "";
+        salePriceInput.value = formatted;
+        if (formatted && pos != null) {
+            salePriceInput.setSelectionRange(formatted.length, formatted.length);
+        }
+    });
+
+    salePriceInput.addEventListener("blur", function () {
+        const raw = PoolApi.parseMoney(salePriceInput.value);
+        salePriceInput.value = raw > 0 ? PoolApi.formatMoney(raw) : "";
+    });
 
     async function loadOptions() {
         try {
@@ -110,7 +128,7 @@
             discountSiteId: discountVal > 0 ? discountVal : null,
             transactionNumber: document.getElementById("transactionNumber").value.trim() || null,
             quantity: parseInt(document.getElementById("quantity").value, 10) || 1,
-            salePricePerUnit: parseInt(salePriceInput.value, 10) || 0
+            salePricePerUnit: PoolApi.parseMoney(salePriceInput.value)
         };
 
         try {

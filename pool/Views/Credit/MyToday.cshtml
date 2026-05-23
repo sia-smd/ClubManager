@@ -1,0 +1,52 @@
+@{
+    ViewData["Title"] = "ثبت درآمد";
+}
+
+<div class="container">
+    <div class="admin-card income-today-card staff-income-card mb-3">
+        <div class="income-today-header">
+            <div>
+                <h2 class="h5 mb-1"><i class="bi bi-journal-check"></i> ثبت درآمد امروز</h2>
+                <p class="mb-0 small opacity-75">تراکنش‌هایی که امروز توسط شما ثبت شده‌اند</p>
+            </div>
+            <a href="@Url.Action("Index", "Home")" class="btn btn-light btn-sm">ثبت تراکنش جدید</a>
+        </div>
+        <div id="myTodayTotals" class="income-totals-bar mt-3 mb-3"></div>
+    </div>
+
+    <div class="admin-card income-table-wrap">
+        <div class="table-responsive">
+            <table class="table admin-table mb-0 income-colored-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>پکیج</th>
+                        <th>نوع سرویس</th>
+                        <th>بانک</th>
+                        <th>سایت تخفیفی</th>
+                        <th>روش پرداخت</th>
+                        <th>شماره تراکنش</th>
+                        <th>مبلغ نهایی</th>
+                        <th>تخفیف</th>
+                        <th>مبلغ اصلی</th>
+                    </tr>
+                </thead>
+                <tbody id="myTodayBody">
+                    <tr><td colspan="10" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>
+                </tbody>
+                <tfoot>
+                    <tr class="income-grand-total-row">
+                        <td colspan="7" class="text-end">جمع درآمد ثبت‌شده امروز:</td>
+                        <td colspan="3" id="myTodayGrandTotal">—</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/income-report-shared.js" asp-append-version="true"></script>
+    <script src="~/js/staff-my-today.js" asp-append-version="true"></script>
+}

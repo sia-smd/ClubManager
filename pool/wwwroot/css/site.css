@@ -601,6 +601,17 @@ body {
   font-size: 0.9rem;
 }
 
+.staff-income-card.income-today-card {
+  background: linear-gradient(135deg, #065f46 0%, #10b981 55%, #34d399 100%);
+}
+
+.money-input {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+
 @media (max-width: 575.98px) {
   .admin-toolbar {
     flex-direction: column;

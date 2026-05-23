@@ -69,15 +69,16 @@ window.IncomeReportUi = (function () {
             </tr>`).join("");
     }
 
-    function renderDetailTable(tbody, rows) {
+    function renderDetailTable(tbody, rows, hideDate) {
         if (!rows.length) {
-            tbody.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">رکوردی یافت نشد</td></tr>';
+            const cols = hideDate ? 10 : 11;
+            tbody.innerHTML = `<tr><td colspan="${cols}" class="text-center text-muted py-4">رکوردی یافت نشد</td></tr>`;
             return;
         }
         tbody.innerHTML = rows.map((r, i) => `
             <tr ${rowStyle(i)}>
                 <td><span class="income-row-badge">${i + 1}</span></td>
-                <td>${dash(r.paidDate)}</td>
+                ${hideDate ? "" : `<td>${dash(r.paidDate)}</td>`}
                 <td>${dash(r.serviceName)}</td>
                 <td>${dash(r.typeServiceName)}</td>
                 <td>${dash(r.bankName)}</td>

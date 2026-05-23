@@ -16,6 +16,15 @@
     </a>
     <div class="sidebar-section-title">گزارشات</div>
 
+    @if (!isAdmin)
+    {
+        <a class="sidebar-link @(IsActive("Credit", "MyToday") ? "active" : "")"
+           href="@Url.Action("MyToday", "Credit")">
+            <i class="bi bi-journal-check"></i>
+            <span>ثبت درآمد</span>
+        </a>
+    }
+
     @if (isAdmin)
     {
         <a class="sidebar-link @(IsActive("Report", "Income") ? "active" : "")"

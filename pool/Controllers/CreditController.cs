@@ -17,6 +17,19 @@ public class CreditController : BaseController
         _service = service;
     }
 
+    [HttpGet]
+    public IActionResult MyToday() => TryView(() => View());
+
+    [HttpPost]
+    public Task<IActionResult> MyTodayList() =>
+        TryApiAsync<IncomeReportResultDto>(async () =>
+        {
+            var companyId = this.RequireCompanyId();
+            var userId = this.RequireUserId();
+            var report = await _service.GetMyTodayAsync(companyId, userId);
+            return ApiSuccessResult<IncomeReportResultDto>.Create(report, title: "موفق");
+        });
+
     [HttpPost]
     public Task<IActionResult> GetFormOptions() =>
         TryApiAsync<CreditFormOptionsDto>(async () =>
