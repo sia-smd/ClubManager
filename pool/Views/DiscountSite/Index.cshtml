@@ -6,24 +6,7 @@
     @await Html.PartialAsync("_PageToolbar")
 
     <div class="admin-card">
-        <div class="table-responsive">
-            <table class="table table-hover admin-table mb-0">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>نام سایت</th>
-                        <th>درصد</th>
-                        <th>از</th>
-                        <th>تا</th>
-                        <th>وضعیت</th>
-                        <th class="text-center" style="width:70px">ویرایش</th>
-                    </tr>
-                </thead>
-                <tbody id="tableBody">
-                    <tr><td colspan="7" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>
-                </tbody>
-            </table>
-        </div>
+        <div id="poolTable"></div>
     </div>
 </div>
 
@@ -74,5 +57,6 @@
 
 @section Scripts {
     <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/pool-table.js" asp-append-version="true"></script>
     <script src="~/js/discountsite.js" asp-append-version="true"></script>
 }

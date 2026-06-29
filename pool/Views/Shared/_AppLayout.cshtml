@@ -5,6 +5,7 @@
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var isAdmin = AdminClaims.IsAdmin(User);
+    var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName.Trim()[0].ToString() : "؟";
 }
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -12,6 +13,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - مدیریت باشگاه</title>
+    <link rel="stylesheet" href="~/font/IRANSansWeb/css/IRANSansWeb.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap-icons.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -24,14 +26,17 @@
         <aside class="app-sidebar" id="appSidebar">
             <div class="sidebar-brand">
                 <i class="bi bi-water"></i>
-                <span>Pool Manager</span>
+                <span>مدیریت باشگاه</span>
             </div>
 
             @await Html.PartialAsync("_SidebarNav", (controller, action, isAdmin))
 
             <div class="sidebar-user">
-                <div class="sidebar-user-name">@displayName</div>
-                <div class="sidebar-user-role">@roleName</div>
+                <div class="sidebar-user-avatar" aria-hidden="true">@initial</div>
+                <div class="sidebar-user-info">
+                    <div class="sidebar-user-name">@displayName</div>
+                    <div class="sidebar-user-role">@roleName</div>
+                </div>
             </div>
         </aside>
 
@@ -40,15 +45,23 @@
                 <button type="button" class="btn btn-icon sidebar-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">
                     <i class="bi bi-list"></i>
                 </button>
-                <h1 class="topbar-title mb-0">@ViewData["Title"]</h1>
-                <button type="button" id="logoutBtn" class="btn btn-outline-danger btn-sm ms-auto">
+                <div class="flex-grow-1 min-w-0">
+                    <h1 class="topbar-title mb-0">@ViewData["Title"]</h1>
+                </div>
+                <div class="topbar-user-chip d-none d-lg-flex">
+                    <div class="sidebar-user-avatar">@initial</div>
+                    <span>@displayName</span>
+                </div>
+                <button type="button" id="logoutBtn" class="btn btn-outline-danger btn-sm">
                     <i class="bi bi-box-arrow-left"></i>
                     <span class="d-none d-sm-inline">خروج</span>
                 </button>
             </header>
 
             <main class="app-content">
-                @RenderBody()
+                <div class="page-container">
+                    @RenderBody()
+                </div>
             </main>
         </div>
     </div>

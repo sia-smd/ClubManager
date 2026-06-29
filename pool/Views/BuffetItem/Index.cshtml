@@ -1,0 +1,84 @@
+@{
+    ViewData["Title"] = "مواد بوفه";
+}
+
+<div class="container">
+    @await Html.PartialAsync("_PageToolbar")
+
+    <div class="admin-card">
+        <div id="poolTable"></div>
+    </div>
+</div>
+
+<div class="modal fade" id="formModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">افزودن ماده بوفه</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="dataForm">
+                <input type="hidden" id="recordId" value="0" />
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="itemName">نام ماده</label>
+                            <input type="text" class="form-control" id="itemName" required maxlength="100" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="category">دسته‌بندی</label>
+                            <input type="text" class="form-control" id="category" maxlength="50" placeholder="مثلاً نوشیدنی، اسنک" />
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label" for="quantity">موجودی</label>
+                            <input type="number" class="form-control" id="quantity" min="0" value="0" />
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label" for="unit">واحد</label>
+                            <input type="text" class="form-control" id="unit" maxlength="20" placeholder="عدد، کیلو، لیتر" />
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label" for="minStockQuantity">حداقل موجودی</label>
+                            <input type="number" class="form-control" id="minStockQuantity" min="0" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="purchasePrice">قیمت خرید (ریال)</label>
+                            <input type="text" class="form-control money-input" id="purchasePrice" inputmode="numeric" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="sellingPrice">قیمت فروش (ریال)</label>
+                            <input type="text" class="form-control money-input" id="sellingPrice" inputmode="numeric" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="expiryDateDisplay">تاریخ انقضا</label>
+                            <input type="text" class="form-control" id="expiryDateDisplay" autocomplete="off" />
+                            <input type="hidden" id="expiryDateHidden" />
+                        </div>
+                        <div class="col-12 col-md-6 d-flex align-items-end">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="isActive" checked />
+                                <label class="form-check-label" for="isActive">فعال</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="formAlert" class="alert alert-danger d-none mt-3 mb-0"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-primary" id="btnSave">ذخیره</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link href="~/lib/DatePicker/mds.bs.datetimepicker.style.css" rel="stylesheet" />
+}
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/pool-table.js" asp-append-version="true"></script>
+    <script src="~/lib/DatePicker/mds.bs.datetimepicker.js"></script>
+    <script src="~/js/buffetitem.js" asp-append-version="true"></script>
+}

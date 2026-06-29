@@ -4,12 +4,20 @@
         charts: "/Report/IncomeCharts"
     };
     const form = document.getElementById("incomeFilterForm");
-    const tbody = document.getElementById("incomeDetailBody");
+    const tableHost = document.getElementById("incomeDetailTable");
     const totalsEl = document.getElementById("incomeDetailTotals");
     const fromDisplay = document.getElementById("fromDateDisplay");
     const toDisplay = document.getElementById("toDateDisplay");
     const fromHidden = document.getElementById("fromDate");
     const toHidden = document.getElementById("toDate");
+
+    if (!tableHost || !form) return;
+
+    const table = IncomeReportUi.createIncomeTable(
+        tableHost,
+        IncomeReportUi.detailColumns(false),
+        { emptyText: "رکوردی یافت نشد" }
+    );
 
     function initDatePicker(input, hidden, selectedDate) {
         if (!input || typeof mds === "undefined" || !mds.MdsPersianDateTimePicker) return;
@@ -52,21 +60,21 @@
     }
 
     async function loadReport() {
-        tbody.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>';
+        table.setLoading();
         totalsEl.innerHTML = "";
 
         try {
             const result = await PoolApi.post(urls.detail, getDatePayload());
             if (!PoolApi.isSuccess(result)) {
-                tbody.innerHTML = `<tr><td colspan="11" class="text-center text-danger py-4">${PoolApi.escapeHtml(PoolApi.getMessage(result))}</td></tr>`;
+                table.setError(PoolApi.getMessage(result));
                 return;
             }
             const data = result.data || {};
             IncomeReportUi.renderTotals(totalsEl, data);
-            IncomeReportUi.renderDetailTable(tbody, data.detailRows || []);
+            table.setData(data.detailRows || []);
             await loadCharts();
         } catch {
-            tbody.innerHTML = '<tr><td colspan="11" class="text-center text-danger py-4">خطا در بارگذاری گزارش</td></tr>';
+            table.setError("خطا در بارگذاری گزارش");
         }
     }
 
@@ -84,4 +92,6 @@
     } else {
         start();
     }
+
+    IncomeReportUi.initCreditDetailModal();
 })();

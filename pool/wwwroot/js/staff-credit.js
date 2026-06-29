@@ -60,20 +60,7 @@
         }
     }
 
-    salePriceInput.addEventListener("input", function () {
-        const pos = salePriceInput.selectionStart;
-        const raw = PoolApi.parseMoney(salePriceInput.value);
-        const formatted = raw > 0 ? PoolApi.formatMoney(raw) : "";
-        salePriceInput.value = formatted;
-        if (formatted && pos != null) {
-            salePriceInput.setSelectionRange(formatted.length, formatted.length);
-        }
-    });
-
-    salePriceInput.addEventListener("blur", function () {
-        const raw = PoolApi.parseMoney(salePriceInput.value);
-        salePriceInput.value = raw > 0 ? PoolApi.formatMoney(raw) : "";
-    });
+    PoolApi.bindMoneyInput(salePriceInput);
 
     async function loadOptions() {
         try {

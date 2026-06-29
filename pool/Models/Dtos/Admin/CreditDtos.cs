@@ -27,3 +27,55 @@ public class CreditCreateDto
     public int Quantity { get; set; } = 1;
     public long SalePricePerUnit { get; set; }
 }
+
+public class BuffetStaffItemDto
+{
+    public int Id { get; set; }
+    public string ItemName { get; set; } = string.Empty;
+    public string? Unit { get; set; }
+    public int StockQuantity { get; set; }
+    public long SellingPrice { get; set; }
+}
+
+public class BuffetFormOptionsDto
+{
+    public List<BuffetStaffItemDto> Items { get; set; } = [];
+    public List<LookupItemDto> PaidTypes { get; set; } = [];
+}
+
+public class BuffetCartLineDto
+{
+    public int BuffetItemId { get; set; }
+    public int Quantity { get; set; }
+}
+
+public class BuffetPurchaseCreateDto
+{
+    public string? PaidDate { get; set; }
+    public int PaidTypeId { get; set; }
+    public string? TransactionNumber { get; set; }
+    public List<BuffetCartLineDto> Lines { get; set; } = [];
+}
+
+public class CreditDetailRequestDto
+{
+    public long CreditId { get; set; }
+}
+
+public class CreditBuffetDetailDto
+{
+    public long CreditId { get; set; }
+    public string? Description { get; set; }
+    public long TotalFinalPrice { get; set; }
+    public List<CreditDetailLineDto> Lines { get; set; } = [];
+}
+
+public class CreditDetailLineDto
+{
+    public string ItemName { get; set; } = string.Empty;
+    public string? Unit { get; set; }
+    public int Quantity { get; set; }
+    public long UnitPrice { get; set; }
+    public long Price { get; set; }
+    public long Discount { get; set; }
+}

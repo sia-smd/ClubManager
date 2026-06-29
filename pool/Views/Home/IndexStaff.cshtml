@@ -15,58 +15,149 @@
     </div>
 </div>
 
-<div class="admin-card staff-credit-card">
+<div class="admin-card staff-credit-card shadow-sm">
     <div class="staff-credit-header">
-        <h2 class="h5 mb-0"><i class="bi bi-receipt"></i> ثبت تراکنش / اعتبار</h2>
+        <h2 class="h5 mb-0"><i class="bi bi-receipt"></i> ثبت درآمد</h2>
     </div>
-    <form id="creditForm" class="staff-credit-form">
-        <div class="row g-3">
-            <div class="col-md-4 col-lg-3">
-                <label class="form-label" for="paidDateDisplay">تاریخ پرداخت</label>
-                <input type="text" class="form-control" id="paidDateDisplay" autocomplete="off" />
-                <input type="hidden" id="paidDate" />
-            </div>
-            <div class="col-md-4 col-lg-3">
-                <label class="form-label" for="typeId">نوع سرویس</label>
-                <select class="form-select" id="typeId" required></select>
-            </div>
-            <div class="col-md-4 col-lg-3">
-                <label class="form-label" for="paidTypeId">روش پرداخت</label>
-                <select class="form-select" id="paidTypeId" required></select>
-            </div>
-            <div class="col-md-4 col-lg-3">
-                <label class="form-label" for="companyServiceId">پکیج</label>
-                <select class="form-select" id="companyServiceId" required></select>
-            </div>
-            <div class="col-md-4 col-lg-3">
-                <label class="form-label" for="bankId">بانک</label>
-                <select class="form-select" id="bankId" required></select>
-            </div>
-            <div class="col-md-4 col-lg-3">
-                <label class="form-label" for="discountSiteId">سایت تخفیفی</label>
-                <select class="form-select" id="discountSiteId"></select>
-            </div>
-            <div class="col-md-4 col-lg-3">
-                <label class="form-label" for="transactionNumber">شماره تراکنش</label>
-                <input type="text" class="form-control" id="transactionNumber" maxlength="50" />
-            </div>
-            <div class="col-md-4 col-lg-3">
-                <label class="form-label" for="quantity">تعداد</label>
-                <input type="number" class="form-control" id="quantity" value="1" min="1" required />
-            </div>
-            <div class="col-md-4 col-lg-3">
-                <label class="form-label" for="salePrice">قیمت واحد (ریال)</label>
-                <input type="text" class="form-control money-input" id="salePrice" inputmode="numeric" autocomplete="off" required dir="ltr" />
-                <div class="form-text" id="originalPriceHint"></div>
-            </div>
-        </div>
-        <div id="creditFormAlert" class="alert d-none mt-3 mb-0"></div>
-        <div class="mt-3">
-            <button type="submit" class="btn btn-primary" id="btnCreditSave">
-                <i class="bi bi-check-lg"></i> ثبت
+
+    <ul class="nav nav-tabs staff-income-tabs" id="staffIncomeTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-credit-btn" data-bs-toggle="tab" data-bs-target="#tabCredit" type="button" role="tab">
+                <i class="bi bi-box-seam"></i> پکیج / سرویس
             </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-buffet-btn" data-bs-toggle="tab" data-bs-target="#tabBuffet" type="button" role="tab">
+                <i class="bi bi-cup-hot"></i> بوفه
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content staff-income-tab-content" id="staffIncomeTabContent">
+        <div class="tab-pane fade show active" id="tabCredit" role="tabpanel">
+            <form id="creditForm" class="staff-credit-form">
+                <div class="row g-3">
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="paidDateDisplay">تاریخ پرداخت</label>
+                        <input type="text" class="form-control" id="paidDateDisplay" autocomplete="off" />
+                        <input type="hidden" id="paidDate" />
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="typeId">نوع سرویس</label>
+                        <select class="form-select" id="typeId" required></select>
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="paidTypeId">روش پرداخت</label>
+                        <select class="form-select" id="paidTypeId" required></select>
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="companyServiceId">پکیج</label>
+                        <select class="form-select" id="companyServiceId" required></select>
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="bankId">بانک</label>
+                        <select class="form-select" id="bankId" required></select>
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="discountSiteId">سایت تخفیفی</label>
+                        <select class="form-select" id="discountSiteId"></select>
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="transactionNumber">شماره تراکنش</label>
+                        <input type="text" class="form-control" id="transactionNumber" maxlength="50" />
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="quantity">تعداد</label>
+                        <input type="number" class="form-control" id="quantity" value="1" min="1" required />
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="salePrice">قیمت واحد (ریال)</label>
+                        <input type="text" class="form-control money-input" id="salePrice" inputmode="numeric" autocomplete="off" required dir="ltr" />
+                        <div class="form-text" id="originalPriceHint"></div>
+                    </div>
+                </div>
+                <div id="creditFormAlert" class="alert d-none mt-3 mb-0"></div>
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-primary" id="btnCreditSave">
+                        <i class="bi bi-check-lg"></i> ثبت
+                    </button>
+                </div>
+            </form>
         </div>
-    </form>
+
+        <div class="tab-pane fade" id="tabBuffet" role="tabpanel">
+            <div class="staff-buffet-form">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-6 col-lg-5">
+                        <label class="form-label" for="buffetItemId">جنس</label>
+                        <select class="form-select" id="buffetItemId">
+                            <option value="">در حال بارگذاری...</option>
+                        </select>
+                        <div class="form-text" id="buffetItemHint"></div>
+                    </div>
+                    <div class="col-md-3 col-lg-2">
+                        <label class="form-label" for="buffetQuantity">تعداد</label>
+                        <input type="number" class="form-control" id="buffetQuantity" value="1" min="1" />
+                    </div>
+                    <div class="col-md-3 col-lg-2">
+                        <button type="button" class="btn btn-outline-primary w-100" id="btnBuffetAdd">
+                            <i class="bi bi-plus-lg"></i> افزودن
+                        </button>
+                    </div>
+                </div>
+
+                <div id="buffetCartAlert" class="alert d-none mt-3 mb-0"></div>
+
+                <div class="buffet-cart-wrap mt-4">
+                    <div id="buffetCartTable"></div>
+                    <div class="buffet-cart-footer">
+                        <div class="buffet-cart-total">
+                            <span>جمع کل:</span>
+                            <strong id="buffetCartTotal">۰</strong>
+                            <span class="text-muted">ریال</span>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="btnBuffetCheckout" disabled>
+                            <i class="bi bi-bag-check"></i> خرید نهایی
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="buffetCheckoutModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-credit-card"></i> تکمیل خرید بوفه</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="buffetCheckoutForm">
+                <div class="modal-body">
+                    <div class="buffet-checkout-total mb-3">
+                        <span class="text-muted">مبلغ قابل پرداخت</span>
+                        <div class="buffet-checkout-total-value" id="buffetCheckoutTotal">۰ ریال</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="buffetPaidTypeId">روش پرداخت</label>
+                        <select class="form-select" id="buffetPaidTypeId" required></select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="buffetTransactionNumber">شماره تراکنش (اختیاری)</label>
+                        <input type="text" class="form-control" id="buffetTransactionNumber" maxlength="50" />
+                    </div>
+                    <div id="buffetCheckoutAlert" class="alert alert-danger d-none mb-0"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-primary" id="btnBuffetConfirm">
+                        <i class="bi bi-check-lg"></i> ثبت خرید
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 @section Styles {
@@ -75,6 +166,8 @@
 
 @section Scripts {
     <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/pool-table.js" asp-append-version="true"></script>
     <script src="~/lib/DatePicker/mds.bs.datetimepicker.js"></script>
     <script src="~/js/staff-credit.js" asp-append-version="true"></script>
+    <script src="~/js/staff-buffet.js" asp-append-version="true"></script>
 }

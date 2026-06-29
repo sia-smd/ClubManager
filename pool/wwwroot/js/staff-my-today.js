@@ -1,34 +1,36 @@
 (function () {
     const url = "/Credit/MyTodayList";
-    const tbody = document.getElementById("myTodayBody");
+    const tableHost = document.getElementById("myTodayTable");
     const totalsEl = document.getElementById("myTodayTotals");
     const footerTotal = document.getElementById("myTodayGrandTotal");
 
-    if (!tbody) return;
+    if (!tableHost) return;
+
+    const table = IncomeReportUi.createIncomeTable(
+        tableHost,
+        IncomeReportUi.detailColumns(true),
+        { emptyText: "امروز تراکنشی ثبت نکرده‌اید" }
+    );
 
     async function load() {
-        tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>';
+        table.setLoading();
         try {
             const result = await PoolApi.post(url, {});
             if (!PoolApi.isSuccess(result)) {
-                tbody.innerHTML = `<tr><td colspan="10" class="text-center text-danger py-4">${PoolApi.escapeHtml(PoolApi.getMessage(result))}</td></tr>`;
+                table.setError(PoolApi.getMessage(result));
                 return;
             }
             const data = result.data || {};
-            const rows = data.detailRows || [];
-            if (!rows.length) {
-                tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">امروز تراکنشی ثبت نکرده‌اید</td></tr>';
-            } else {
-                IncomeReportUi.renderDetailTable(tbody, rows, true);
-            }
+            table.setData(data.detailRows || []);
             IncomeReportUi.renderTotals(totalsEl, data, "dashboard");
             if (footerTotal) {
                 footerTotal.innerHTML = `<span class="income-grand-total-value">${IncomeReportUi.fmtMoney(data.grandTotalFinalPrice)}</span> <span class="income-grand-total-unit">ریال</span>`;
             }
         } catch {
-            tbody.innerHTML = '<tr><td colspan="10" class="text-center text-danger py-4">خطا در بارگذاری</td></tr>';
+            table.setError("خطا در بارگذاری");
         }
     }
 
     load();
+    IncomeReportUi.initCreditDetailModal();
 })();

@@ -4,29 +4,45 @@
     var isAdmin = AdminClaims.IsAdmin(User);
 }
 
-<div class="container">
-    <div class="row g-3">
-        <div class="col-12">
-            <div class="panel-card">
-                <div class="panel-card-icon"><i class="bi bi-bar-chart-line"></i></div>
-                <div>
-                    <h2 class="h5 mb-2">گزارشات</h2>
-                    <p class="mb-0 text-muted">گزارش‌های مالی و عملیاتی باشگاه</p>
-                </div>
+<div class="row g-3">
+    <div class="col-12">
+        <div class="panel-card panel-card-primary">
+            <div class="panel-card-icon"><i class="bi bi-bar-chart-line"></i></div>
+            <div>
+                <h2 class="h5 mb-1">گزارشات</h2>
+                <p class="mb-0 text-muted">گزارش‌های مالی و عملیاتی باشگاه</p>
             </div>
         </div>
-
-        @if (isAdmin)
-        {
-            <div class="col-12 col-md-6">
-                <a href="@Url.Action("Income", "Report")" class="text-decoration-none">
-                    <div class="stat-card h-100">
-                        <i class="bi bi-cash-stack text-primary fs-3 mb-2 d-block"></i>
-                        <span class="stat-label d-block">گزارش درآمد</span>
-                        <span class="text-muted small">مشاهده تراکنش‌ها در بازه تاریخ دلخواه</span>
-                    </div>
-                </a>
-            </div>
-        }
     </div>
+
+    @if (isAdmin)
+    {
+        <div class="col-12 col-md-6 col-lg-4">
+            <a href="@Url.Action("Income", "Report")" class="hub-tile">
+                <div class="hub-tile-inner">
+                    <div class="hub-tile-icon hub-tile-icon-primary">
+                        <i class="bi bi-cash-stack"></i>
+                    </div>
+                    <div class="hub-tile-title">گزارش درآمد</div>
+                    <p class="hub-tile-desc">جدول تفصیلی و نمودار در بازه تاریخ</p>
+                    <i class="bi bi-arrow-left hub-tile-arrow"></i>
+                </div>
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="col-12 col-md-6 col-lg-4">
+            <a href="@Url.Action("MyToday", "Credit")" class="hub-tile">
+                <div class="hub-tile-inner">
+                    <div class="hub-tile-icon hub-tile-icon-success">
+                        <i class="bi bi-journal-check"></i>
+                    </div>
+                    <div class="hub-tile-title">ثبت درآمد</div>
+                    <p class="hub-tile-desc">تراکنش‌های ثبت‌شده توسط شما امروز</p>
+                    <i class="bi bi-arrow-left hub-tile-arrow"></i>
+                </div>
+            </a>
+        </div>
+    }
 </div>

@@ -26,6 +26,7 @@ public class IncomeDetailRowDto
     public long FinalPrice { get; set; }
     public long Discount { get; set; }
     public long PriceAmount { get; set; }
+    public bool HaveDetail { get; set; }
 }
 
 public class IncomeReportResultDto

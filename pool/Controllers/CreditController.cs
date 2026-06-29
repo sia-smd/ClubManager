@@ -40,6 +40,65 @@ public class CreditController : BaseController
         });
 
     [HttpPost]
+    public Task<IActionResult> GetBuffetOptions() =>
+        TryApiAsync<BuffetFormOptionsDto>(async () =>
+        {
+            var companyId = this.RequireCompanyId();
+            var options = await _service.GetBuffetFormOptionsAsync(companyId);
+            return ApiSuccessResult<BuffetFormOptionsDto>.Create(options, title: "موفق");
+        });
+
+    [HttpPost]
+    public Task<IActionResult> CreateBuffetPurchase([FromBody] ApiResult<BuffetPurchaseCreateDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null)
+                return ApiFailedResult<object>.Create("اطلاعات نامعتبر است");
+
+            if (dto.PaidTypeId <= 0)
+                return ApiFailedResult<object>.Create("روش پرداخت را انتخاب کنید");
+
+            if (dto.Lines is null || dto.Lines.Count == 0)
+                return ApiFailedResult<object>.Create("سبد خرید خالی است");
+
+            var companyId = this.RequireCompanyId();
+            var userId = this.RequireUserId();
+
+            try
+            {
+                var creditId = await _service.CreateBuffetPurchaseAsync(dto, companyId, userId);
+                return ApiSuccessResult<object>.Create(
+                    new { id = creditId },
+                    title: "موفق",
+                    message: "خرید بوفه با موفقیت ثبت شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<object>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
+    public Task<IActionResult> GetBuffetDetails([FromBody] ApiResult<CreditDetailRequestDto>? input) =>
+        TryApiAsync<CreditBuffetDetailDto>(async () =>
+        {
+            var creditId = input?.Data?.CreditId ?? 0;
+            if (creditId <= 0)
+                return ApiFailedResult<CreditBuffetDetailDto>.Create("شناسه تراکنش نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            var userId = this.RequireUserId();
+            var isAdmin = AdminClaims.IsAdmin(User);
+
+            var details = await _service.GetBuffetCreditDetailsAsync(creditId, companyId, userId, isAdmin);
+            if (details is null)
+                return ApiFailedResult<CreditBuffetDetailDto>.Create("جزئیات یافت نشد یا دسترسی ندارید");
+
+            return ApiSuccessResult<CreditBuffetDetailDto>.Create(details, title: "موفق");
+        });
+
+    [HttpPost]
     public Task<IActionResult> Create([FromBody] ApiResult<CreditCreateDto>? input) =>
         TryApiAsync<object>(async () =>
         {

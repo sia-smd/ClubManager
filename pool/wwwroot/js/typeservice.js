@@ -1,6 +1,5 @@
 (function () {
     const urls = { list: "/TypeService/List", create: "/TypeService/Create", update: "/TypeService/Update" };
-    const tableBody = document.getElementById("tableBody");
     const form = document.getElementById("dataForm");
     const modalEl = document.getElementById("formModal");
     const modal = modalEl ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
@@ -9,38 +8,29 @@
     const recordId = document.getElementById("recordId");
     const btnAdd = document.getElementById("btnAdd");
 
+    const table = PoolTable.createTable({
+        container: "#poolTable",
+        columns: [
+            PoolTable.col.index(),
+            PoolTable.col.text("id", "شناسه"),
+            PoolTable.col.text("typeServiceName", "نام مدل"),
+            PoolTable.col.edit()
+        ],
+        onEdit: (item) => openModal("edit", item)
+    });
+
     async function loadTable() {
-        tableBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>';
+        table.setLoading();
         try {
             const result = await PoolApi.post(urls.list, { activeOnly: false });
             if (!PoolApi.isSuccess(result)) {
-                tableBody.innerHTML = `<tr><td colspan="4" class="text-center text-danger py-4">${PoolApi.escapeHtml(PoolApi.getMessage(result))}</td></tr>`;
+                table.setError(PoolApi.getMessage(result));
                 return;
             }
-            const rows = result.data || [];
-            if (!rows.length) {
-                tableBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">رکوردی یافت نشد</td></tr>';
-                return;
-            }
-            tableBody.innerHTML = rows.map((item, i) => `
-                <tr>
-                    <td>${i + 1}</td>
-                    <td>${item.id}</td>
-                    <td>${PoolApi.escapeHtml(item.typeServiceName || "—")}</td>
-                    <td class="text-center">${PoolApi.editButton(item)}</td>
-                </tr>`).join("");
-            bindEditButtons();
+            table.setData(result.data || []);
         } catch {
-            tableBody.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-4">خطا در ارتباط با سرور</td></tr>';
+            table.setError("خطا در ارتباط با سرور");
         }
-    }
-
-    function bindEditButtons() {
-        document.querySelectorAll(".btn-edit").forEach((btn) => {
-            btn.addEventListener("click", function () {
-                openModal("edit", PoolApi.parseEditItem(this));
-            });
-        });
     }
 
     function openModal(mode, item) {
@@ -71,7 +61,7 @@
             const result = await PoolApi.post(isEdit ? urls.update : urls.create, payload);
             if (PoolApi.isSuccess(result)) {
                 modal?.hide();
-                location.reload();
+                await loadTable();
                 return;
             }
             PoolApi.showAlert(formAlert, PoolApi.getMessage(result, "خطا در ذخیره"));

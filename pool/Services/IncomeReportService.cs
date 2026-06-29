@@ -20,6 +20,12 @@ public class IncomeReportService
         return await GetSummaryAsync(companyId, today, today);
     }
 
+    public async Task<IncomeReportResultDto> GetTodayDetailAsync(int companyId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        return await GetDetailAsync(companyId, today, today);
+    }
+
     public async Task<IncomeReportResultDto> GetSummaryAsync(int companyId, DateOnly from, DateOnly to)
     {
         var baseQuery = BuildBaseQuery(companyId, from, to);
@@ -27,7 +33,9 @@ public class IncomeReportService
         var summaryRows = await baseQuery
             .GroupBy(c => new
             {
-                ServiceName = c.CompanyService!.ServiceName,
+                ServiceName = c.HaveDetail
+                    ? "بوفه"
+                    : (c.CompanyService != null ? c.CompanyService.ServiceName : "نامشخص"),
                 TypeServiceName = c.Type != null ? c.Type.TypeServiceName : null,
                 BankName = c.Bank != null ? c.Bank.BankName : null,
                 SiteName = c.DiscountSite != null ? c.DiscountSite.SiteName : null,
@@ -62,7 +70,9 @@ public class IncomeReportService
             {
                 Id = c.Id,
                 PaidDate = c.PaidDate.HasValue ? c.PaidDate.Value.ToString("yyyy-MM-dd") : null,
-                ServiceName = c.CompanyService!.ServiceName,
+                ServiceName = c.HaveDetail
+                    ? "بوفه"
+                    : (c.CompanyService != null ? c.CompanyService.ServiceName : "نامشخص"),
                 TypeServiceName = c.Type != null ? c.Type.TypeServiceName : null,
                 BankName = c.Bank != null ? c.Bank.BankName : null,
                 SiteName = c.DiscountSite != null ? c.DiscountSite.SiteName : null,
@@ -70,7 +80,8 @@ public class IncomeReportService
                 TransactionNumber = c.TransactionNumber,
                 FinalPrice = c.FinalPrice ?? 0,
                 Discount = c.Discount ?? 0,
-                PriceAmount = c.PriceAmount ?? 0
+                PriceAmount = c.PriceAmount ?? 0,
+                HaveDetail = c.HaveDetail
             })
             .ToListAsync();
 
@@ -80,16 +91,13 @@ public class IncomeReportService
     private IQueryable<Credit> BuildBaseQuery(int companyId, DateOnly from, DateOnly to) =>
         _db.Credits
             .AsNoTracking()
-            .Include(c => c.CompanyService)
-            .Include(c => c.Type)
-            .Include(c => c.Bank)
-            .Include(c => c.DiscountSite)
-            .Include(c => c.PaidType)
             .Where(c =>
-                c.CompanyService != null &&
-                c.CompanyService.CompanyId == companyId &&
                 c.PaidDate >= from &&
-                c.PaidDate <= to);
+                c.PaidDate <= to &&
+                (
+                    (c.CompanyService != null && c.CompanyService.CompanyId == companyId) ||
+                    (c.HaveDetail && c.CreditDetails.Any(d => d.BuffetItem.CompanyId == companyId))
+                ));
 
     private static IncomeReportResultDto BuildResult(
         List<IncomeSummaryRowDto> summaryRows,

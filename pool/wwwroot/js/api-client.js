@@ -74,9 +74,20 @@ window.PoolApi = (function () {
         return JSON.parse(decodeURIComponent(btn.getAttribute("data-item")));
     }
 
+    function normalizeDigits(str) {
+        const persian = "۰۱۲۳۴۵۶۷۸۹";
+        const arabic = "٠١٢٣٤٥٦٧٨٩";
+        return String(str).replace(/[۰-۹٠-٩]/g, (ch) => {
+            let i = persian.indexOf(ch);
+            if (i >= 0) return String(i);
+            i = arabic.indexOf(ch);
+            return i >= 0 ? String(i) : ch;
+        });
+    }
+
     function parseMoney(value) {
         if (value == null || value === "") return 0;
-        const digits = String(value).replace(/[^\d]/g, "");
+        const digits = normalizeDigits(value).replace(/[^\d]/g, "");
         return parseInt(digits, 10) || 0;
     }
 
@@ -84,6 +95,24 @@ window.PoolApi = (function () {
         const n = parseMoney(value);
         if (!n) return "";
         return n.toLocaleString("fa-IR");
+    }
+
+    function bindMoneyInput(input) {
+        if (!input) return;
+        input.addEventListener("input", function () {
+            const digits = normalizeDigits(input.value).replace(/[^\d]/g, "");
+            if (!digits) {
+                input.value = "";
+                return;
+            }
+            const formatted = parseInt(digits, 10).toLocaleString("fa-IR");
+            input.value = formatted;
+            input.setSelectionRange(formatted.length, formatted.length);
+        });
+        input.addEventListener("blur", function () {
+            const raw = parseMoney(input.value);
+            input.value = raw > 0 ? formatMoney(raw) : "";
+        });
     }
 
     return {
@@ -100,6 +129,7 @@ window.PoolApi = (function () {
         editButton,
         parseEditItem,
         parseMoney,
-        formatMoney
+        formatMoney,
+        bindMoneyInput
     };
 })();

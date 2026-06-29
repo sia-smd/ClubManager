@@ -68,6 +68,11 @@
             <i class="bi bi-collection"></i>
             <span>پکیج‌ها</span>
         </a>
+        <a class="sidebar-link @(IsActive("BuffetItem", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "BuffetItem")">
+            <i class="bi bi-cup-hot"></i>
+            <span>مواد بوفه</span>
+        </a>
 
         <div class="sidebar-section-title">کاربران</div>
 

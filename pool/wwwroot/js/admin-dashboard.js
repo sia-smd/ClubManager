@@ -1,27 +1,31 @@
 (function () {
     const url = "/Report/TodayIncome";
-    const tbody = document.getElementById("todayIncomeBody");
+    const tableHost = document.getElementById("todayIncomeTable");
     const totalsEl = document.getElementById("todayIncomeTotals");
     const footerTotal = document.getElementById("todayIncomeGrandTotal");
 
-    if (!tbody) return;
+    if (!tableHost) return;
+
+    const table = IncomeReportUi.createIncomeTable(tableHost, IncomeReportUi.detailColumns(true), { pageSize: 10 });
+
+    IncomeReportUi.initCreditDetailModal();
 
     async function loadTodayIncome() {
-        tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>';
+        table.setLoading();
         try {
             const result = await PoolApi.post(url, {});
             if (!PoolApi.isSuccess(result)) {
-                tbody.innerHTML = `<tr><td colspan="10" class="text-center text-danger py-4">${PoolApi.escapeHtml(PoolApi.getMessage(result))}</td></tr>`;
+                table.setError(PoolApi.getMessage(result));
                 return;
             }
             const data = result.data || {};
-            IncomeReportUi.renderSummaryTable(tbody, data.summaryRows || []);
+            table.setData(data.detailRows || []);
             IncomeReportUi.renderTotals(totalsEl, data, "dashboard");
             if (footerTotal) {
                 footerTotal.innerHTML = `<span class="income-grand-total-value">${IncomeReportUi.fmtMoney(data.grandTotalFinalPrice)}</span> <span class="income-grand-total-unit">ریال</span>`;
             }
         } catch {
-            tbody.innerHTML = '<tr><td colspan="10" class="text-center text-danger py-4">خطا در بارگذاری گزارش</td></tr>';
+            table.setError("خطا در بارگذاری گزارش");
         }
     }
 

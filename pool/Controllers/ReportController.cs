@@ -25,7 +25,7 @@ public class ReportController : BaseController
         TryApiAsync<IncomeReportResultDto>(async () =>
         {
             var companyId = this.RequireCompanyId();
-            var report = await _service.GetTodaySummaryAsync(companyId);
+            var report = await _service.GetTodayDetailAsync(companyId);
             return ApiSuccessResult<IncomeReportResultDto>.Create(report, title: "موفق");
         });
 

@@ -23,6 +23,7 @@ builder.Services.AddScoped<CompanyServiceService>();
 builder.Services.AddScoped<CreditService>();
 builder.Services.AddScoped<IncomeReportService>();
 builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<BuffetItemService>();
 
 builder.Services.AddDbContext<PoolManagerContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -47,6 +48,20 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
+
+if (args.Contains("--seed-fake-credits"))
+{
+    var companyId = 1;
+    var companyArg = args.FirstOrDefault(a => a.StartsWith("--companyId=", StringComparison.OrdinalIgnoreCase));
+    if (companyArg is not null && int.TryParse(companyArg.Split('=')[1], out var parsed))
+        companyId = parsed;
+
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<PoolManagerContext>();
+    var count = await FakeCreditSeeder.SeedAsync(db, companyId);
+    Console.WriteLine($"تعداد {count} رکورد فیک در Credit ثبت شد (شرکت {companyId}).");
+    return;
+}
 
 // Middleware pipeline
 if (app.Environment.IsDevelopment())
