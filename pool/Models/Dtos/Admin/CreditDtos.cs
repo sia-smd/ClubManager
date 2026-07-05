@@ -26,6 +26,12 @@ public class CreditCreateDto
     public string? TransactionNumber { get; set; }
     public int Quantity { get; set; } = 1;
     public long SalePricePerUnit { get; set; }
+    public int? CustomerUserId { get; set; }
+    public string? CustomerMobile { get; set; }
+    public string? CustomerFirstName { get; set; }
+    public string? CustomerLastName { get; set; }
+    public string? EnrollmentStartDate { get; set; }
+    public int? SessionsCount { get; set; }
 }
 
 public class BuffetStaffItemDto

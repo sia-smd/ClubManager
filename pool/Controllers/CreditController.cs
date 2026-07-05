@@ -11,10 +11,12 @@ namespace pool.Controllers;
 public class CreditController : BaseController
 {
     private readonly CreditService _service;
+    private readonly MemberService _memberService;
 
-    public CreditController(CreditService service)
+    public CreditController(CreditService service, MemberService memberService)
     {
         _service = service;
+        _memberService = memberService;
     }
 
     [HttpGet]
@@ -96,6 +98,26 @@ public class CreditController : BaseController
                 return ApiFailedResult<CreditBuffetDetailDto>.Create("جزئیات یافت نشد یا دسترسی ندارید");
 
             return ApiSuccessResult<CreditBuffetDetailDto>.Create(details, title: "موفق");
+        });
+
+    [HttpPost]
+    public Task<IActionResult> LookupCustomer([FromBody] ApiResult<CustomerLookupRequestDto>? input) =>
+        TryApiAsync<CustomerLookupResultDto>(async () =>
+        {
+            var mobile = input?.Data?.Mobile;
+            if (string.IsNullOrWhiteSpace(mobile))
+                return ApiFailedResult<CustomerLookupResultDto>.Create("شماره موبایل الزامی است");
+
+            var companyId = this.RequireCompanyId();
+            try
+            {
+                var result = await _memberService.LookupByMobileAsync(mobile, companyId);
+                return ApiSuccessResult<CustomerLookupResultDto>.Create(result, title: "موفق");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<CustomerLookupResultDto>.Create(ex.Message);
+            }
         });
 
     [HttpPost]

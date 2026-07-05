@@ -91,10 +91,21 @@ window.PoolApi = (function () {
         return parseInt(digits, 10) || 0;
     }
 
-    function formatMoney(value) {
-        const n = parseMoney(value);
-        if (!n) return "";
-        return n.toLocaleString("fa-IR");
+    function formatMoney(value, options) {
+        const opts = typeof options === "string" ? { empty: options } : (options || {});
+        const empty = opts.empty ?? "—";
+        const forInput = !!opts.forInput;
+
+        if (value == null || value === "") {
+            return forInput ? "" : empty;
+        }
+
+        const n = typeof value === "number" ? value : parseMoney(value);
+        if (Number.isNaN(n)) return forInput ? "" : empty;
+        if (n === 0 && forInput) return "";
+        if (n === 0 && !opts.showZero) return empty;
+
+        return Math.trunc(n).toLocaleString("fa-IR");
     }
 
     function bindMoneyInput(input) {
@@ -111,7 +122,7 @@ window.PoolApi = (function () {
         });
         input.addEventListener("blur", function () {
             const raw = parseMoney(input.value);
-            input.value = raw > 0 ? formatMoney(raw) : "";
+            input.value = raw > 0 ? formatMoney(raw, { forInput: true }) : "";
         });
     }
 

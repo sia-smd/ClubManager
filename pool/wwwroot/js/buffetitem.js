@@ -101,8 +101,8 @@
         document.getElementById("quantity").value = item?.quantity ?? 0;
         document.getElementById("unit").value = item?.unit || "";
         document.getElementById("minStockQuantity").value = item?.minStockQuantity ?? "";
-        document.getElementById("purchasePrice").value = item?.purchasePrice ? PoolApi.formatMoney(item.purchasePrice) : "";
-        document.getElementById("sellingPrice").value = item?.sellingPrice ? PoolApi.formatMoney(item.sellingPrice) : "";
+        document.getElementById("purchasePrice").value = item?.purchasePrice ? PoolApi.formatMoney(item.purchasePrice, { forInput: true }) : "";
+        document.getElementById("sellingPrice").value = item?.sellingPrice ? PoolApi.formatMoney(item.sellingPrice, { forInput: true }) : "";
         document.getElementById("isActive").checked = item?.isActive !== false;
         initExpiryPicker();
         setExpiryDate(mode === "edit" ? item?.expiryDate : null);

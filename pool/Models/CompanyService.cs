@@ -39,4 +39,7 @@ public partial class CompanyService
 
     [InverseProperty("CompanyService")]
     public virtual ICollection<UserCompanyService> UserCompanyServices { get; set; } = new List<UserCompanyService>();
+
+    [InverseProperty(nameof(ClassSchedule.CompanyService))]
+    public virtual ClassSchedule? ClassSchedule { get; set; }
 }

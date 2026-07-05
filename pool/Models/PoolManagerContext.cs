@@ -49,6 +49,14 @@ public partial class PoolManagerContext : DbContext
 
     public virtual DbSet<UserOridinaryCompany> UserOridinaryCompanies { get; set; }
 
+    public virtual DbSet<UserSession> UserSessions { get; set; }
+
+    public virtual DbSet<ClassSchedule> ClassSchedules { get; set; }
+
+    public virtual DbSet<ClassScheduleDay> ClassScheduleDays { get; set; }
+
+    public virtual DbSet<ClassTeacher> ClassTeachers { get; set; }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
 #warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
         => optionsBuilder.UseSqlServer("Data Source=185.13.229.227;Initial Catalog=PoolManager;User ID=karamooz;Password=B@mdad3061401;Trust Server Certificate=true;");
@@ -108,6 +116,13 @@ public partial class PoolManagerContext : DbContext
             entity.HasOne(d => d.PaidType).WithMany(p => p.Credits).HasConstraintName("FK_Credit_PaidType");
 
             entity.HasOne(d => d.Type).WithMany(p => p.Credits).HasConstraintName("FK_Credit_TypeService");
+
+            entity.HasOne(d => d.CustomerUser).WithMany(p => p.CustomerCredits)
+                .HasConstraintName("FK_Credit_CustomerUser");
+
+            entity.HasOne(d => d.UserCompanyService).WithMany()
+                .HasForeignKey(d => d.UserCompanyServiceId)
+                .HasConstraintName("FK_Credit_UserCompanyService");
         });
 
         modelBuilder.Entity<CreditDetail>(entity =>
@@ -185,6 +200,49 @@ public partial class PoolManagerContext : DbContext
                 .HasConstraintName("FK_UserCompanyServices_CompanyServices");
 
             entity.HasOne(d => d.User).WithMany(p => p.UserCompanyServices).HasConstraintName("FK_UserCompanyServices_Users");
+        });
+
+        modelBuilder.Entity<ClassSchedule>(entity =>
+        {
+            entity.HasIndex(e => e.CompanyServiceId).IsUnique();
+
+            entity.HasOne(d => d.CompanyService).WithOne(p => p.ClassSchedule)
+                .HasForeignKey<ClassSchedule>(d => d.CompanyServiceId)
+                .OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        modelBuilder.Entity<ClassScheduleDay>(entity =>
+        {
+            entity.HasIndex(e => new { e.ClassScheduleId, e.DayOfWeek }).IsUnique();
+
+            entity.HasOne(d => d.ClassSchedule).WithMany(p => p.Days)
+                .OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        modelBuilder.Entity<ClassTeacher>(entity =>
+        {
+            entity.HasOne(d => d.ClassSchedule).WithMany(p => p.ClassTeachers)
+                .OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasOne(d => d.User).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasOne(d => d.AddedByUser).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasOne(d => d.RemovedByUser).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        modelBuilder.Entity<UserSession>(entity =>
+        {
+            entity.Property(e => e.IsAttended).HasDefaultValue(false);
+
+            entity.HasOne(d => d.UserCompanyService).WithMany(p => p.UserSessions)
+                .OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasOne(d => d.MarkedByUser).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull);
         });
 
         modelBuilder.Entity<UserOridinaryCompany>(entity =>

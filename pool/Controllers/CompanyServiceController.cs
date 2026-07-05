@@ -11,10 +11,12 @@ namespace pool.Controllers;
 public class CompanyServiceController : BaseController
 {
     private readonly CompanyServiceService _service;
+    private readonly ClassScheduleService _scheduleService;
 
-    public CompanyServiceController(CompanyServiceService service)
+    public CompanyServiceController(CompanyServiceService service, ClassScheduleService scheduleService)
     {
         _service = service;
+        _scheduleService = scheduleService;
     }
 
     [HttpGet]
@@ -40,9 +42,10 @@ public class CompanyServiceController : BaseController
                 return ApiFailedResult<CompanyServiceDto>.Create("قیمت نامعتبر است");
 
             var companyId = this.RequireCompanyId();
+            var byUserId = this.RequireUserId();
             try
             {
-                var created = await _service.CreateAsync(dto, companyId);
+                var created = await _service.CreateAsync(dto, companyId, byUserId);
                 return ApiSuccessResult<CompanyServiceDto>.Create(created, title: "موفق", message: "پکیج ثبت شد");
             }
             catch (Exception ex)
@@ -60,14 +63,119 @@ public class CompanyServiceController : BaseController
                 return ApiFailedResult<CompanyServiceDto>.Create("اطلاعات نامعتبر است");
 
             var companyId = this.RequireCompanyId();
+            var byUserId = this.RequireUserId();
             try
             {
-                var updated = await _service.UpdateAsync(dto, companyId);
+                var updated = await _service.UpdateAsync(dto, companyId, byUserId);
                 return ApiSuccessResult<CompanyServiceDto>.Create(updated, title: "موفق", message: "پکیج ویرایش شد");
             }
             catch (Exception ex)
             {
                 return ApiFailedResult<CompanyServiceDto>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
+    public Task<IActionResult> GetSchedule([FromBody] ApiResult<CompanyServiceIdDto>? input) =>
+        TryApiAsync<ClassScheduleDto?>(async () =>
+        {
+            var id = input?.Data?.CompanyServiceId ?? 0;
+            if (id <= 0)
+                return ApiFailedResult<ClassScheduleDto?>.Create("شناسه نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            var schedule = await _scheduleService.GetByCompanyServiceAsync(id, companyId);
+            return ApiSuccessResult<ClassScheduleDto?>.Create(schedule, title: "موفق");
+        });
+
+    [HttpPost]
+    public Task<IActionResult> SaveSchedule([FromBody] ApiResult<ClassScheduleSaveDto>? input) =>
+        TryApiAsync<ClassScheduleDto>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || dto.CompanyServiceId <= 0)
+                return ApiFailedResult<ClassScheduleDto>.Create("اطلاعات نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            try
+            {
+                var saved = await _scheduleService.SaveAsync(dto, companyId);
+                return ApiSuccessResult<ClassScheduleDto>.Create(saved, title: "موفق", message: "برنامه کلاس ذخیره شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<ClassScheduleDto>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
+    public Task<IActionResult> StaffOptions() =>
+        TryApiAsync<List<StaffOptionDto>>(async () =>
+        {
+            var companyId = this.RequireCompanyId();
+            var list = await _scheduleService.GetStaffOptionsAsync(companyId);
+            return ApiSuccessResult<List<StaffOptionDto>>.Create(list, title: "موفق");
+        });
+
+    [HttpPost]
+    public Task<IActionResult> Teachers([FromBody] ApiResult<CompanyServiceIdDto>? input) =>
+        TryApiAsync<List<ClassTeacherItemDto>>(async () =>
+        {
+            var id = input?.Data?.CompanyServiceId ?? 0;
+            if (id <= 0)
+                return ApiFailedResult<List<ClassTeacherItemDto>>.Create("شناسه نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            try
+            {
+                var list = await _scheduleService.GetTeachersAsync(id, companyId);
+                return ApiSuccessResult<List<ClassTeacherItemDto>>.Create(list, title: "موفق");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<List<ClassTeacherItemDto>>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
+    public Task<IActionResult> AddTeacher([FromBody] ApiResult<ClassTeacherAddRequestDto>? input) =>
+        TryApiAsync<ClassTeacherItemDto>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || dto.CompanyServiceId <= 0 || dto.UserId <= 0)
+                return ApiFailedResult<ClassTeacherItemDto>.Create("اطلاعات نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            var byUserId = this.RequireUserId();
+            try
+            {
+                var item = await _scheduleService.AddTeacherAsync(dto, companyId, byUserId);
+                return ApiSuccessResult<ClassTeacherItemDto>.Create(item, title: "موفق", message: "استاد اضافه شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<ClassTeacherItemDto>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
+    public Task<IActionResult> RemoveTeacher([FromBody] ApiResult<ClassTeacherRemoveRequestDto>? input) =>
+        TryApiAsync<ClassTeacherItemDto>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || dto.ClassTeacherId <= 0)
+                return ApiFailedResult<ClassTeacherItemDto>.Create("شناسه نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            var byUserId = this.RequireUserId();
+            try
+            {
+                var item = await _scheduleService.RemoveTeacherAsync(dto, companyId, byUserId);
+                return ApiSuccessResult<ClassTeacherItemDto>.Create(item, title: "موفق", message: "استاد حذف شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<ClassTeacherItemDto>.Create(ex.Message);
             }
         });
 }

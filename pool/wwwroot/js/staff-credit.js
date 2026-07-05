@@ -1,5 +1,9 @@
 (function () {
-    const urls = { options: "/Credit/GetFormOptions", create: "/Credit/Create" };
+    const urls = {
+        options: "/Credit/GetFormOptions",
+        create: "/Credit/Create",
+        lookup: "/Credit/LookupCustomer"
+    };
 
     const form = document.getElementById("creditForm");
     const formAlert = document.getElementById("creditFormAlert");
@@ -13,10 +17,24 @@
     const salePriceInput = document.getElementById("salePrice");
     const originalPriceHint = document.getElementById("originalPriceHint");
 
+    const customerMobile = document.getElementById("customerMobile");
+    const customerFirstName = document.getElementById("customerFirstName");
+    const customerLastName = document.getElementById("customerLastName");
+    const customerUserId = document.getElementById("customerUserId");
+    const customerInfo = document.getElementById("customerInfo");
+    const sessionsCountWrap = document.getElementById("sessionsCountWrap");
+    const sessionsCountInput = document.getElementById("sessionsCount");
+    const sessionsCountHint = document.getElementById("sessionsCountHint");
+    const enrollmentStartWrap = document.getElementById("enrollmentStartWrap");
+    const enrollmentStartDisplay = document.getElementById("enrollmentStartDisplay");
+    const enrollmentStartHidden = document.getElementById("enrollmentStartDate");
+
     let companyServicesMap = {};
+    let customerFound = false;
+    let lookupTimer;
 
     function setSalePriceValue(amount) {
-        salePriceInput.value = amount > 0 ? PoolApi.formatMoney(amount) : "";
+        salePriceInput.value = amount > 0 ? PoolApi.formatMoney(amount, { forInput: true }) : "";
     }
 
     function fillSelect(select, items, valueKey, labelKey, includeEmptyFirst) {
@@ -35,7 +53,65 @@
         }
     }
 
-    function initDatePicker() {
+    function resetCustomerState() {
+        customerFound = false;
+        customerUserId.value = "";
+        customerFirstName.value = "";
+        customerLastName.value = "";
+        customerInfo.classList.add("d-none");
+        customerFirstName.readOnly = false;
+        customerLastName.readOnly = false;
+        customerFirstName.removeAttribute("required");
+        customerLastName.removeAttribute("required");
+    }
+
+    function showCustomerFound(data) {
+        customerFound = true;
+        customerUserId.value = data.userId;
+        customerFirstName.value = data.firstName || "";
+        customerLastName.value = data.lastName || "";
+        customerFirstName.readOnly = true;
+        customerLastName.readOnly = true;
+        customerInfo.textContent = `مشتری یافت شد: ${data.firstName || ""} ${data.lastName || ""}`.trim();
+        customerInfo.classList.remove("d-none", "alert-warning");
+        customerInfo.classList.add("alert-info");
+    }
+
+    function showCustomerNew() {
+        customerFound = false;
+        customerUserId.value = "";
+        customerFirstName.readOnly = false;
+        customerLastName.readOnly = false;
+        customerFirstName.setAttribute("required", "required");
+        customerLastName.setAttribute("required", "required");
+        customerInfo.textContent = "مشتری جدید — نام و نام خانوادگی الزامی است";
+        customerInfo.classList.remove("d-none", "alert-info");
+        customerInfo.classList.add("alert-warning");
+    }
+
+    async function lookupCustomer() {
+        resetCustomerState();
+        const mobile = customerMobile.value.trim();
+        if (mobile.length < 10) return;
+
+        try {
+            const result = await PoolApi.post(urls.lookup, { mobile });
+            if (!PoolApi.isSuccess(result)) return;
+            if (result.data?.found) {
+                showCustomerFound(result.data);
+            } else {
+                showCustomerNew();
+            }
+        } catch { /* ignore */ }
+    }
+
+    customerMobile?.addEventListener("input", function () {
+        clearTimeout(lookupTimer);
+        resetCustomerState();
+        lookupTimer = setTimeout(lookupCustomer, 400);
+    });
+
+    function initDatePickers() {
         if (!paidDateDisplay || typeof mds === "undefined" || !mds.MdsPersianDateTimePicker) return;
         const today = new Date();
         new mds.MdsPersianDateTimePicker(paidDateDisplay, {
@@ -46,6 +122,16 @@
             dateFormat: "yyyy/MM/dd",
             persianNumber: true
         });
+        if (enrollmentStartDisplay) {
+            new mds.MdsPersianDateTimePicker(enrollmentStartDisplay, {
+                targetTextSelector: "#enrollmentStartDisplay",
+                targetDateSelector: "#enrollmentStartDate",
+                selectedDate: today,
+                textFormat: "yyyy/MM/dd",
+                dateFormat: "yyyy/MM/dd",
+                persianNumber: true
+            });
+        }
     }
 
     function onCompanyServiceChange() {
@@ -54,9 +140,23 @@
         if (svc) {
             setSalePriceValue(svc.price);
             originalPriceHint.textContent = `قیمت اصلی پکیج: ${PoolApi.formatMoney(svc.price)} ریال`;
+            const maxSessions = svc.session || 0;
+            if (maxSessions > 0) {
+                sessionsCountWrap.style.display = "";
+                enrollmentStartWrap.style.display = "";
+                sessionsCountInput.max = maxSessions;
+                sessionsCountInput.value = maxSessions;
+                sessionsCountHint.textContent = `حداکثر ${maxSessions} جلسه`;
+            } else {
+                sessionsCountWrap.style.display = "none";
+                enrollmentStartWrap.style.display = "none";
+                sessionsCountInput.value = "";
+            }
         } else {
             setSalePriceValue(0);
             originalPriceHint.textContent = "";
+            sessionsCountWrap.style.display = "none";
+            enrollmentStartWrap.style.display = "none";
         }
     }
 
@@ -102,10 +202,22 @@
     form.addEventListener("submit", async function (e) {
         e.preventDefault();
         PoolApi.hideAlert(formAlert);
+
+        const mobile = customerMobile.value.trim();
+        if (mobile.length < 10) {
+            PoolApi.showAlert(formAlert, "شماره موبایل معتبر وارد کنید");
+            return;
+        }
+        if (!customerFound && (!customerFirstName.value.trim() || !customerLastName.value.trim())) {
+            PoolApi.showAlert(formAlert, "برای مشتری جدید نام و نام خانوادگی الزامی است");
+            return;
+        }
+
         const btn = document.getElementById("btnCreditSave");
         btn.disabled = true;
 
         const discountVal = parseInt(discountSiteSelect.value, 10);
+        const svc = companyServicesMap[parseInt(companyServiceSelect.value, 10)];
         const payload = {
             paidDate: paidDateHidden.value || paidDateDisplay.value,
             typeId: parseInt(typeSelect.value, 10),
@@ -115,8 +227,18 @@
             discountSiteId: discountVal > 0 ? discountVal : null,
             transactionNumber: document.getElementById("transactionNumber").value.trim() || null,
             quantity: parseInt(document.getElementById("quantity").value, 10) || 1,
-            salePricePerUnit: PoolApi.parseMoney(salePriceInput.value)
+            salePricePerUnit: PoolApi.parseMoney(salePriceInput.value),
+            customerMobile: mobile,
+            customerFirstName: customerFirstName.value.trim(),
+            customerLastName: customerLastName.value.trim(),
+            customerUserId: customerUserId.value ? parseInt(customerUserId.value, 10) : null
         };
+
+        if (svc?.session > 0) {
+            payload.sessionsCount = parseInt(sessionsCountInput.value, 10) || svc.session;
+            payload.enrollmentStartDate = enrollmentStartHidden.value || enrollmentStartDisplay.value
+                || paidDateHidden.value || paidDateDisplay.value;
+        }
 
         try {
             const result = await PoolApi.post(urls.create, payload);
@@ -126,6 +248,10 @@
                 formAlert.classList.add("alert-success");
                 document.getElementById("transactionNumber").value = "";
                 document.getElementById("quantity").value = "1";
+                customerMobile.value = "";
+                customerFirstName.value = "";
+                customerLastName.value = "";
+                resetCustomerState();
                 onCompanyServiceChange();
                 return;
             }
@@ -137,6 +263,6 @@
         }
     });
 
-    initDatePicker();
+    initDatePickers();
     loadOptions();
 })();

@@ -20,11 +20,20 @@ public class CompanyServiceCreateDto
     public int? DurationDays { get; set; }
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
+    public List<int>? DaysOfWeek { get; set; }
+    public string? ClassStartTime { get; set; }
+    public string? ClassEndTime { get; set; }
+    public List<ClassTeacherAssignDto>? Teachers { get; set; }
 }
 
 public class CompanyServiceUpdateDto : CompanyServiceCreateDto
 {
     public int Id { get; set; }
+}
+
+public class CompanyServiceIdDto
+{
+    public int CompanyServiceId { get; set; }
 }
 
 public class CompanyServiceOptionDto

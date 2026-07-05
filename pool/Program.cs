@@ -21,6 +21,11 @@ builder.Services.AddScoped<DiscountSiteService>();
 builder.Services.AddScoped<TypeServiceService>();
 builder.Services.AddScoped<CompanyServiceService>();
 builder.Services.AddScoped<CreditService>();
+builder.Services.AddScoped<MemberService>();
+builder.Services.AddScoped<UserSessionService>();
+builder.Services.AddScoped<ClassScheduleService>();
+builder.Services.AddScoped<AttendanceService>();
+builder.Services.AddScoped<ClassOverviewService>();
 builder.Services.AddScoped<IncomeReportService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<BuffetItemService>();
@@ -48,6 +53,14 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<PoolManagerContext>();
+    var schemaLogger = scope.ServiceProvider.GetService<ILoggerFactory>()?
+        .CreateLogger("DatabaseSchemaInitializer");
+    await DatabaseSchemaInitializer.EnsureCustomerSessionsSchemaAsync(db, schemaLogger);
+}
 
 if (args.Contains("--seed-fake-credits"))
 {

@@ -25,6 +25,18 @@
         </a>
     }
 
+    <a class="sidebar-link @(IsActive("Attendance", "Index") ? "active" : "")"
+       href="@Url.Action("Index", "Attendance")">
+        <i class="bi bi-clipboard-check"></i>
+        <span>حضور و غیاب</span>
+    </a>
+
+    <a class="sidebar-link @(IsActive("ClassOverview", "Index") ? "active" : "")"
+       href="@Url.Action("Index", "ClassOverview")">
+        <i class="bi bi-people"></i>
+        <span>کلاس‌ها و شاگردان</span>
+    </a>
+
     @if (isAdmin)
     {
         <a class="sidebar-link @(IsActive("Report", "Income") ? "active" : "")"

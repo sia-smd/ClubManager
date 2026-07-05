@@ -1,0 +1,228 @@
+using Microsoft.EntityFrameworkCore;
+using pool.Helper;
+using pool.Models;
+using pool.Models.Dtos.Admin;
+
+namespace pool.Services;
+
+public class ClassOverviewService
+{
+    private readonly PoolManagerContext _db;
+
+    public ClassOverviewService(PoolManagerContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<List<ClassOverviewDto>> GetClassesAsync(int companyId)
+    {
+        var services = await _db.CompanyServices
+            .AsNoTracking()
+            .Include(s => s.ClassSchedule)!.ThenInclude(cs => cs.Days)
+            .Include(s => s.ClassSchedule)!.ThenInclude(cs => cs.ClassTeachers).ThenInclude(t => t.User)
+            .Include(s => s.UserCompanyServices)
+            .Where(s => s.CompanyId == companyId && (s.Session ?? 0) > 0)
+            .OrderBy(s => s.ServiceName)
+            .ToListAsync();
+
+        return services.Select(MapClass).ToList();
+    }
+
+    public async Task<List<ClassStudentOverviewDto>> GetStudentsAsync(int companyServiceId, int companyId)
+    {
+        var exists = await _db.CompanyServices
+            .AnyAsync(s => s.Id == companyServiceId && s.CompanyId == companyId);
+        if (!exists)
+            throw new InvalidOperationException("کلاس یافت نشد");
+
+        var enrollments = await _db.UserCompanyServices
+            .AsNoTracking()
+            .Include(e => e.User)
+            .Include(e => e.UserSessions)
+            .Where(e => e.CompanyServiceId == companyServiceId)
+            .ToListAsync();
+
+        enrollments = enrollments
+            .OrderBy(e => e.StatusId == 3 ? 2 : (e.StatusId == 1 && (e.SessionsLeft ?? 0) > 0 ? 0 : 1))
+            .ThenByDescending(e => e.StatusId == 3 ? e.EndDate : (e.PurchaseDate ?? e.StartDate))
+            .ThenByDescending(e => e.Id)
+            .ToList();
+
+        var enrollmentIds = enrollments.Select(e => e.Id).ToList();
+        var credits = await _db.Credits
+            .AsNoTracking()
+            .Include(c => c.PaidType)
+            .Include(c => c.Bank)
+            .Where(c => c.UserCompanyServiceId != null && enrollmentIds.Contains(c.UserCompanyServiceId.Value))
+            .ToListAsync();
+
+        var creditByEnrollment = credits
+            .GroupBy(c => c.UserCompanyServiceId!.Value)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.Id).First());
+
+        return enrollments.Select(e => MapStudent(e, creditByEnrollment.GetValueOrDefault(e.Id))).ToList();
+    }
+
+    public async Task<ClassStudentDetailDto> GetStudentDetailAsync(int userCompanyServiceId, int companyId)
+    {
+        var enrollment = await _db.UserCompanyServices
+            .AsNoTracking()
+            .Include(e => e.User)
+            .Include(e => e.UserSessions).ThenInclude(s => s.MarkedByUser)
+            .Include(e => e.CompanyService)
+            .FirstOrDefaultAsync(e => e.Id == userCompanyServiceId
+                                      && e.CompanyService.CompanyId == companyId)
+            ?? throw new InvalidOperationException("ثبت‌نام یافت نشد");
+
+        var credit = await _db.Credits
+            .AsNoTracking()
+            .Include(c => c.PaidType)
+            .Include(c => c.Bank)
+            .Include(c => c.DiscountSite)
+            .Where(c => c.UserCompanyServiceId == userCompanyServiceId)
+            .OrderByDescending(c => c.Id)
+            .FirstOrDefaultAsync();
+
+        User? registeredBy = null;
+        if (credit?.ByUserId is int byUserId)
+        {
+            registeredBy = await _db.Users.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Id == byUserId);
+        }
+
+        return new ClassStudentDetailDto
+        {
+            Student = MapStudent(enrollment, credit),
+            Payment = credit is null ? null : MapPayment(credit, registeredBy),
+            Sessions = enrollment.UserSessions
+                .OrderBy(s => s.SessionNumber)
+                .Select(MapSession)
+                .ToList()
+        };
+    }
+
+    public async Task RemoveStudentAsync(int userCompanyServiceId, int companyId)
+    {
+        var enrollment = await _db.UserCompanyServices
+            .Include(e => e.UserSessions)
+            .Include(e => e.CompanyService)
+            .FirstOrDefaultAsync(e => e.Id == userCompanyServiceId
+                                      && e.CompanyService.CompanyId == companyId)
+            ?? throw new InvalidOperationException("ثبت‌نام یافت نشد");
+
+        if (enrollment.StatusId == 3)
+            throw new InvalidOperationException("این شاگرد قبلاً از کلاس حذف شده است");
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var futureSessions = enrollment.UserSessions
+            .Where(s => !s.IsAttended
+                        && (s.ScheduledDate is null || s.ScheduledDate >= today))
+            .ToList();
+        if (futureSessions.Count > 0)
+            _db.UserSessions.RemoveRange(futureSessions);
+
+        enrollment.StatusId = 3;
+        enrollment.SessionsLeft = 0;
+        enrollment.PaymentStatus = "Cancelled";
+        enrollment.EndDate = DateTime.Now;
+
+        await _db.SaveChangesAsync();
+    }
+
+    private static ClassOverviewDto MapClass(CompanyService service)
+    {
+        var schedule = service.ClassSchedule;
+        var dayNames = schedule?.Days
+            .OrderBy(d => d.DayOfWeek)
+            .Select(d => JalaliDateHelper.DayOfWeekFarsi((DayOfWeek)d.DayOfWeek))
+            .ToList() ?? [];
+
+        var teachers = schedule?.ClassTeachers
+            .Where(t => t.EndDate == null)
+            .Select(t => ((t.User.FirstName ?? "") + " " + (t.User.LastName ?? "")).Trim())
+            .Where(n => n.Length > 0)
+            .ToList() ?? [];
+
+        var enrollments = service.UserCompanyServices;
+        return new ClassOverviewDto
+        {
+            CompanyServiceId = service.Id,
+            ClassScheduleId = schedule?.Id,
+            ServiceName = service.ServiceName,
+            DaysLabel = dayNames.Count > 0 ? string.Join("، ", dayNames) : "بدون برنامه",
+            StartTime = schedule is null ? "—" : schedule.StartTime.ToString(@"hh\:mm"),
+            EndTime = schedule is null ? "—" : schedule.EndTime.ToString(@"hh\:mm"),
+            Teachers = teachers.Count > 0 ? string.Join("، ", teachers) : "—",
+            PackageSessions = service.Session ?? 0,
+            PackagePrice = service.Price,
+            ActiveStudents = enrollments.Count(e => e.StatusId == 1 && (e.SessionsLeft ?? 0) > 0),
+            RemovedStudents = enrollments.Count(e => e.StatusId == 3),
+            TotalStudents = enrollments.Count,
+            IsActive = service.IsActive == true
+        };
+    }
+
+    private static ClassStudentOverviewDto MapStudent(UserCompanyService enrollment, Credit? credit)
+    {
+        var attended = enrollment.UserSessions.Count(s => s.IsAttended);
+        return new ClassStudentOverviewDto
+        {
+            UserCompanyServiceId = enrollment.Id,
+            UserId = enrollment.UserId ?? 0,
+            FullName = ((enrollment.User?.FirstName ?? "") + " " + (enrollment.User?.LastName ?? "")).Trim(),
+            Mobile = enrollment.User?.Mobile,
+            SessionsBuy = enrollment.SessionsBuy ?? 0,
+            SessionsLeft = enrollment.SessionsLeft ?? 0,
+            AttendedSessions = attended,
+            Status = enrollment.StatusId switch
+            {
+                3 => "حذف‌شده",
+                _ when enrollment.StatusId == 1 && (enrollment.SessionsLeft ?? 0) > 0 => "فعال",
+                _ => "پایان‌یافته"
+            },
+            FinalPrice = credit?.FinalPrice ?? enrollment.FinalPrice,
+            Discount = credit?.Discount ?? enrollment.Discount,
+            PaidDate = FormatDate(credit?.PaidDate),
+            PurchaseDate = enrollment.PurchaseDate?.ToString("yyyy-MM-dd"),
+            CreditId = credit?.Id,
+            PaidTypeName = credit?.PaidType?.PaidTypeName,
+            BankName = credit?.Bank?.BankName,
+            IsRemoved = enrollment.StatusId == 3,
+            RemovedAt = enrollment.StatusId == 3
+                ? enrollment.EndDate.ToString("yyyy-MM-ddTHH:mm:ss")
+                : null
+        };
+    }
+
+    private static PaymentDetailDto MapPayment(Credit credit, User? registeredBy) => new()
+    {
+        CreditId = credit.Id,
+        FinalPrice = credit.FinalPrice ?? 0,
+        PriceAmount = credit.PriceAmount,
+        Discount = credit.Discount,
+        PaidDate = FormatDate(credit.PaidDate),
+        PaidTypeName = credit.PaidType?.PaidTypeName,
+        BankName = credit.Bank?.BankName,
+        TransactionNumber = credit.TransactionNumber,
+        DiscountSiteName = credit.DiscountSite?.SiteName,
+        RegisteredByName = registeredBy is null
+            ? null
+            : ((registeredBy.FirstName ?? "") + " " + (registeredBy.LastName ?? "")).Trim()
+    };
+
+    private static SessionAttendanceDto MapSession(UserSession session) => new()
+    {
+        SessionNumber = session.SessionNumber,
+        ScheduledDate = FormatDate(session.ScheduledDate),
+        StartTime = session.StartTime?.ToString(@"hh\:mm"),
+        EndTime = session.EndTime?.ToString(@"hh\:mm"),
+        IsAttended = session.IsAttended,
+        AttendedAt = session.AttendedAt?.ToString("yyyy-MM-ddTHH:mm:ss"),
+        MarkedByName = session.MarkedByUser is null
+            ? null
+            : ((session.MarkedByUser.FirstName ?? "") + " " + (session.MarkedByUser.LastName ?? "")).Trim()
+    };
+
+    private static string? FormatDate(DateOnly? date) =>
+        date?.ToString("yyyy-MM-dd");
+}

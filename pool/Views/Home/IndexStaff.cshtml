@@ -36,6 +36,28 @@
     <div class="tab-content staff-income-tab-content" id="staffIncomeTabContent">
         <div class="tab-pane fade show active" id="tabCredit" role="tabpanel">
             <form id="creditForm" class="staff-credit-form">
+                <div class="row g-3 mb-2">
+                    <div class="col-12">
+                        <h6 class="text-muted mb-0"><i class="bi bi-person"></i> مشتری / شاگرد</h6>
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="customerMobile">شماره موبایل</label>
+                        <input type="text" class="form-control" id="customerMobile" inputmode="numeric" maxlength="11" required dir="ltr" placeholder="09xxxxxxxxx" />
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="customerFirstName">نام</label>
+                        <input type="text" class="form-control" id="customerFirstName" maxlength="50" />
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="customerLastName">نام خانوادگی</label>
+                        <input type="text" class="form-control" id="customerLastName" maxlength="50" />
+                    </div>
+                    <div class="col-md-4 col-lg-3 d-flex align-items-end">
+                        <div id="customerInfo" class="alert alert-info py-2 mb-0 w-100 d-none small mb-0"></div>
+                    </div>
+                    <input type="hidden" id="customerUserId" value="" />
+                </div>
+                <hr class="my-3" />
                 <div class="row g-3">
                     <div class="col-md-4 col-lg-3">
                         <label class="form-label" for="paidDateDisplay">تاریخ پرداخت</label>
@@ -53,6 +75,16 @@
                     <div class="col-md-4 col-lg-3">
                         <label class="form-label" for="companyServiceId">پکیج</label>
                         <select class="form-select" id="companyServiceId" required></select>
+                    </div>
+                    <div class="col-md-4 col-lg-3" id="sessionsCountWrap" style="display:none">
+                        <label class="form-label" for="sessionsCount">تعداد جلسات ثبت‌نام</label>
+                        <input type="number" class="form-control" id="sessionsCount" min="1" />
+                        <div class="form-text" id="sessionsCountHint"></div>
+                    </div>
+                    <div class="col-md-4 col-lg-3" id="enrollmentStartWrap" style="display:none">
+                        <label class="form-label" for="enrollmentStartDisplay">تاریخ شروع جلسات</label>
+                        <input type="text" class="form-control" id="enrollmentStartDisplay" autocomplete="off" />
+                        <input type="hidden" id="enrollmentStartDate" />
                     </div>
                     <div class="col-md-4 col-lg-3">
                         <label class="form-label" for="bankId">بانک</label>

@@ -49,4 +49,7 @@ public partial class UserCompanyService
     [ForeignKey("UserId")]
     [InverseProperty("UserCompanyServices")]
     public virtual User? User { get; set; }
+
+    [InverseProperty(nameof(UserSession.UserCompanyService))]
+    public virtual ICollection<UserSession> UserSessions { get; set; } = new List<UserSession>();
 }

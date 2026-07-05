@@ -1,0 +1,96 @@
+@{
+    ViewData["Title"] = "کلاس‌ها و شاگردان";
+}
+
+<div class="container-fluid">
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <div class="admin-card p-3 h-100">
+                <h2 class="h6 mb-3"><i class="bi bi-collection"></i> همه کلاس‌ها</h2>
+                <div id="classList">
+                    <div class="text-muted small py-3 text-center">در حال بارگذاری...</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="admin-card p-3 h-100">
+                <h2 class="h6 mb-3" id="studentPanelTitle">شاگردان کلاس</h2>
+                <div id="classSummary" class="small text-muted mb-3 d-none"></div>
+                <div id="studentList">
+                    <div class="text-muted small py-4 text-center">یک کلاس از سمت راست انتخاب کنید</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="studentDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="studentDetailTitle">جزئیات شاگرد</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="studentDetailLoading" class="text-muted text-center py-4">در حال بارگذاری...</div>
+                <div id="studentDetailContent" class="d-none">
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 h-100">
+                                <h6 class="text-muted mb-3">اطلاعات پرداخت</h6>
+                                <div id="paymentInfo"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 h-100">
+                                <h6 class="text-muted mb-3">وضعیت جلسات</h6>
+                                <div id="sessionStats"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <h6 class="text-muted mb-2">لیست جلسات و حضور</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover admin-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>جلسه</th>
+                                    <th>تاریخ</th>
+                                    <th>ساعت</th>
+                                    <th>حضور</th>
+                                    <th>زمان ثبت</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sessionTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div id="studentDetailError" class="alert alert-danger d-none mb-0"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="removeStudentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title">حذف شاگرد از کلاس</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">آیا از حذف شاگرد زیر از این کلاس مطمئن هستید؟</p>
+                <p class="fw-semibold mb-2" id="removeStudentName"></p>
+                <p class="small text-muted mb-0">جلسات آینده حذف می‌شود. سوابق حضور و پرداخت حفظ می‌ماند.</p>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btnConfirmRemoveStudent">تأیید حذف</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/class-overview.js" asp-append-version="true"></script>
+}

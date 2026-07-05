@@ -7,10 +7,12 @@ namespace pool.Services;
 public class CompanyServiceService
 {
     private readonly PoolManagerContext _db;
+    private readonly ClassScheduleService _scheduleService;
 
-    public CompanyServiceService(PoolManagerContext db)
+    public CompanyServiceService(PoolManagerContext db, ClassScheduleService scheduleService)
     {
         _db = db;
+        _scheduleService = scheduleService;
     }
 
     public async Task<List<CompanyServiceDto>> GetListAsync(int companyId, bool activeOnly)
@@ -49,8 +51,10 @@ public class CompanyServiceService
             })
             .ToListAsync();
 
-    public async Task<CompanyServiceDto> CreateAsync(CompanyServiceCreateDto dto, int companyId)
+    public async Task<CompanyServiceDto> CreateAsync(CompanyServiceCreateDto dto, int companyId, int byUserId)
     {
+        ValidateSchedule(dto);
+
         var entity = new CompanyService
         {
             CompanyId = companyId,
@@ -64,11 +68,15 @@ public class CompanyServiceService
         };
         _db.CompanyServices.Add(entity);
         await _db.SaveChangesAsync();
+
+        await SaveScheduleIfNeededAsync(entity.Id, dto, companyId, byUserId);
         return Map(entity);
     }
 
-    public async Task<CompanyServiceDto> UpdateAsync(CompanyServiceUpdateDto dto, int companyId)
+    public async Task<CompanyServiceDto> UpdateAsync(CompanyServiceUpdateDto dto, int companyId, int byUserId)
     {
+        ValidateSchedule(dto);
+
         var entity = await _db.CompanyServices
             .FirstOrDefaultAsync(x => x.Id == dto.Id && x.CompanyId == companyId)
             ?? throw new InvalidOperationException("پکیج یافت نشد");
@@ -81,7 +89,37 @@ public class CompanyServiceService
         entity.IsActive = dto.IsActive;
 
         await _db.SaveChangesAsync();
+        await SaveScheduleIfNeededAsync(entity.Id, dto, companyId, byUserId);
         return Map(entity);
+    }
+
+    private static void ValidateSchedule(CompanyServiceCreateDto dto)
+    {
+        if ((dto.Session ?? 0) <= 0) return;
+        if (dto.DaysOfWeek is null || dto.DaysOfWeek.Count == 0)
+            throw new InvalidOperationException("برای پکیج جلسه‌ای، روزهای برگزاری کلاس را انتخاب کنید");
+        if (string.IsNullOrWhiteSpace(dto.ClassStartTime) || string.IsNullOrWhiteSpace(dto.ClassEndTime))
+            throw new InvalidOperationException("ساعت شروع و پایان کلاس الزامی است");
+    }
+
+    private async Task SaveScheduleIfNeededAsync(
+        int companyServiceId, CompanyServiceCreateDto dto, int companyId, int byUserId)
+    {
+        if ((dto.Session ?? 0) <= 0) return;
+
+        await _scheduleService.SaveAsync(new ClassScheduleSaveDto
+        {
+            CompanyServiceId = companyServiceId,
+            DaysOfWeek = dto.DaysOfWeek ?? [],
+            StartTime = dto.ClassStartTime ?? "08:00",
+            EndTime = dto.ClassEndTime ?? "09:30"
+        }, companyId);
+
+        if (dto.Teachers is { Count: > 0 })
+        {
+            await _scheduleService.AddInitialTeachersAsync(
+                companyServiceId, dto.Teachers, companyId, byUserId);
+        }
     }
 
     private static CompanyServiceDto Map(CompanyService entity) => new()

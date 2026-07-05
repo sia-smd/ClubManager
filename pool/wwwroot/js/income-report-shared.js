@@ -16,8 +16,7 @@ window.IncomeReportUi = (function () {
     let detailClickBound = false;
 
     function fmtMoney(n) {
-        if (n == null) return "—";
-        return Number(n).toLocaleString("fa-IR");
+        return PoolApi.formatMoney(n);
     }
 
     function dash(text) {

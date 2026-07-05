@@ -25,7 +25,7 @@
     let cart = [];
 
     function fmtMoney(n) {
-        return Number(n || 0).toLocaleString("fa-IR");
+        return PoolApi.formatMoney(n);
     }
 
     function calcTotal() {

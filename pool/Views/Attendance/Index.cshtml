@@ -1,0 +1,29 @@
+@{
+    ViewData["Title"] = "حضور و غیاب";
+}
+
+<div class="container">
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <div class="admin-card p-3">
+                <h2 class="h6 mb-3"><i class="bi bi-calendar-day"></i> کلاس‌های امروز</h2>
+                <div id="classList">
+                    <div class="text-muted small py-3 text-center">در حال بارگذاری...</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="admin-card p-3">
+                <h2 class="h6 mb-3" id="studentPanelTitle">لیست شاگردان</h2>
+                <div id="studentList">
+                    <div class="text-muted small py-4 text-center">یک کلاس از سمت راست انتخاب کنید</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/attendance.js" asp-append-version="true"></script>
+}

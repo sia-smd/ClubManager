@@ -14,6 +14,8 @@ public class CreditService
     private readonly BankService _bankService;
     private readonly DiscountSiteService _discountSiteService;
     private readonly TypeServiceService _typeServiceService;
+    private readonly MemberService _memberService;
+    private readonly UserSessionService _userSessionService;
 
     public CreditService(
         PoolManagerContext db,
@@ -21,7 +23,9 @@ public class CreditService
         PaidTypeService paidTypeService,
         BankService bankService,
         DiscountSiteService discountSiteService,
-        TypeServiceService typeServiceService)
+        TypeServiceService typeServiceService,
+        MemberService memberService,
+        UserSessionService userSessionService)
     {
         _db = db;
         _companyServiceService = companyServiceService;
@@ -29,6 +33,8 @@ public class CreditService
         _bankService = bankService;
         _discountSiteService = discountSiteService;
         _typeServiceService = typeServiceService;
+        _memberService = memberService;
+        _userSessionService = userSessionService;
     }
 
     public async Task<CreditFormOptionsDto> GetFormOptionsAsync(int companyId)
@@ -241,6 +247,13 @@ public class CreditService
         if (dto.Quantity <= 0)
             throw new InvalidOperationException("تعداد باید بزرگ‌تر از صفر باشد");
 
+        var customerId = await _memberService.ResolveCustomerIdAsync(
+            dto.CustomerUserId,
+            dto.CustomerMobile,
+            dto.CustomerFirstName,
+            dto.CustomerLastName,
+            companyId);
+
         var service = await _db.CompanyServices
             .FirstOrDefaultAsync(x => x.Id == dto.CompanyServiceId && x.CompanyId == companyId && x.IsActive == true)
             ?? throw new InvalidOperationException("پکیج انتخاب‌شده معتبر نیست");
@@ -251,30 +264,107 @@ public class CreditService
         if (discountPerRecord < 0) discountPerRecord = 0;
 
         var paidDate = ParsePaidDate(dto.PaidDate);
+        var maxSessions = service.Session ?? 0;
+        var sessionCount = dto.SessionsCount ?? maxSessions;
+        var enrollmentStart = string.IsNullOrWhiteSpace(dto.EnrollmentStartDate)
+            ? paidDate
+            : ParsePaidDate(dto.EnrollmentStartDate);
+
+        if (maxSessions > 0)
+        {
+            if (sessionCount <= 0)
+                throw new InvalidOperationException("تعداد جلسات باید بزرگ‌تر از صفر باشد");
+            if (sessionCount > maxSessions)
+                throw new InvalidOperationException($"حداکثر {maxSessions} جلسه برای این پکیج مجاز است");
+        }
+        else
+        {
+            sessionCount = 0;
+        }
+
         var createdIds = new List<long>();
 
-        for (var i = 0; i < dto.Quantity; i++)
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        try
         {
-            var credit = new Credit
+            for (var i = 0; i < dto.Quantity; i++)
             {
-                ByUserId = byUserId,
-                PriceAmount = originalUnit,
-                Discount = discountPerRecord,
-                FinalPrice = saleUnit,
-                BankId = dto.BankId,
-                TransactionNumber = dto.TransactionNumber?.Trim(),
-                PaidTypeId = dto.PaidTypeId,
-                CompanyServiceId = dto.CompanyServiceId,
-                PaidDate = paidDate,
-                HaveDetail = false,
-                CreateDate = DateTime.Now,
-                TypeId = dto.TypeId,
-                DiscountSiteId = dto.DiscountSiteId > 0 ? dto.DiscountSiteId : null
-            };
+                UserCompanyService? enrollment = null;
+                if (sessionCount > 0)
+                {
+                    var startDate = enrollmentStart;
+                    var lastSessionDate = enrollmentStart;
+                    var schedule = await _db.ClassSchedules
+                        .Include(s => s.Days)
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(s => s.CompanyServiceId == service.Id);
+                    if (schedule?.Days.Count > 0)
+                    {
+                        var dates = SessionScheduleHelper.BuildSessionDates(
+                            startDate,
+                            sessionCount,
+                            schedule.Days.Select(d => (DayOfWeek)d.DayOfWeek).ToList());
+                        if (dates.Count > 0)
+                            lastSessionDate = dates[^1];
+                    }
 
-            _db.Credits.Add(credit);
-            await _db.SaveChangesAsync();
-            createdIds.Add(credit.Id);
+                    var endDate = service.DurationDays > 0
+                        ? startDate.AddDays(service.DurationDays.Value)
+                        : lastSessionDate.AddDays(7);
+
+                    enrollment = new UserCompanyService
+                    {
+                        UserId = customerId,
+                        CompanyServiceId = service.Id,
+                        SessionsBuy = sessionCount,
+                        SessionsLeft = sessionCount,
+                        StartDate = startDate.ToDateTime(TimeOnly.MinValue),
+                        EndDate = endDate.ToDateTime(TimeOnly.MaxValue),
+                        Price = originalUnit,
+                        Discount = (int)discountPerRecord,
+                        FinalPrice = saleUnit,
+                        PurchaseDate = DateTime.Now,
+                        StatusId = 1,
+                        PaymentStatus = "Paid",
+                        ByuserId = byUserId
+                    };
+                    _db.UserCompanyServices.Add(enrollment);
+                    await _db.SaveChangesAsync();
+
+                    await _userSessionService.GenerateSessionsAsync(
+                        enrollment.Id, sessionCount, service.Id, enrollmentStart);
+                }
+
+                var credit = new Credit
+                {
+                    ByUserId = byUserId,
+                    CustomerUserId = customerId,
+                    UserCompanyServiceId = enrollment?.Id,
+                    PriceAmount = originalUnit,
+                    Discount = discountPerRecord,
+                    FinalPrice = saleUnit,
+                    BankId = dto.BankId,
+                    TransactionNumber = dto.TransactionNumber?.Trim(),
+                    PaidTypeId = dto.PaidTypeId,
+                    CompanyServiceId = dto.CompanyServiceId,
+                    PaidDate = paidDate,
+                    HaveDetail = false,
+                    CreateDate = DateTime.Now,
+                    TypeId = dto.TypeId,
+                    DiscountSiteId = dto.DiscountSiteId > 0 ? dto.DiscountSiteId : null
+                };
+
+                _db.Credits.Add(credit);
+                await _db.SaveChangesAsync();
+                createdIds.Add(credit.Id);
+            }
+
+            await tx.CommitAsync();
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
         }
 
         return createdIds;

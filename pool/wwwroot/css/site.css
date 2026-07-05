@@ -864,6 +864,46 @@ a {
   padding: 1rem 1.35rem;
 }
 
+.modal-dialog.modal-form-scroll {
+  max-height: calc(100vh - 1rem);
+  margin: 0.5rem auto;
+}
+
+.modal-dialog.modal-form-scroll .modal-content {
+  max-height: calc(100vh - 1rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-dialog.modal-form-scroll form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.modal-dialog.modal-form-scroll .modal-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-dialog.modal-form-scroll .modal-header,
+.modal-dialog.modal-form-scroll .modal-footer {
+  flex-shrink: 0;
+}
+
+.money-input,
+.pool-table td[class*="money"],
+.income-money {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  text-align: left;
+}
+
 /* ─── Staff credit form ─── */
 .staff-credit-card {
   padding: 1.5rem;
@@ -1249,6 +1289,26 @@ a {
     opacity: 1;
     transform: none;
   }
+}
+
+.teacher-history-table tr.teacher-removed {
+  background: #f8fafc;
+}
+
+.teacher-history-table tr.teacher-removed td {
+  opacity: 0.85;
+}
+
+.teacher-history-table .teacher-end-date {
+  min-width: 9rem;
+}
+
+.student-removed-row {
+  background: #fef2f2;
+}
+
+.student-removed-row td {
+  opacity: 0.92;
 }
 
 /* ─── Mobile ─── */

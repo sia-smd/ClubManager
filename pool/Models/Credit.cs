@@ -44,6 +44,10 @@ public partial class Credit
 
     public int? DiscountSiteId { get; set; }
 
+    public int? CustomerUserId { get; set; }
+
+    public int? UserCompanyServiceId { get; set; }
+
     [ForeignKey("BankId")]
     [InverseProperty("Credits")]
     public virtual Bank? Bank { get; set; }
@@ -66,4 +70,11 @@ public partial class Credit
     [ForeignKey("TypeId")]
     [InverseProperty("Credits")]
     public virtual TypeService? Type { get; set; }
+
+    [ForeignKey(nameof(CustomerUserId))]
+    [InverseProperty(nameof(User.CustomerCredits))]
+    public virtual User? CustomerUser { get; set; }
+
+    [ForeignKey(nameof(UserCompanyServiceId))]
+    public virtual UserCompanyService? UserCompanyService { get; set; }
 }

@@ -23,8 +23,7 @@ window.PoolTable = (function () {
     }
 
     function fmtNum(n) {
-        if (n == null || n === "") return "—";
-        return Number(n).toLocaleString("fa-IR");
+        return PoolApi.formatMoney(n);
     }
 
     function renderCell(col, row, ctx) {
