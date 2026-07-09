@@ -1,10 +1,15 @@
+@using Microsoft.Extensions.Options
+@using pool.Configuration
 @using pool.Helper
+@inject IOptions<ChatOptions> ChatOptionsAccessor
 @{
     var displayName = User.GetDisplayName() ?? "کاربر";
-    var roleName = User.GetUserRole() ?? "";
+    var roleName = User.GetUserRoleFarsi();
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var isAdmin = AdminClaims.IsAdmin(User);
+    var isSuperAdmin = AdminClaims.IsSuperAdmin(User);
+    var hasChat = ChatOptionsAccessor.Value.IsActive;
     var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName.Trim()[0].ToString() : "؟";
 }
 <!DOCTYPE html>
@@ -29,7 +34,7 @@
                 <span>مدیریت باشگاه</span>
             </div>
 
-            @await Html.PartialAsync("_SidebarNav", (controller, action, isAdmin))
+            @await Html.PartialAsync("_SidebarNav", (controller, action, isAdmin, isSuperAdmin, hasChat))
 
             <div class="sidebar-user">
                 <div class="sidebar-user-avatar" aria-hidden="true">@initial</div>
@@ -66,8 +71,12 @@
         </div>
     </div>
 
+    @await Html.PartialAsync("_AppDialogs")
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/password-toggle.js" asp-append-version="true"></script>
+    <script src="~/js/pool-dialog.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

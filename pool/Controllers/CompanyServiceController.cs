@@ -55,6 +55,26 @@ public class CompanyServiceController : BaseController
         });
 
     [HttpPost]
+    public Task<IActionResult> Delete([FromBody] ApiResult<CompanyServiceDeleteDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var id = input?.Data?.Id ?? 0;
+            if (id <= 0)
+                return ApiFailedResult<object>.Create("شناسه نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            try
+            {
+                await _service.DeleteAsync(id, companyId);
+                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "پکیج غیرفعال شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<object>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
     public Task<IActionResult> Update([FromBody] ApiResult<CompanyServiceUpdateDto>? input) =>
         TryApiAsync<CompanyServiceDto>(async () =>
         {

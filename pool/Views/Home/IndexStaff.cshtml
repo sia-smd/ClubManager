@@ -1,6 +1,6 @@
 @{
     ViewData["Title"] = "داشبورد";
-    var role = ViewData["RoleName"]?.ToString() ?? "کاربر";
+    var role = ViewData["RoleFarsiName"]?.ToString() ?? ViewData["RoleName"]?.ToString() ?? "کاربر";
 }
 
 <div class="row g-3 mb-4">

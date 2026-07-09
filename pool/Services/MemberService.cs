@@ -8,10 +8,12 @@ namespace pool.Services;
 public class MemberService
 {
     private readonly PoolManagerContext _db;
+    private readonly ChatIntegrationService _chat;
 
-    public MemberService(PoolManagerContext db)
+    public MemberService(PoolManagerContext db, ChatIntegrationService chat)
     {
         _db = db;
+        _chat = chat;
     }
 
     public async Task<CustomerLookupResultDto> LookupByMobileAsync(string mobile, int companyId)
@@ -117,16 +119,10 @@ public class MemberService
             IsActive = true
         });
         await _db.SaveChangesAsync();
+
+        await _chat.OnMemberJoinedCompanyAsync(userId, companyId);
     }
 
-    public static string NormalizeMobile(string? mobile)
-    {
-        if (string.IsNullOrWhiteSpace(mobile)) return "";
-        var digits = new string(mobile.Where(char.IsDigit).ToArray());
-        if (digits.StartsWith("98") && digits.Length == 12)
-            digits = "0" + digits[2..];
-        if (digits.Length == 10 && digits.StartsWith('9'))
-            digits = "0" + digits;
-        return digits;
-    }
+    public static string NormalizeMobile(string? mobile) =>
+        LoginIdentifierNormalizer.Normalize(mobile);
 }

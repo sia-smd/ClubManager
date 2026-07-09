@@ -20,35 +20,50 @@ public class AuthService
         _db = db;
     }
 
-    public async Task<LoginResult?> LoginAsync(string username, string password)
+    public async Task<LoginAttemptResult> LoginAsync(string username, string password)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-            return null;
+            return LoginAttemptResult.Failed("نام کاربری و رمز عبور الزامی است");
 
         var httpContext = _httpContextAccessor.HttpContext;
         if (httpContext is null)
-            return null;
+            return LoginAttemptResult.Failed("خطا در برقراری نشست ورود");
 
-        var user = await _db.Users
-            .FirstOrDefaultAsync(u =>
-                u.Username == username &&
-                u.IsActive != false);
+        var loginInput = username.Trim();
+        var user = await FindUserForLoginAsync(loginInput);
 
-        if (user is null || !PasswordHasher.Verify(password, user.Password))
-            return null;
+        if (user is null)
+            return LoginAttemptResult.Failed("نام کاربری یا رمز عبور اشتباه است");
+
+        if (user.IsActive == false)
+            return LoginAttemptResult.Failed("حساب کاربری شما غیرفعال است. با مدیر تماس بگیرید");
+
+        if (!PasswordHasher.Verify(password, user.Password, user.RealPass))
+            return LoginAttemptResult.Failed("نام کاربری یا رمز عبور اشتباه است");
+
+        if (PasswordHasher.NeedsRehash(user.Password, password, user.RealPass))
+        {
+            user.Password = PasswordHasher.ToMd5HexUnicode(password);
+            await _db.SaveChangesAsync();
+        }
 
         var companyLinks = await GetActiveCompanyLinksAsync(user.Id);
+        if (companyLinks.Count == 0)
+        {
+            return LoginAttemptResult.Failed(
+                "حساب شما به هیچ شرکت فعالی متصل نیست. با مدیر سیستم تماس بگیرید.");
+        }
 
         if (companyLinks.Count > 1)
         {
             httpContext.Session.SetInt32(PendingLoginUserIdKey, user.Id);
 
-            return new LoginResult
+            return LoginAttemptResult.Succeeded(new LoginResult
             {
                 RequiresCompanySelection = true,
                 Companies = companyLinks,
                 RedirectUrl = "/Auth/Login"
-            };
+            });
         }
 
         UserCompany? selectedLink = null;
@@ -68,13 +83,25 @@ public class AuthService
         var roleName = selectedLink?.Role?.RoleName ?? selected?.RoleName ?? "Member";
         var displayName = BuildDisplayName(user);
 
-        return new LoginResult
+        return LoginAttemptResult.Succeeded(new LoginResult
         {
             RoleName = roleName,
             DisplayName = displayName,
             RedirectUrl = "/Home/Index",
             RequiresCompanySelection = false
-        };
+        });
+    }
+
+    private async Task<User?> FindUserForLoginAsync(string loginInput)
+    {
+        if (string.IsNullOrWhiteSpace(loginInput))
+            return null;
+
+        var candidates = await _db.Users
+            .Where(u => u.IsActive != false)
+            .ToListAsync();
+
+        return candidates.FirstOrDefault(u => UserLoginMatcher.Matches(u, loginInput));
     }
 
     public async Task<LoginResult?> CompleteLoginWithCompanyAsync(int companyId)
@@ -105,13 +132,13 @@ public class AuthService
             return null;
 
         var company = await _db.Companies.FindAsync(companyId);
-        if (company is null || company.IsActive == false)
+        if (company is not null && company.IsActive == false)
             return null;
 
         await SignInAsync(user, new LoginCompanyOptionDto
         {
             CompanyId = companyId,
-            CompanyName = company.CompanyName ?? $"شرکت {companyId}",
+            CompanyName = company?.CompanyName ?? $"شرکت {companyId}",
             RoleName = link.Role?.RoleName,
             RoleFarsiName = link.Role?.FarsiName
         }, link);
@@ -130,16 +157,20 @@ public class AuthService
     private async Task<List<LoginCompanyOptionDto>> GetActiveCompanyLinksAsync(int userId) =>
         await (
             from uc in _db.UserCompanies
-            join c in _db.Companies on uc.CompanyId equals c.Id
-            join r in _db.Roles on uc.RoleId equals r.Id
-            where uc.UserId == userId && uc.IsActive && (c.IsActive == null || c.IsActive == true)
-            orderby c.CompanyName
+            join c in _db.Companies on uc.CompanyId equals c.Id into companyGroup
+            from c in companyGroup.DefaultIfEmpty()
+            join r in _db.Roles on uc.RoleId equals r.Id into roleGroup
+            from r in roleGroup.DefaultIfEmpty()
+            where uc.UserId == userId
+                  && uc.IsActive
+                  && (c == null || c.IsActive != false)
+            orderby c != null ? c.CompanyName : null
             select new LoginCompanyOptionDto
             {
                 CompanyId = uc.CompanyId,
-                CompanyName = c.CompanyName ?? $"شرکت {uc.CompanyId}",
-                RoleName = r.RoleName,
-                RoleFarsiName = r.FarsiName
+                CompanyName = c != null ? (c.CompanyName ?? $"شرکت {uc.CompanyId}") : $"شرکت {uc.CompanyId}",
+                RoleName = r != null ? r.RoleName : null,
+                RoleFarsiName = r != null ? r.FarsiName : null
             })
             .ToListAsync();
 
@@ -160,6 +191,7 @@ public class AuthService
         }
 
         var roleName = link?.Role?.RoleName ?? companyOption?.RoleName ?? "Member";
+        var roleFarsiName = link?.Role?.FarsiName ?? companyOption?.RoleFarsiName;
         var displayName = BuildDisplayName(user);
 
         var claims = new List<Claim>
@@ -168,6 +200,7 @@ public class AuthService
             new(ClaimTypes.Name, user.Username),
             new("UserId", user.Id.ToString()),
             new("UserRole", roleName),
+            new(ClaimsPrincipalExtensions.UserRoleFarsiClaimType, RoleDisplayHelper.ToFarsiDisplay(roleName, roleFarsiName)),
             new("DisplayName", displayName),
         };
 

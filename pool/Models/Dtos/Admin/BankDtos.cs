@@ -24,3 +24,8 @@ public class BankUpdateDto : BankCreateDto
 {
     public int Id { get; set; }
 }
+
+public class BankDeleteDto
+{
+    public int Id { get; set; }
+}

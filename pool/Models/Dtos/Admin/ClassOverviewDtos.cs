@@ -15,6 +15,8 @@ public class ClassOverviewDto
     public int RemovedStudents { get; set; }
     public int TotalStudents { get; set; }
     public bool IsActive { get; set; }
+    public bool IsOpenAccess { get; set; }
+    public int PackageDurationDays { get; set; }
 }
 
 public class ClassStudentOverviewDto
@@ -36,6 +38,9 @@ public class ClassStudentOverviewDto
     public string? BankName { get; set; }
     public bool IsRemoved { get; set; }
     public string? RemovedAt { get; set; }
+    public bool IsOpenAccess { get; set; }
+    public string? MembershipStart { get; set; }
+    public string? MembershipEnd { get; set; }
 }
 
 public class ClassOverviewRequestDto

@@ -39,6 +39,10 @@ public partial class Company
 
     public bool? IsActive { get; set; }
 
+    [StringLength(36)]
+    [Unicode(false)]
+    public string? ChatChannelId { get; set; }
+
     [Column(TypeName = "smalldatetime")]
     public DateTime CreateDate { get; set; }
 
@@ -56,4 +60,7 @@ public partial class Company
 
     [InverseProperty("Company")]
     public virtual ICollection<UserOridinaryCompany> UserOridinaryCompanies { get; set; } = new List<UserOridinaryCompany>();
+
+    [InverseProperty("Company")]
+    public virtual ICollection<UserCompany> UserCompanies { get; set; } = new List<UserCompany>();
 }

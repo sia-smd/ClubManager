@@ -2,22 +2,42 @@
     ViewData["Title"] = "کلاس‌ها و شاگردان";
 }
 
-<div class="container-fluid">
-    <div class="row g-3">
-        <div class="col-lg-4">
+<div class="class-overview-page">
+    <div class="class-overview-mobile-bar d-lg-none" id="classMobileBar">
+        <label class="class-overview-mobile-label" for="classMobileTrigger">
+            <i class="bi bi-collection"></i>
+            انتخاب کلاس یا عضویت
+        </label>
+        <div class="dropdown class-overview-mobile-picker">
+            <button type="button"
+                    id="classMobileTrigger"
+                    class="class-overview-mobile-trigger dropdown-toggle"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false">
+                <span class="class-overview-mobile-trigger-text">
+                    <span id="classMobileSelectedLabel" class="class-overview-mobile-trigger-line">در حال بارگذاری...</span>
+                </span>
+            </button>
+            <div class="dropdown-menu class-overview-mobile-menu w-100" id="classMobileMenu"></div>
+        </div>
+        <div id="classMobileHint" class="class-overview-mobile-hint d-none"></div>
+    </div>
+
+    <div class="row g-3 class-overview-layout">
+        <div class="col-lg-4 class-overview-sidebar d-none d-lg-block">
             <div class="admin-card p-3 h-100">
-                <h2 class="h6 mb-3"><i class="bi bi-collection"></i> همه کلاس‌ها</h2>
+                <h2 class="h6 mb-3"><i class="bi bi-collection"></i> کلاس‌ها و عضویت‌ها</h2>
                 <div id="classList">
                     <div class="text-muted small py-3 text-center">در حال بارگذاری...</div>
                 </div>
             </div>
         </div>
-        <div class="col-lg-8">
-            <div class="admin-card p-3 h-100">
-                <h2 class="h6 mb-3" id="studentPanelTitle">شاگردان کلاس</h2>
-                <div id="classSummary" class="small text-muted mb-3 d-none"></div>
+        <div class="col-lg-8 class-overview-main">
+            <div class="admin-card p-3 p-md-3 class-overview-students-card">
+                <h2 class="h6 mb-3" id="studentPanelTitle">شاگردان</h2>
+                <div id="classSummary" class="class-overview-summary d-none d-lg-flex"></div>
                 <div id="studentList">
-                    <div class="text-muted small py-4 text-center">یک کلاس از سمت راست انتخاب کنید</div>
+                    <div class="text-muted small py-4 text-center">در حال بارگذاری...</div>
                 </div>
             </div>
         </div>
@@ -43,12 +63,12 @@
                         </div>
                         <div class="col-md-6">
                             <div class="border rounded p-3 h-100">
-                                <h6 class="text-muted mb-3">وضعیت جلسات</h6>
+                                <h6 class="text-muted mb-3" id="sessionStatsTitle">وضعیت</h6>
                                 <div id="sessionStats"></div>
                             </div>
                         </div>
                     </div>
-                    <h6 class="text-muted mb-2">لیست جلسات و حضور</h6>
+                    <h6 class="text-muted mb-2" id="sessionListTitle">لیست جلسات و حضور</h6>
                     <div class="table-responsive">
                         <table class="table table-sm table-hover admin-table mb-0">
                             <thead>

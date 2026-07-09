@@ -70,4 +70,24 @@ public class PaidTypeController : BaseController
                 return ApiFailedResult<PaidTypeDto>.Create(ex.Message);
             }
         });
+
+    [HttpPost]
+    public Task<IActionResult> Delete([FromBody] ApiResult<PaidTypeDeleteDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var id = input?.Data?.Id ?? 0;
+            if (id <= 0)
+                return ApiFailedResult<object>.Create("روش پرداخت نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            try
+            {
+                await _service.DeleteAsync(id, companyId);
+                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "روش پرداخت حذف شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<object>.Create(ex.Message);
+            }
+        });
 }

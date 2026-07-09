@@ -8,11 +8,16 @@ public class CompanyServiceService
 {
     private readonly PoolManagerContext _db;
     private readonly ClassScheduleService _scheduleService;
+    private readonly ChatIntegrationService _chat;
 
-    public CompanyServiceService(PoolManagerContext db, ClassScheduleService scheduleService)
+    public CompanyServiceService(
+        PoolManagerContext db,
+        ClassScheduleService scheduleService,
+        ChatIntegrationService chat)
     {
         _db = db;
         _scheduleService = scheduleService;
+        _chat = chat;
     }
 
     public async Task<List<CompanyServiceDto>> GetListAsync(int companyId, bool activeOnly)
@@ -70,6 +75,9 @@ public class CompanyServiceService
         await _db.SaveChangesAsync();
 
         await SaveScheduleIfNeededAsync(entity.Id, dto, companyId, byUserId);
+
+        var teacherUserIds = dto.Teachers?.Select(t => t.UserId).Distinct().ToList();
+        await _chat.OnPackageCreatedAsync(entity.Id, companyId, byUserId, teacherUserIds);
         return Map(entity);
     }
 
@@ -90,7 +98,44 @@ public class CompanyServiceService
 
         await _db.SaveChangesAsync();
         await SaveScheduleIfNeededAsync(entity.Id, dto, companyId, byUserId);
+
+        if (string.IsNullOrWhiteSpace(entity.ChatGroupId))
+        {
+            var teacherUserIds = dto.Teachers?.Select(t => t.UserId).Distinct().ToList();
+            await _chat.OnPackageCreatedAsync(entity.Id, companyId, byUserId, teacherUserIds);
+        }
+
         return Map(entity);
+    }
+
+    public async Task DeleteAsync(int id, int companyId)
+    {
+        var entity = await _db.CompanyServices
+            .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId)
+            ?? throw new InvalidOperationException("پکیج یافت نشد");
+
+        if (entity.IsActive == false)
+            throw new InvalidOperationException("این پکیج قبلاً غیرفعال شده است");
+
+        entity.IsActive = false;
+
+        var openChatJobs = await _db.ChatSyncJobs
+            .Where(j => j.JobType == "PackageGroup" && j.EntityId == id && j.Status != "Completed")
+            .ToListAsync();
+        if (openChatJobs.Count > 0)
+        {
+            var now = DateTime.Now;
+            foreach (var job in openChatJobs)
+            {
+                job.Status = "Completed";
+                job.CompletedAt = now;
+                job.NextAttemptAt = null;
+                job.LastError = null;
+                job.UpdatedAt = now;
+            }
+        }
+
+        await _db.SaveChangesAsync();
     }
 
     private static void ValidateSchedule(CompanyServiceCreateDto dto)

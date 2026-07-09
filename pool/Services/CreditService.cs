@@ -16,6 +16,7 @@ public class CreditService
     private readonly TypeServiceService _typeServiceService;
     private readonly MemberService _memberService;
     private readonly UserSessionService _userSessionService;
+    private readonly ChatIntegrationService _chat;
 
     public CreditService(
         PoolManagerContext db,
@@ -25,7 +26,8 @@ public class CreditService
         DiscountSiteService discountSiteService,
         TypeServiceService typeServiceService,
         MemberService memberService,
-        UserSessionService userSessionService)
+        UserSessionService userSessionService,
+        ChatIntegrationService chat)
     {
         _db = db;
         _companyServiceService = companyServiceService;
@@ -35,6 +37,7 @@ public class CreditService
         _typeServiceService = typeServiceService;
         _memberService = memberService;
         _userSessionService = userSessionService;
+        _chat = chat;
     }
 
     public async Task<CreditFormOptionsDto> GetFormOptionsAsync(int companyId)
@@ -270,6 +273,9 @@ public class CreditService
             ? paidDate
             : ParsePaidDate(dto.EnrollmentStartDate);
 
+        var durationDays = service.DurationDays ?? 0;
+        var isOpenAccess = maxSessions <= 0 && durationDays > 0;
+
         if (maxSessions > 0)
         {
             if (sessionCount <= 0)
@@ -277,12 +283,17 @@ public class CreditService
             if (sessionCount > maxSessions)
                 throw new InvalidOperationException($"حداکثر {maxSessions} جلسه برای این پکیج مجاز است");
         }
+        else if (!isOpenAccess)
+        {
+            sessionCount = 0;
+        }
         else
         {
             sessionCount = 0;
         }
 
         var createdIds = new List<long>();
+        var enrolledForChat = new List<(int CompanyServiceId, int UserId)>();
 
         await using var tx = await _db.Database.BeginTransactionAsync();
         try
@@ -331,8 +342,36 @@ public class CreditService
                     _db.UserCompanyServices.Add(enrollment);
                     await _db.SaveChangesAsync();
 
+                    enrolledForChat.Add((service.Id, customerId));
+
                     await _userSessionService.GenerateSessionsAsync(
                         enrollment.Id, sessionCount, service.Id, enrollmentStart);
+                }
+                else if (isOpenAccess)
+                {
+                    var startDate = enrollmentStart;
+                    var endDate = startDate.AddDays(durationDays);
+
+                    enrollment = new UserCompanyService
+                    {
+                        UserId = customerId,
+                        CompanyServiceId = service.Id,
+                        SessionsBuy = 0,
+                        SessionsLeft = 0,
+                        StartDate = startDate.ToDateTime(TimeOnly.MinValue),
+                        EndDate = endDate.ToDateTime(TimeOnly.MaxValue),
+                        Price = originalUnit,
+                        Discount = (int)discountPerRecord,
+                        FinalPrice = saleUnit,
+                        PurchaseDate = DateTime.Now,
+                        StatusId = 1,
+                        PaymentStatus = "Paid",
+                        ByuserId = byUserId
+                    };
+                    _db.UserCompanyServices.Add(enrollment);
+                    await _db.SaveChangesAsync();
+
+                    enrolledForChat.Add((service.Id, customerId));
                 }
 
                 var credit = new Credit
@@ -367,6 +406,9 @@ public class CreditService
             throw;
         }
 
+        foreach (var (companyServiceId, userId) in enrolledForChat)
+            await _chat.OnStudentEnrolledAsync(companyServiceId, userId);
+
         return createdIds;
     }
 
@@ -374,12 +416,15 @@ public class CreditService
     {
         var credit = await _db.Credits
             .AsNoTracking()
+            .Include(c => c.CompanyService)
+            .Include(c => c.Bank)
+            .Include(c => c.PaidType)
+            .Include(c => c.Type)
+            .Include(c => c.DiscountSite)
+            .Include(c => c.CustomerUser)
             .Include(c => c.CreditDetails)
                 .ThenInclude(d => d.BuffetItem)
-            .FirstOrDefaultAsync(c =>
-                c.Id == creditId &&
-                c.HaveDetail &&
-                c.CreditDetails.Any(d => d.BuffetItem.CompanyId == companyId));
+            .FirstOrDefaultAsync(c => c.Id == creditId);
 
         if (credit is null)
             return null;
@@ -387,28 +432,56 @@ public class CreditService
         if (!isAdmin && credit.ByUserId != userId)
             return null;
 
+        var belongsToCompany =
+            (credit.CompanyService != null && credit.CompanyService.CompanyId == companyId)
+            || (credit.HaveDetail && credit.CreditDetails.Any(d => d.BuffetItem.CompanyId == companyId));
+
+        if (!belongsToCompany)
+            return null;
+
+        var customerName = credit.CustomerUser is null
+            ? null
+            : string.Join(" ",
+                new[] { credit.CustomerUser.FirstName, credit.CustomerUser.LastName }
+                    .Where(s => !string.IsNullOrWhiteSpace(s)));
+
         return new CreditBuffetDetailDto
         {
             CreditId = credit.Id,
+            HaveBuffetLines = credit.HaveDetail && credit.CreditDetails.Count > 0,
+            ServiceName = credit.HaveDetail
+                ? "بوفه"
+                : credit.CompanyService?.ServiceName,
+            TypeServiceName = credit.Type?.TypeServiceName,
+            BankName = credit.Bank?.BankName,
+            PaidTypeName = credit.PaidType?.PaidTypeName,
+            SiteName = credit.DiscountSite?.SiteName,
+            TransactionNumber = credit.TransactionNumber,
+            PaidDate = credit.PaidDate?.ToString("yyyy-MM-dd"),
+            CustomerName = string.IsNullOrWhiteSpace(customerName) ? null : customerName,
+            PriceAmount = credit.PriceAmount ?? 0,
+            Discount = credit.Discount ?? 0,
             Description = credit.Description,
             TotalFinalPrice = credit.FinalPrice ?? 0,
-            Lines = credit.CreditDetails
-                .OrderBy(d => d.Id)
-                .Select(d =>
-                {
-                    var qty = d.Quantity ?? 0;
-                    var linePrice = d.Price ?? 0;
-                    return new CreditDetailLineDto
+            Lines = credit.HaveDetail
+                ? credit.CreditDetails
+                    .OrderBy(d => d.Id)
+                    .Select(d =>
                     {
-                        ItemName = d.BuffetItem.ItemName,
-                        Unit = d.BuffetItem.Unit,
-                        Quantity = qty,
-                        UnitPrice = qty > 0 ? linePrice / qty : linePrice,
-                        Price = linePrice,
-                        Discount = d.Discount ?? 0
-                    };
-                })
-                .ToList()
+                        var qty = d.Quantity ?? 0;
+                        var linePrice = d.Price ?? 0;
+                        return new CreditDetailLineDto
+                        {
+                            ItemName = d.BuffetItem.ItemName,
+                            Unit = d.BuffetItem.Unit,
+                            Quantity = qty,
+                            UnitPrice = qty > 0 ? linePrice / qty : linePrice,
+                            Price = linePrice,
+                            Discount = d.Discount ?? 0
+                        };
+                    })
+                    .ToList()
+                : []
         };
     }
 
@@ -437,5 +510,75 @@ public class CreditService
         }
 
         return DateOnly.FromDateTime(DateTime.Today);
+    }
+
+    /// <summary>
+    /// فاکتورهای عضویت باشگاه که قبل از پشتیبانی ثبت‌نام ساخته شده‌اند را به UserCompanyService وصل می‌کند.
+    /// </summary>
+    public async Task<int> BackfillOrphanOpenAccessEnrollmentsAsync(int companyId, int? companyServiceId = null)
+    {
+        var servicesQuery = _db.CompanyServices
+            .Where(s => s.CompanyId == companyId
+                        && (s.Session ?? 0) == 0
+                        && (s.DurationDays ?? 0) > 0);
+
+        if (companyServiceId is int sid)
+            servicesQuery = servicesQuery.Where(s => s.Id == sid);
+
+        var services = await servicesQuery.ToListAsync();
+        if (services.Count == 0)
+            return 0;
+
+        var serviceById = services.ToDictionary(s => s.Id);
+        var serviceIds = services.Select(s => s.Id).ToList();
+
+        var orphanCredits = await _db.Credits
+            .Where(c => c.CompanyServiceId != null
+                        && serviceIds.Contains(c.CompanyServiceId.Value)
+                        && c.UserCompanyServiceId == null
+                        && c.CustomerUserId != null)
+            .ToListAsync();
+
+        var created = 0;
+        foreach (var credit in orphanCredits)
+        {
+            if (!credit.CompanyServiceId.HasValue
+                || !serviceById.TryGetValue(credit.CompanyServiceId.Value, out var service))
+                continue;
+
+            var durationDays = service.DurationDays ?? 0;
+            if (durationDays <= 0)
+                continue;
+
+            var startDate = credit.PaidDate ?? DateOnly.FromDateTime(credit.CreateDate ?? DateTime.Now);
+            var endDate = startDate.AddDays(durationDays);
+            var discount = credit.Discount is > 0 and <= int.MaxValue ? (int)credit.Discount : 0;
+
+            var enrollment = new UserCompanyService
+            {
+                UserId = credit.CustomerUserId,
+                CompanyServiceId = service.Id,
+                SessionsBuy = 0,
+                SessionsLeft = 0,
+                StartDate = startDate.ToDateTime(TimeOnly.MinValue),
+                EndDate = endDate.ToDateTime(TimeOnly.MaxValue),
+                Price = credit.PriceAmount ?? 0,
+                Discount = discount,
+                FinalPrice = credit.FinalPrice ?? 0,
+                PurchaseDate = credit.CreateDate ?? DateTime.Now,
+                StatusId = 1,
+                PaymentStatus = "Paid",
+                ByuserId = credit.ByUserId
+            };
+
+            _db.UserCompanyServices.Add(enrollment);
+            await _db.SaveChangesAsync();
+
+            credit.UserCompanyServiceId = enrollment.Id;
+            await _db.SaveChangesAsync();
+            created++;
+        }
+
+        return created;
     }
 }

@@ -7,6 +7,7 @@ public static class ClaimsPrincipalExtensions
     public const string CompanyIdClaimType = "CompanyId";
     public const string UserIdClaimType = "UserId";
     public const string UserRoleClaimType = "UserRole";
+    public const string UserRoleFarsiClaimType = "UserRoleFarsi";
     public const string DisplayNameClaimType = "DisplayName";
 
     public static int? GetUserId(this ClaimsPrincipal? user)
@@ -24,6 +25,15 @@ public static class ClaimsPrincipalExtensions
 
     public static string? GetUserRole(this ClaimsPrincipal? user) =>
         user?.FindFirst(UserRoleClaimType)?.Value;
+
+    public static string GetUserRoleFarsi(this ClaimsPrincipal? user)
+    {
+        var farsi = user?.FindFirst(UserRoleFarsiClaimType)?.Value;
+        if (!string.IsNullOrWhiteSpace(farsi))
+            return farsi.Trim();
+
+        return RoleDisplayHelper.ToFarsiDisplay(user?.FindFirst(UserRoleClaimType)?.Value);
+    }
 
     public static string? GetDisplayName(this ClaimsPrincipal? user) =>
         user?.FindFirst(DisplayNameClaimType)?.Value

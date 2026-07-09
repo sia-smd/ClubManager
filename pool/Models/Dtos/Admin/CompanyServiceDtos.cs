@@ -36,6 +36,11 @@ public class CompanyServiceIdDto
     public int CompanyServiceId { get; set; }
 }
 
+public class CompanyServiceDeleteDto
+{
+    public int Id { get; set; }
+}
+
 public class CompanyServiceOptionDto
 {
     public int Id { get; set; }

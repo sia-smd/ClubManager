@@ -1,8 +1,8 @@
 @using pool.Helper
-@model (string? Controller, string? Action, bool IsAdmin)
+@model (string? Controller, string? Action, bool IsAdmin, bool IsSuperAdmin, bool HasChat)
 
 @{
-    var (controller, action, isAdmin) = Model;
+    var (controller, action, isAdmin, isSuperAdmin, hasChat) = Model;
     bool IsActive(string c, string a) =>
         string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) &&
         string.Equals(action, a, StringComparison.OrdinalIgnoreCase);
@@ -36,6 +36,25 @@
         <i class="bi bi-people"></i>
         <span>کلاس‌ها و شاگردان</span>
     </a>
+
+    @if (hasChat)
+    {
+        <a class="sidebar-link @(IsActive("Chat", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "Chat")">
+            <i class="bi bi-chat-dots"></i>
+            <span>پیام‌ها</span>
+        </a>
+    }
+
+    @if (isSuperAdmin)
+    {
+        <div class="sidebar-section-title">مدیریت سامانه</div>
+        <a class="sidebar-link @(IsActive("Company", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "Company")">
+            <i class="bi bi-building-add"></i>
+            <span>باشگاه‌ها</span>
+        </a>
+    }
 
     @if (isAdmin)
     {
@@ -88,10 +107,20 @@
 
         <div class="sidebar-section-title">کاربران</div>
 
-        <a class="sidebar-link @(IsActive("User", "Create") ? "active" : "")"
-           href="@Url.Action("Create", "User")">
+        <a class="sidebar-link @(IsActive("User", "Index") || IsActive("User", "Create") ? "active" : "")"
+           href="@Url.Action("Index", "User")">
             <i class="bi bi-person-plus"></i>
-            <span>افزودن کاربر</span>
+            <span>مدیریت کاربران</span>
+        </a>
+        <a class="sidebar-link @(IsActive("Role", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "Role")">
+            <i class="bi bi-shield-lock"></i>
+            <span>مدیریت نقش‌ها</span>
+        </a>
+        <a class="sidebar-link @(IsActive("Unit", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "Unit")">
+            <i class="bi bi-diagram-3"></i>
+            <span>واحدهای سازمانی</span>
         </a>
     }
 

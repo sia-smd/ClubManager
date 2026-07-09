@@ -21,6 +21,8 @@ public partial class PoolManagerContext : DbContext
 
     public virtual DbSet<Chart> Charts { get; set; }
 
+    public virtual DbSet<ChatSyncJob> ChatSyncJobs { get; set; }
+
     public virtual DbSet<Company> Companies { get; set; }
 
     public virtual DbSet<CompanyService> CompanyServices { get; set; }
@@ -58,8 +60,9 @@ public partial class PoolManagerContext : DbContext
     public virtual DbSet<ClassTeacher> ClassTeachers { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-        => optionsBuilder.UseSqlServer("Data Source=185.13.229.227;Initial Catalog=PoolManager;User ID=karamooz;Password=B@mdad3061401;Trust Server Certificate=true;");
+    {
+        // Connection string comes from appsettings via Program.cs (AddDbContext).
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -86,6 +89,17 @@ public partial class PoolManagerContext : DbContext
         modelBuilder.Entity<Chart>(entity =>
         {
             entity.Property(e => e.ChartPercent).HasDefaultValue(1.00m);
+        });
+
+        modelBuilder.Entity<ChatSyncJob>(entity =>
+        {
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.Status).HasDefaultValue("Pending");
+            entity.HasIndex(e => new { e.JobType, e.EntityId, e.Status })
+                .HasDatabaseName("IX_ChatSyncJob_JobType_Entity_Status");
+            entity.HasIndex(e => new { e.Status, e.NextAttemptAt })
+                .HasDatabaseName("IX_ChatSyncJob_Status_NextAttemptAt");
         });
 
         modelBuilder.Entity<Company>(entity =>
@@ -157,6 +171,7 @@ public partial class PoolManagerContext : DbContext
         modelBuilder.Entity<Role>(entity =>
         {
             entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
         });
 
         modelBuilder.Entity<Unit>(entity =>
@@ -186,6 +201,10 @@ public partial class PoolManagerContext : DbContext
             entity.HasOne(d => d.User).WithMany(p => p.UserCompanies)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_UserCompany_Users");
+
+            entity.HasOne(d => d.Company).WithMany(p => p.UserCompanies)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserCompany_Company");
         });
 
         modelBuilder.Entity<UserCompanyService>(entity =>

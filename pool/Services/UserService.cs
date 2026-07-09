@@ -8,19 +8,56 @@ namespace pool.Services;
 public class UserService
 {
     private readonly PoolManagerContext _db;
+    private readonly ChatIntegrationService _chat;
 
-    public UserService(PoolManagerContext db)
+    public UserService(PoolManagerContext db, ChatIntegrationService chat)
     {
         _db = db;
+        _chat = chat;
     }
 
-    public async Task<bool> NationalIdExistsAsync(string nationalId)
-    {
-        var trimmed = nationalId.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed))
-            return false;
+    public async Task<bool> NationalIdExistsAsync(string nationalId) =>
+        await IdentifierExistsAsync(nationalId, mobile: null);
 
-        return await _db.Users.AnyAsync(u => u.NationalId == trimmed || u.Username == trimmed);
+    public async Task<bool> MobileExistsAsync(string mobile) =>
+        await IdentifierExistsAsync(nationalId: null, mobile: mobile);
+
+    public async Task<bool> IdentifierExistsAsync(string? nationalId, string? mobile, int? excludeUserId = null)
+    {
+        var users = await _db.Users.AsNoTracking().ToListAsync();
+        return UserIdentityMatcher.FindByIdentifiers(users, nationalId, mobile, excludeUserId) is not null;
+    }
+
+    private async Task<User?> FindUserByIdentifiersAsync(string? nationalId, string? mobile, int? excludeUserId = null)
+    {
+        var users = await _db.Users.ToListAsync();
+        return UserIdentityMatcher.FindByIdentifiers(users, nationalId, mobile, excludeUserId);
+    }
+
+    private static void EnsureIdentifiersDoNotConflict(IReadOnlyList<User> users, string? nationalId, string? mobile, int? excludeUserId = null)
+    {
+        User? byNational = null;
+        User? byMobile = null;
+
+        foreach (var user in users)
+        {
+            if (excludeUserId is int id && user.Id == id)
+                continue;
+
+            if (!string.IsNullOrWhiteSpace(nationalId) &&
+                (LoginIdentifierNormalizer.AreEquivalent(user.NationalId, nationalId) ||
+                 LoginIdentifierNormalizer.AreEquivalent(user.Username, nationalId)))
+                byNational = user;
+
+            if (!string.IsNullOrWhiteSpace(mobile) &&
+                (LoginIdentifierNormalizer.AreEquivalent(user.Mobile, mobile) ||
+                 LoginIdentifierNormalizer.AreEquivalent(user.Username, mobile) ||
+                 LoginIdentifierNormalizer.AreEquivalent(user.NationalId, mobile)))
+                byMobile = user;
+        }
+
+        if (byNational is not null && byMobile is not null && byNational.Id != byMobile.Id)
+            throw new InvalidOperationException("کد ملی و شماره موبایل متعلق به دو کاربر متفاوت هستند.");
     }
 
     public async Task<List<UserListItemDto>> GetListAsync(int companyId)
@@ -31,6 +68,7 @@ public class UserService
             .Select(uc => new UserListItemDto
             {
                 Id = uc.User.Id,
+                RoleId = uc.RoleId,
                 FirstName = uc.User.FirstName,
                 LastName = uc.User.LastName,
                 Username = uc.User.Username,
@@ -45,6 +83,7 @@ public class UserService
 
     public async Task<List<RoleOptionDto>> GetRolesAsync() =>
         await _db.Roles
+            .Where(r => r.IsActive != false)
             .OrderBy(r => r.Id)
             .Select(r => new RoleOptionDto
             {
@@ -56,14 +95,24 @@ public class UserService
 
     public async Task<UserCreateResultDto> CreateAsync(UserCreateDto dto, int companyId)
     {
-        var nationalId = dto.NationalId.Trim();
-        var username = nationalId;
+        var nationalId = LoginIdentifierNormalizer.Normalize(dto.NationalId);
+        var mobile = LoginIdentifierNormalizer.Normalize(dto.Mobile);
 
-        if (string.IsNullOrWhiteSpace(username))
-            username = dto.Mobile.Trim();
+        if (string.IsNullOrWhiteSpace(mobile))
+            throw new InvalidOperationException("شماره موبایل الزامی است");
+
+        if (!LoginIdentifierNormalizer.IsValidMobile(mobile))
+            throw new InvalidOperationException("شماره موبایل نامعتبر است");
+
+        if (string.IsNullOrWhiteSpace(nationalId))
+            nationalId = mobile;
+
+        var username = nationalId;
 
         if (!await _db.Roles.AnyAsync(r => r.Id == dto.RoleId))
             throw new InvalidOperationException("نقش انتخاب‌شده معتبر نیست");
+
+        await EnsureCompanyForMembershipAsync(companyId);
 
         var unitId = await _db.Units
             .Where(u => u.CompanyId == companyId && (u.IsActive == null || u.IsActive == true))
@@ -74,10 +123,10 @@ public class UserService
         if (unitId is null)
             throw new InvalidOperationException("واحد سازمانی برای این شرکت تعریف نشده است");
 
-        var existingUser = await _db.Users
-            .FirstOrDefaultAsync(u =>
-                (!string.IsNullOrWhiteSpace(nationalId) && u.NationalId == nationalId)
-                || u.Username == username);
+        var allUsers = await _db.Users.ToListAsync();
+        EnsureIdentifiersDoNotConflict(allUsers, nationalId, mobile);
+
+        var existingUser = UserIdentityMatcher.FindByIdentifiers(allUsers, nationalId, mobile);
 
         var nationalIdAlreadyInSystem = existingUser is not null;
 
@@ -89,9 +138,46 @@ public class UserService
 
             if (existingLink is not null)
             {
+                if (!existingLink.IsActive)
+                {
+                    existingLink.IsActive = true;
+                    existingLink.RoleId = dto.RoleId;
+                    existingLink.UnitId = unitId.Value;
+
+                    if (!string.IsNullOrWhiteSpace(dto.Password))
+                    {
+                        existingUser.Password = PasswordHasher.ToMd5HexUnicode(dto.Password);
+                        existingUser.RealPass = dto.Password;
+                    }
+
+                    existingUser.IsActive = true;
+                    await _db.SaveChangesAsync();
+
+                    await _chat.OnStaffJoinedCompanyAsync(existingUser.Id, companyId);
+
+                    var reactivatedRole = await _db.Roles.FindAsync(dto.RoleId);
+                    return new UserCreateResultDto
+                    {
+                        Id = existingUser.Id,
+                        RoleId = dto.RoleId,
+                        FirstName = existingUser.FirstName,
+                        LastName = existingUser.LastName,
+                        Username = existingUser.Username,
+                        Mobile = existingUser.Mobile,
+                        NationalId = existingUser.NationalId,
+                        RoleName = reactivatedRole?.RoleName,
+                        RoleFarsiName = reactivatedRole?.FarsiName,
+                        IsActive = true,
+                        NationalIdAlreadyInSystem = true,
+                        AddedToCompany = true,
+                        AlreadyInCompany = false
+                    };
+                }
+
                 return new UserCreateResultDto
                 {
                     Id = existingUser.Id,
+                    RoleId = existingLink.RoleId,
                     FirstName = existingUser.FirstName,
                     LastName = existingUser.LastName,
                     Username = existingUser.Username,
@@ -119,11 +205,14 @@ public class UserService
             _db.UserCompanies.Add(userCompany);
             await _db.SaveChangesAsync();
 
+            await _chat.OnStaffJoinedCompanyAsync(existingUser.Id, companyId);
+
             var role = await _db.Roles.FindAsync(dto.RoleId);
 
             return new UserCreateResultDto
             {
                 Id = existingUser.Id,
+                RoleId = dto.RoleId,
                 FirstName = existingUser.FirstName,
                 LastName = existingUser.LastName,
                 Username = existingUser.Username,
@@ -138,8 +227,8 @@ public class UserService
             };
         }
 
-        if (await _db.Users.AnyAsync(u => u.Username == username))
-            throw new InvalidOperationException("این نام کاربری قبلاً ثبت شده است");
+        if (await IdentifierExistsAsync(nationalId, mobile))
+            throw new InvalidOperationException("این کد ملی یا شماره موبایل قبلاً ثبت شده است");
 
         var passwordHash = PasswordHasher.ToMd5HexUnicode(dto.Password);
 
@@ -148,7 +237,7 @@ public class UserService
             FirstName = dto.FirstName.Trim(),
             LastName = dto.LastName.Trim(),
             NationalId = nationalId,
-            Mobile = dto.Mobile.Trim(),
+            Mobile = mobile,
             Username = username,
             Password = passwordHash,
             RealPass = dto.Password,
@@ -170,11 +259,14 @@ public class UserService
         });
         await _db.SaveChangesAsync();
 
+        await _chat.OnStaffJoinedCompanyAsync(user.Id, companyId);
+
         var newRole = await _db.Roles.FindAsync(dto.RoleId);
 
         return new UserCreateResultDto
         {
             Id = user.Id,
+            RoleId = dto.RoleId,
             FirstName = user.FirstName,
             LastName = user.LastName,
             Username = user.Username,
@@ -187,5 +279,109 @@ public class UserService
             AddedToCompany = true,
             AlreadyInCompany = false
         };
+    }
+
+    public async Task<UserListItemDto> UpdateAsync(UserUpdateDto dto, int companyId)
+    {
+        if (dto.UserId <= 0)
+            throw new InvalidOperationException("کاربر نامعتبر است");
+
+        var nationalId = LoginIdentifierNormalizer.Normalize(dto.NationalId);
+        var mobile = LoginIdentifierNormalizer.Normalize(dto.Mobile);
+
+        if (string.IsNullOrWhiteSpace(nationalId))
+            throw new InvalidOperationException("کد ملی الزامی است");
+
+        if (string.IsNullOrWhiteSpace(mobile))
+            throw new InvalidOperationException("شماره موبایل الزامی است");
+
+        if (!LoginIdentifierNormalizer.IsValidMobile(mobile))
+            throw new InvalidOperationException("شماره موبایل نامعتبر است");
+
+        if (!await _db.Roles.AnyAsync(r => r.Id == dto.RoleId))
+            throw new InvalidOperationException("نقش انتخاب‌شده معتبر نیست");
+
+        var link = await _db.UserCompanies
+            .Include(uc => uc.User)
+            .Include(uc => uc.Role)
+            .FirstOrDefaultAsync(uc => uc.CompanyId == companyId && uc.UserId == dto.UserId);
+
+        if (link is null || link.User is null)
+            throw new InvalidOperationException("کاربر یافت نشد");
+
+        var allUsers = await _db.Users.ToListAsync();
+        EnsureIdentifiersDoNotConflict(allUsers, nationalId, mobile, dto.UserId);
+
+        if (UserIdentityMatcher.FindByIdentifiers(allUsers, nationalId, mobile, dto.UserId) is not null)
+            throw new InvalidOperationException("این کد ملی یا شماره موبایل قبلاً ثبت شده است");
+
+        var user = link.User;
+        user.FirstName = dto.FirstName.Trim();
+        user.LastName = dto.LastName.Trim();
+        user.Mobile = mobile;
+        user.NationalId = nationalId;
+        user.Username = nationalId;
+
+        if (!string.IsNullOrWhiteSpace(dto.Password))
+        {
+            user.Password = PasswordHasher.ToMd5HexUnicode(dto.Password);
+            user.RealPass = dto.Password;
+        }
+
+        link.RoleId = dto.RoleId;
+        link.IsActive = true;
+        user.IsActive = true;
+
+        await _db.SaveChangesAsync();
+
+        var role = await _db.Roles.FindAsync(dto.RoleId);
+        return new UserListItemDto
+        {
+            Id = user.Id,
+            RoleId = dto.RoleId,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
+            Username = user.Username,
+            Mobile = user.Mobile,
+            NationalId = user.NationalId,
+            RoleName = role?.RoleName,
+            RoleFarsiName = role?.FarsiName,
+            IsActive = true
+        };
+    }
+
+    public async Task DeleteAsync(int userId, int companyId)
+    {
+        if (userId <= 0)
+            throw new InvalidOperationException("کاربر نامعتبر است");
+
+        var link = await _db.UserCompanies
+            .Include(uc => uc.User)
+            .FirstOrDefaultAsync(uc => uc.CompanyId == companyId && uc.UserId == userId);
+
+        if (link is null)
+            throw new InvalidOperationException("کاربر یافت نشد");
+
+        link.IsActive = false;
+
+        var hasAnyActiveLink = await _db.UserCompanies
+            .AnyAsync(uc => uc.UserId == userId && uc.Id != link.Id && uc.IsActive);
+
+        if (!hasAnyActiveLink && link.User is not null)
+        {
+            link.User.IsActive = false;
+        }
+
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task EnsureCompanyForMembershipAsync(int companyId)
+    {
+        var company = await _db.Companies.FindAsync(companyId);
+        if (company is null)
+            throw new InvalidOperationException("شرکت شما در سیستم یافت نشد. لطفاً با پشتیبانی تماس بگیرید.");
+
+        if (company.IsActive == false)
+            throw new InvalidOperationException("شرکت شما غیرفعال است. امکان افزودن کاربر وجود ندارد.");
     }
 }

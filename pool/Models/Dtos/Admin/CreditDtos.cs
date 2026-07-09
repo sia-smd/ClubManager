@@ -71,6 +71,17 @@ public class CreditDetailRequestDto
 public class CreditBuffetDetailDto
 {
     public long CreditId { get; set; }
+    public bool HaveBuffetLines { get; set; }
+    public string? ServiceName { get; set; }
+    public string? TypeServiceName { get; set; }
+    public string? BankName { get; set; }
+    public string? PaidTypeName { get; set; }
+    public string? SiteName { get; set; }
+    public string? TransactionNumber { get; set; }
+    public string? PaidDate { get; set; }
+    public string? CustomerName { get; set; }
+    public long PriceAmount { get; set; }
+    public long Discount { get; set; }
     public string? Description { get; set; }
     public long TotalFinalPrice { get; set; }
     public List<CreditDetailLineDto> Lines { get; set; } = [];

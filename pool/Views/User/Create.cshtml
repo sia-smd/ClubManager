@@ -1,5 +1,5 @@
 @{
-    ViewData["Title"] = "افزودن کاربر";
+    ViewData["Title"] = "مدیریت کاربران";
 }
 
 <div class="container">
@@ -19,6 +19,7 @@
             </div>
             <form id="dataForm">
                 <div class="modal-body">
+                    <input type="hidden" id="userId" value="0" />
                     <div class="row g-3">
                         <div class="col-12 col-md-6">
                             <label class="form-label" for="firstName">نام</label>
@@ -35,11 +36,12 @@
                         <div class="col-12 col-md-6">
                             <label class="form-label" for="nationalId">کد ملی</label>
                             <input type="text" class="form-control" id="nationalId" required maxlength="12" />
-                            <span id="nationalIdHint" class="national-id-hint d-none">این کد در سامانه وجود دارد</span>
+                            <span id="nationalIdHint" class="national-id-hint d-none">این کد ملی یا شماره موبایل قبلاً در سامانه ثبت شده است</span>
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label" for="password">رمز عبور</label>
                             <input type="password" class="form-control" id="password" required maxlength="100" autocomplete="new-password" />
+                            <div class="form-text" id="passwordHelp">برای کاربر جدید، وارد کردن رمز عبور الزامی است.</div>
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label" for="roleId">نقش</label>

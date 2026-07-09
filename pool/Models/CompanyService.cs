@@ -30,6 +30,10 @@ public partial class CompanyService
     [Column(TypeName = "datetime")]
     public DateTime? CreatedAt { get; set; }
 
+    [StringLength(36)]
+    [Unicode(false)]
+    public string? ChatGroupId { get; set; }
+
     [ForeignKey("CompanyId")]
     [InverseProperty("CompanyServices")]
     public virtual Company Company { get; set; } = null!;

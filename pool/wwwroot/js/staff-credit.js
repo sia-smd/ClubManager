@@ -141,12 +141,17 @@
             setSalePriceValue(svc.price);
             originalPriceHint.textContent = `قیمت اصلی پکیج: ${PoolApi.formatMoney(svc.price)} ریال`;
             const maxSessions = svc.session || 0;
+            const durationDays = svc.durationDays || 0;
             if (maxSessions > 0) {
                 sessionsCountWrap.style.display = "";
                 enrollmentStartWrap.style.display = "";
                 sessionsCountInput.max = maxSessions;
                 sessionsCountInput.value = maxSessions;
                 sessionsCountHint.textContent = `حداکثر ${maxSessions} جلسه`;
+            } else if (durationDays > 0) {
+                sessionsCountWrap.style.display = "none";
+                enrollmentStartWrap.style.display = "";
+                sessionsCountInput.value = "";
             } else {
                 sessionsCountWrap.style.display = "none";
                 enrollmentStartWrap.style.display = "none";
@@ -236,6 +241,9 @@
 
         if (svc?.session > 0) {
             payload.sessionsCount = parseInt(sessionsCountInput.value, 10) || svc.session;
+            payload.enrollmentStartDate = enrollmentStartHidden.value || enrollmentStartDisplay.value
+                || paidDateHidden.value || paidDateDisplay.value;
+        } else if (svc?.durationDays > 0) {
             payload.enrollmentStartDate = enrollmentStartHidden.value || enrollmentStartDisplay.value
                 || paidDateHidden.value || paidDateDisplay.value;
         }

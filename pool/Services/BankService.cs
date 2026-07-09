@@ -66,6 +66,16 @@ public class BankService
         return Map(entity);
     }
 
+    public async Task DeleteAsync(int id, int companyId)
+    {
+        var entity = await _db.Banks
+            .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId)
+            ?? throw new InvalidOperationException("بانک یافت نشد");
+
+        entity.IsActive = false;
+        await _db.SaveChangesAsync();
+    }
+
     private static BankDto Map(Bank entity) => new()
     {
         Id = entity.Id,

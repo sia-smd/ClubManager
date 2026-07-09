@@ -19,8 +19,9 @@
                     <label for="username" class="form-label">نام کاربری</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-person"></i></span>
-                        <input type="text" id="username" name="username" class="form-control" placeholder="نام کاربری خود را وارد کنید" required autocomplete="username" />
+                        <input type="text" id="username" name="username" class="form-control" placeholder="نام کاربری" required autocomplete="username" />
                     </div>
+                    <div class="form-text">نام کاربری، کد ملی یا شماره موبایل.</div>
                 </div>
 
                 <div class="mb-4">
@@ -81,12 +82,35 @@
         alertBox.classList.add("d-none");
     }
 
+    function normalizeDigits(str) {
+        if (window.PoolApi && typeof PoolApi.normalizeDigits === "function")
+            return PoolApi.normalizeDigits(str);
+        const persian = "۰۱۲۳۴۵۶۷۸۹";
+        const arabic = "٠١٢٣٤٥٦٧٨٩";
+        return String(str).replace(/[۰-۹٠-٩]/g, (ch) => {
+            let i = persian.indexOf(ch);
+            if (i >= 0) return String(i);
+            i = arabic.indexOf(ch);
+            return i >= 0 ? String(i) : ch;
+        });
+    }
+
+    function normalizeCompany(company) {
+        return {
+            companyId: company.companyId ?? company.CompanyId,
+            companyName: company.companyName ?? company.CompanyName,
+            roleFarsiName: company.roleFarsiName ?? company.RoleFarsiName,
+            roleName: company.roleName ?? company.RoleName
+        };
+    }
+
     function showCompanyStep(companies) {
         companySelect.innerHTML = '<option value="">شرکت را انتخاب کنید...</option>' +
             companies.map(c => {
-                const role = c.roleFarsiName || c.roleName || "";
-                const label = role ? `${c.companyName} — ${role}` : c.companyName;
-                return `<option value="${c.companyId}">${label}</option>`;
+                const item = normalizeCompany(c);
+                const role = item.roleFarsiName || item.roleName || "";
+                const label = role ? `${item.companyName} — ${role}` : item.companyName;
+                return `<option value="${item.companyId}">${label}</option>`;
             }).join("");
         credentialsStep.classList.add("d-none");
         companyStep.classList.remove("d-none");
@@ -124,11 +148,14 @@
                 body: JSON.stringify({ type: "success", data: { companyId } })
             });
             const result = await res.json();
-            if (result.type === "success") {
-                window.location.href = result.data?.redirectUrl || "/Home/Index";
+            const success = result.type === "success" || result.Type === "success";
+            const data = result.data ?? result.Data;
+
+            if (success) {
+                window.location.href = data?.redirectUrl || data?.RedirectUrl || "/Home/Index";
                 return;
             }
-            showAlert(result.message || "خطا در ورود");
+            showAlert(result.message || result.Message || "خطا در ورود");
         } catch {
             showAlert("خطا در ارتباط با سرور");
         } finally {
@@ -154,18 +181,20 @@
             });
 
             const result = await res.json();
+            const success = result.type === "success" || result.Type === "success";
+            const data = result.data ?? result.Data;
 
-            if (result.type === "success") {
-                if (result.data?.requiresCompanySelection && result.data.companies?.length) {
-                    showCompanyStep(result.data.companies);
-                    if (result.message) showAlert(result.message, true);
+            if (success) {
+                if (data?.requiresCompanySelection && data.companies?.length) {
+                    showCompanyStep(data.companies);
+                    if (result.message || result.Message) showAlert(result.message || result.Message, true);
                     return;
                 }
-                window.location.href = result.data?.redirectUrl || "/Home/Index";
+                window.location.href = data?.redirectUrl || data?.RedirectUrl || "/Home/Index";
                 return;
             }
 
-            showAlert(result.message || "خطا در ورود");
+            showAlert(result.message || result.Message || "خطا در ورود");
         } catch {
             showAlert("خطا در ارتباط با سرور");
         } finally {

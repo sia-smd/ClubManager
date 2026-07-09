@@ -18,7 +18,10 @@ public class UserController : BaseController
     }
 
     [HttpGet]
-    public IActionResult Create() => TryView(() => View());
+    public IActionResult Index() => TryView(() => View("Create"));
+
+    [HttpGet]
+    public IActionResult Create() => RedirectToAction(nameof(Index));
 
     [HttpPost]
     public Task<IActionResult> List() =>
@@ -42,10 +45,13 @@ public class UserController : BaseController
         TryApiAsync<object>(async () =>
         {
             var nationalId = input?.Data?.NationalId?.Trim();
-            if (string.IsNullOrWhiteSpace(nationalId))
+            var mobile = input?.Data?.Mobile?.Trim();
+            var excludeUserId = input?.Data?.ExcludeUserId;
+
+            if (string.IsNullOrWhiteSpace(nationalId) && string.IsNullOrWhiteSpace(mobile))
                 return ApiSuccessResult<object>.Create(new { exists = false }, title: "موفق");
 
-            var exists = await _service.NationalIdExistsAsync(nationalId);
+            var exists = await _service.IdentifierExistsAsync(nationalId, mobile, excludeUserId);
             return ApiSuccessResult<object>.Create(new { exists }, title: "موفق");
         });
 
@@ -73,7 +79,7 @@ public class UserController : BaseController
 
             try
             {
-                var existingUser = await _service.NationalIdExistsAsync(dto.NationalId);
+                var existingUser = await _service.IdentifierExistsAsync(dto.NationalId, dto.Mobile);
                 if (!existingUser && string.IsNullOrWhiteSpace(dto.Password))
                     return ApiFailedResult<UserCreateResultDto>.Create("رمز عبور الزامی است");
 
@@ -89,6 +95,58 @@ public class UserController : BaseController
             catch (Exception ex)
             {
                 return ApiFailedResult<UserCreateResultDto>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
+    public Task<IActionResult> UpdateUser([FromBody] ApiResult<UserUpdateDto>? input) =>
+        TryApiAsync<UserListItemDto>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || dto.UserId <= 0)
+                return ApiFailedResult<UserListItemDto>.Create("اطلاعات نامعتبر است");
+
+            if (string.IsNullOrWhiteSpace(dto.FirstName) || string.IsNullOrWhiteSpace(dto.LastName))
+                return ApiFailedResult<UserListItemDto>.Create("نام و نام خانوادگی الزامی است");
+
+            if (string.IsNullOrWhiteSpace(dto.Mobile))
+                return ApiFailedResult<UserListItemDto>.Create("شماره موبایل الزامی است");
+
+            if (string.IsNullOrWhiteSpace(dto.NationalId))
+                return ApiFailedResult<UserListItemDto>.Create("کد ملی الزامی است");
+
+            if (dto.RoleId <= 0)
+                return ApiFailedResult<UserListItemDto>.Create("انتخاب نقش الزامی است");
+
+            var companyId = this.RequireCompanyId();
+            try
+            {
+                var updated = await _service.UpdateAsync(dto, companyId);
+                return ApiSuccessResult<UserListItemDto>.Create(updated, title: "موفق", message: "کاربر ویرایش شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<UserListItemDto>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
+    public Task<IActionResult> DeleteUser([FromBody] ApiResult<UserDeleteDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var userId = input?.Data?.UserId ?? 0;
+            if (userId <= 0)
+                return ApiFailedResult<object>.Create("کاربر نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            try
+            {
+                await _service.DeleteAsync(userId, companyId);
+                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "کاربر حذف شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<object>.Create(ex.Message);
             }
         });
 }

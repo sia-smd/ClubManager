@@ -69,6 +69,16 @@ public class PaidTypeService
         return Map(entity);
     }
 
+    public async Task DeleteAsync(int id, int companyId)
+    {
+        var entity = await _db.PaidTypes
+            .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId)
+            ?? throw new InvalidOperationException("روش پرداخت یافت نشد");
+
+        entity.IsActive = false;
+        await _db.SaveChangesAsync();
+    }
+
     private static PaidTypeDto Map(PaidType entity) => new()
     {
         Id = entity.Id,

@@ -17,6 +17,8 @@ public partial class Role
     [StringLength(50)]
     public string? FarsiName { get; set; }
 
+    public bool? IsActive { get; set; }
+
     [InverseProperty("Role")]
     public virtual ICollection<UserCompany> UserCompanies { get; set; } = new List<UserCompany>();
 }

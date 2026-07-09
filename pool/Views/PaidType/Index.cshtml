@@ -1,7 +1,5 @@
-@using pool.Helper
 @{
-    ViewData["Title"] = "روش‌های پرداخت";
-    var companyId = User.GetCompanyId();
+    ViewData["Title"] = "مدیریت روش‌های پرداخت";
 }
 
 <div class="container">
@@ -22,13 +20,9 @@
             <form id="dataForm">
                 <input type="hidden" id="recordId" value="0" />
                 <div class="modal-body">
-                    @if (companyId is null)
-                    {
-                        <div class="alert alert-warning">شناسه شرکت در حساب شما ثبت نشده است.</div>
-                    }
                     <div class="mb-3">
                         <label class="form-label" for="paidTypeName">نام روش پرداخت</label>
-                        <input type="text" class="form-control" id="paidTypeName" required maxlength="50" />
+                        <input type="text" class="form-control" id="paidTypeName" required maxlength="50" placeholder="مثلاً نقدی، کارتخوان، آنلاین" />
                     </div>
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" id="isActive" checked />

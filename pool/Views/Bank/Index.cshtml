@@ -1,5 +1,5 @@
 @{
-    ViewData["Title"] = "بانک‌ها";
+    ViewData["Title"] = "مدیریت بانک‌ها";
 }
 
 <div class="container">
@@ -23,19 +23,19 @@
                     <div class="row g-3">
                         <div class="col-12 col-md-6">
                             <label class="form-label" for="bankName">نام بانک</label>
-                            <input type="text" class="form-control" id="bankName" required maxlength="50" />
+                            <input type="text" class="form-control" id="bankName" required maxlength="50" placeholder="مثلاً ملت" />
                         </div>
                         <div class="col-12 col-md-6">
-                            <label class="form-label" for="username">نام کاربری</label>
-                            <input type="text" class="form-control" id="username" maxlength="50" />
+                            <label class="form-label" for="username">نام کاربری درگاه</label>
+                            <input type="text" class="form-control" id="username" maxlength="50" autocomplete="off" />
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label" for="apiKey">کلید API</label>
-                            <input type="text" class="form-control" id="apiKey" maxlength="50" />
+                            <input type="password" class="form-control" id="apiKey" maxlength="50" autocomplete="new-password" />
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label" for="securityCode">کد امنیتی</label>
-                            <input type="text" class="form-control" id="securityCode" maxlength="50" />
+                            <input type="password" class="form-control" id="securityCode" maxlength="50" autocomplete="new-password" />
                         </div>
                         <div class="col-12">
                             <div class="form-check form-switch">

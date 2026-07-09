@@ -1,0 +1,42 @@
+@{
+    ViewData["Title"] = "مدیریت نقش‌ها";
+}
+
+<div class="container">
+    @await Html.PartialAsync("_PageToolbar")
+
+    <div class="admin-card">
+        <div id="poolTable"></div>
+    </div>
+</div>
+
+<div class="modal fade" id="formModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">افزودن نقش</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="dataForm">
+                <input type="hidden" id="recordId" value="0" />
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="farsiName">نام نقش</label>
+                        <input type="text" class="form-control" id="farsiName" required maxlength="50" placeholder="مثلاً مربی" />
+                    </div>
+                    <div id="formAlert" class="alert alert-danger d-none mt-3 mb-0"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-primary" id="btnSave">ذخیره</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/pool-table.js" asp-append-version="true"></script>
+    <script src="~/js/role.js" asp-append-version="true"></script>
+}

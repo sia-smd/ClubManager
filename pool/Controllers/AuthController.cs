@@ -38,10 +38,12 @@ public class AuthController : BaseController
                 return ApiFailedResult<LoginResult>.Create("نام کاربری و رمز عبور الزامی است");
             }
 
-            var result = await _authService.LoginAsync(request.Username, request.Password);
-            if (result is null)
-                return ApiFailedResult<LoginResult>.Create("نام کاربری یا رمز عبور اشتباه است");
+            var attempt = await _authService.LoginAsync(request.Username, request.Password);
+            if (!attempt.Success || attempt.Result is null)
+                return ApiFailedResult<LoginResult>.Create(
+                    attempt.ErrorMessage ?? "نام کاربری یا رمز عبور اشتباه است");
 
+            var result = attempt.Result;
             var message = result.RequiresCompanySelection
                 ? "لطفاً شرکت مورد نظر را انتخاب کنید"
                 : "ورود با موفقیت انجام شد";

@@ -9,6 +9,16 @@
       "dotnetRunMessages": true,
       "applicationUrl": "http://localhost:5053"
     },
+    "http (server db)": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__DefaultConnection": "Data Source=185.13.229.227;Initial Catalog=PoolManager;User ID=karamooz;Password=B@mdad3061401;Trust Server Certificate=True;"
+      },
+      "dotnetRunMessages": true,
+      "applicationUrl": "http://localhost:5053"
+    },
     "IIS Express": {
       "commandName": "IISExpress",
       "launchBrowser": true,

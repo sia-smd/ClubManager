@@ -107,9 +107,17 @@
                             await loadClasses();
                             return;
                         }
-                        alert(PoolApi.getMessage(res, "خطا"));
+                        await PoolDialog.alert({
+                            title: "خطا",
+                            message: PoolApi.getMessage(res, "خطا در ثبت حضور"),
+                            variant: "danger"
+                        });
                     } catch {
-                        alert("خطا در ثبت حضور");
+                        await PoolDialog.alert({
+                            title: "خطا",
+                            message: "خطا در ثبت حضور",
+                            variant: "danger"
+                        });
                     } finally {
                         btn.disabled = false;
                     }

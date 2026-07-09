@@ -20,11 +20,12 @@
                 table.setError(PoolApi.getMessage(result));
                 return;
             }
-            const data = result.data || {};
-            table.setData(data.detailRows || []);
+            const data = result.data ?? result.Data ?? {};
+            table.setData(data.detailRows || data.DetailRows || []);
             IncomeReportUi.renderTotals(totalsEl, data, "dashboard");
             if (footerTotal) {
-                footerTotal.innerHTML = `<span class="income-grand-total-value">${IncomeReportUi.fmtMoney(data.grandTotalFinalPrice)}</span> <span class="income-grand-total-unit">ریال</span>`;
+                const grandTotal = data.grandTotalFinalPrice ?? data.GrandTotalFinalPrice ?? 0;
+                footerTotal.innerHTML = `<span class="income-grand-total-value">${IncomeReportUi.fmtMoney(grandTotal)}</span> <span class="income-grand-total-unit">ریال</span>`;
             }
         } catch {
             table.setError("خطا در بارگذاری");

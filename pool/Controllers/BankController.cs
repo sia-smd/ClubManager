@@ -68,4 +68,24 @@ public class BankController : BaseController
                 return ApiFailedResult<BankDto>.Create(ex.Message);
             }
         });
+
+    [HttpPost]
+    public Task<IActionResult> Delete([FromBody] ApiResult<BankDeleteDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var id = input?.Data?.Id ?? 0;
+            if (id <= 0)
+                return ApiFailedResult<object>.Create("بانک نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            try
+            {
+                await _service.DeleteAsync(id, companyId);
+                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "بانک حذف شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<object>.Create(ex.Message);
+            }
+        });
 }

@@ -17,11 +17,17 @@ public class HomeController : BaseController
         TryView(() =>
         {
             var role = User.GetUserRole() ?? "Member";
+            var roleFarsi = User.GetUserRoleFarsi();
             var displayName = User.GetDisplayName() ?? "کاربر";
 
             ViewData["RoleName"] = role;
+            ViewData["RoleFarsiName"] = roleFarsi;
             ViewData["DisplayName"] = displayName;
             ViewData["IsAdmin"] = AdminClaims.IsAdmin(User);
+            ViewData["IsSuperAdmin"] = AdminClaims.IsSuperAdmin(User);
+
+            if (AdminClaims.IsSuperAdmin(User))
+                return View("IndexSuperAdmin");
 
             if (AdminClaims.IsAdmin(User))
                 return View("IndexAdmin");
@@ -34,6 +40,7 @@ public class HomeController : BaseController
         TryView(() =>
         {
             ViewData["RoleName"] = User.GetUserRole() ?? "Member";
+            ViewData["RoleFarsiName"] = User.GetUserRoleFarsi();
             return View();
         });
 

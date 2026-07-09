@@ -5,6 +5,15 @@ namespace pool.Services;
 
 public static class DatabaseSchemaInitializer
 {
+    public static async Task ApplyAllUpdatesAsync(PoolManagerContext db, ILogger? logger = null)
+    {
+        db.Database.SetCommandTimeout(120);
+        await db.Database.EnsureCreatedAsync();
+        await EnsureCustomerSessionsSchemaAsync(db, logger);
+        await EnsureUserCompanyCompanyForeignKeyAsync(db, logger);
+        logger?.LogInformation("Database schema update completed.");
+    }
+
     public static async Task EnsureCustomerSessionsSchemaAsync(PoolManagerContext db, ILogger? logger = null)
     {
         await RunStepsAsync(db, logger, MigrationSteps);
@@ -116,13 +125,15 @@ public static class DatabaseSchemaInitializer
             IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.ClassSchedule') AND name = 'DayOfWeek')
                AND OBJECT_ID(N'dbo.ClassScheduleDay', N'U') IS NOT NULL
             BEGIN
-                INSERT INTO dbo.ClassScheduleDay (ClassScheduleId, DayOfWeek)
-                SELECT cs.Id, cs.DayOfWeek FROM dbo.ClassSchedule cs
-                WHERE cs.DayOfWeek IS NOT NULL
-                  AND NOT EXISTS (
-                    SELECT 1 FROM dbo.ClassScheduleDay d
-                    WHERE d.ClassScheduleId = cs.Id AND d.DayOfWeek = cs.DayOfWeek
-                );
+                EXEC(N'
+                    INSERT INTO dbo.ClassScheduleDay (ClassScheduleId, DayOfWeek)
+                    SELECT cs.Id, cs.DayOfWeek FROM dbo.ClassSchedule cs
+                    WHERE cs.DayOfWeek IS NOT NULL
+                      AND NOT EXISTS (
+                        SELECT 1 FROM dbo.ClassScheduleDay d
+                        WHERE d.ClassScheduleId = cs.Id AND d.DayOfWeek = cs.DayOfWeek
+                    );
+                ');
             END
             """),
         ("ClassSchedule.LegacyDayNullable", """
@@ -224,6 +235,80 @@ public static class DatabaseSchemaInitializer
             IF OBJECT_ID(N'dbo.ClassTeacher', N'U') IS NOT NULL
                AND EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.ClassTeacher') AND name = 'AddedAt')
                 UPDATE dbo.ClassTeacher SET AddedAt = GETDATE() WHERE AddedAt IS NULL;
+            """),
+        ("Company.ChatChannelId", """
+            IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Company') AND name = 'ChatChannelId')
+                ALTER TABLE dbo.Company ADD ChatChannelId NVARCHAR(36) NULL;
+            """),
+        ("CompanyServices.ChatGroupId", """
+            IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.CompanyServices') AND name = 'ChatGroupId')
+                ALTER TABLE dbo.CompanyServices ADD ChatGroupId NVARCHAR(36) NULL;
+            """),
+        ("Users.ChatUserId", """
+            IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Users') AND name = 'ChatUserId')
+                ALTER TABLE dbo.Users ADD ChatUserId NVARCHAR(36) NULL;
+            """),
+        ("ChatSyncJob.Create", """
+            IF OBJECT_ID(N'dbo.ChatSyncJob', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.ChatSyncJob (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    JobType VARCHAR(50) NOT NULL,
+                    EntityId INT NOT NULL,
+                    CompanyId INT NULL,
+                    Status VARCHAR(20) NOT NULL CONSTRAINT DF_ChatSyncJob_Status DEFAULT ('Pending'),
+                    AttemptCount INT NOT NULL CONSTRAINT DF_ChatSyncJob_AttemptCount DEFAULT (0),
+                    LastError NVARCHAR(1000) NULL,
+                    CreatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_ChatSyncJob_CreatedAt DEFAULT (GETDATE()),
+                    UpdatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_ChatSyncJob_UpdatedAt DEFAULT (GETDATE()),
+                    LastAttemptAt SMALLDATETIME NULL,
+                    NextAttemptAt SMALLDATETIME NULL,
+                    CompletedAt SMALLDATETIME NULL
+                );
+            END
+            """),
+        ("ChatSyncJob.Index.JobTypeEntityStatus", """
+            IF OBJECT_ID(N'dbo.ChatSyncJob', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ChatSyncJob_JobType_Entity_Status' AND object_id = OBJECT_ID(N'dbo.ChatSyncJob'))
+                CREATE INDEX IX_ChatSyncJob_JobType_Entity_Status ON dbo.ChatSyncJob(JobType, EntityId, Status);
+            """),
+        ("ChatSyncJob.Index.StatusNextAttemptAt", """
+            IF OBJECT_ID(N'dbo.ChatSyncJob', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ChatSyncJob_Status_NextAttemptAt' AND object_id = OBJECT_ID(N'dbo.ChatSyncJob'))
+                CREATE INDEX IX_ChatSyncJob_Status_NextAttemptAt ON dbo.ChatSyncJob(Status, NextAttemptAt);
+            """),
+        ("Roles.IsActive", """
+            IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Roles') AND name = 'IsActive')
+                ALTER TABLE dbo.Roles ADD IsActive BIT NOT NULL CONSTRAINT DF_Roles_IsActive DEFAULT (1);
             """)
     ];
+
+    public static async Task EnsureUserCompanyCompanyForeignKeyAsync(PoolManagerContext db, ILogger? logger = null)
+    {
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("""
+                IF OBJECT_ID(N'dbo.UserCompany', N'U') IS NOT NULL
+                   AND OBJECT_ID(N'dbo.Company', N'U') IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_UserCompany_Company')
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1
+                        FROM dbo.UserCompany uc
+                        LEFT JOIN dbo.Company c ON c.Id = uc.CompanyId
+                        WHERE c.Id IS NULL
+                    )
+                        THROW 50001, N'رکورد UserCompany با CompanyId نامعتبر وجود دارد. ابتدا دیتابیس را reset کنید.', 1;
+
+                    ALTER TABLE dbo.UserCompany
+                        ADD CONSTRAINT FK_UserCompany_Company
+                        FOREIGN KEY (CompanyId) REFERENCES dbo.Company(Id);
+                END
+                """);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "FK_UserCompany_Company migration failed");
+        }
+    }
 }

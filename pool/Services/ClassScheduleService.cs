@@ -8,24 +8,42 @@ namespace pool.Services;
 public class ClassScheduleService
 {
     private readonly PoolManagerContext _db;
+    private readonly ChatIntegrationService _chat;
     private readonly ILogger<ClassScheduleService>? _logger;
 
-    public ClassScheduleService(PoolManagerContext db, ILogger<ClassScheduleService>? logger = null)
+    public ClassScheduleService(
+        PoolManagerContext db,
+        ChatIntegrationService chat,
+        ILogger<ClassScheduleService>? logger = null)
     {
         _db = db;
+        _chat = chat;
         _logger = logger;
     }
 
-    public async Task<List<StaffOptionDto>> GetStaffOptionsAsync(int companyId) =>
-        await _db.UserCompanies
-            .Where(x => x.CompanyId == companyId && x.IsActive && (x.User.IsActive ?? false))
+    public async Task<List<StaffOptionDto>> GetStaffOptionsAsync(int companyId)
+    {
+        var teacherRoleIds = TeacherRoleHelper.GetTeacherRoleIds(await _db.Roles.AsNoTracking().ToListAsync());
+        if (teacherRoleIds.Count == 0)
+            return [];
+
+        var links = await _db.UserCompanies
+            .Include(x => x.User)
+            .Where(x => x.CompanyId == companyId
+                        && x.IsActive
+                        && x.User.IsActive != false
+                        && teacherRoleIds.Contains(x.RoleId))
             .OrderBy(x => x.User.FirstName)
-            .Select(x => new StaffOptionDto
+            .ThenBy(x => x.User.LastName)
+            .ToListAsync();
+
+        return links.Select(x => new StaffOptionDto
             {
                 Id = x.UserId,
-                Name = ((x.User.FirstName ?? "") + " " + (x.User.LastName ?? "")).Trim()
+                Name = BuildStaffDisplayName(x.User)
             })
-            .ToListAsync();
+            .ToList();
+    }
 
     public async Task<ClassScheduleDto?> GetByCompanyServiceAsync(int companyServiceId, int companyId)
     {
@@ -89,10 +107,14 @@ public class ClassScheduleService
         var schedule = await GetScheduleWithTeachersAsync(dto.CompanyServiceId, companyId)
             ?? throw new InvalidOperationException("ابتدا پکیج و برنامه کلاس را ذخیره کنید");
 
-        var isStaff = await _db.UserCompanies
-            .AnyAsync(x => x.CompanyId == companyId && x.UserId == dto.UserId && x.IsActive);
-        if (!isStaff)
-            throw new InvalidOperationException("استاد انتخاب‌شده معتبر نیست");
+        var teacherRoleIds = TeacherRoleHelper.GetTeacherRoleIds(await _db.Roles.AsNoTracking().ToListAsync());
+        var isTeacher = teacherRoleIds.Count > 0 && await _db.UserCompanies
+            .AnyAsync(x => x.CompanyId == companyId
+                           && x.UserId == dto.UserId
+                           && x.IsActive
+                           && teacherRoleIds.Contains(x.RoleId));
+        if (!isTeacher)
+            throw new InvalidOperationException("استاد انتخاب‌شده معتبر نیست یا نقش مربی/استاد ندارد");
 
         var hasActive = await _db.ClassTeachers
             .AnyAsync(t => t.ClassScheduleId == schedule.Id
@@ -113,6 +135,8 @@ public class ClassScheduleService
         };
         _db.ClassTeachers.Add(teacher);
         await SaveChangesAsync();
+
+        await _chat.OnTeacherAssignedAsync(schedule.CompanyServiceId, dto.UserId);
 
         await _db.Entry(teacher).Reference(t => t.User).LoadAsync();
         var sessions = await CountSessionsMarkedAsync(schedule.CompanyServiceId, teacher);
@@ -163,11 +187,18 @@ public class ClassScheduleService
 
         var addedByUserId = await ResolveAuditUserIdAsync(byUserId);
 
+        var teacherRoleIds = TeacherRoleHelper.GetTeacherRoleIds(await _db.Roles.AsNoTracking().ToListAsync());
+        if (teacherRoleIds.Count == 0)
+            return;
+
         foreach (var item in teachers)
         {
-            var isStaff = await _db.UserCompanies
-                .AnyAsync(x => x.CompanyId == companyId && x.UserId == item.UserId && x.IsActive);
-            if (!isStaff) continue;
+            var isTeacher = await _db.UserCompanies
+                .AnyAsync(x => x.CompanyId == companyId
+                               && x.UserId == item.UserId
+                               && x.IsActive
+                               && teacherRoleIds.Contains(x.RoleId));
+            if (!isTeacher) continue;
 
             var hasActive = await _db.ClassTeachers
                 .AnyAsync(t => t.ClassScheduleId == schedule.Id
@@ -287,6 +318,23 @@ public class ClassScheduleService
 
     private static TimeSpan ParseTime(string value) =>
         TimeSpan.TryParse(value, out var time) ? time : throw new InvalidOperationException("ساعت نامعتبر است");
+
+    private static string BuildStaffDisplayName(User user)
+    {
+        var displayName = string.Join(" ",
+            new[] { user.FirstName, user.LastName }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        if (!string.IsNullOrWhiteSpace(displayName))
+            return displayName.Trim();
+
+        if (!string.IsNullOrWhiteSpace(user.Mobile))
+            return user.Mobile.Trim();
+
+        if (!string.IsNullOrWhiteSpace(user.Username))
+            return user.Username.Trim();
+
+        return $"کاربر {user.Id}";
+    }
 
     private async Task SyncPendingSessionTimesAsync(int companyServiceId, TimeSpan startTime, TimeSpan endTime)
     {

@@ -45,6 +45,10 @@ public partial class User
 
     public DateOnly? BirthDate { get; set; }
 
+    [StringLength(36)]
+    [Unicode(false)]
+    public string? ChatUserId { get; set; }
+
     public string? Description { get; set; }
 
     [InverseProperty("User")]

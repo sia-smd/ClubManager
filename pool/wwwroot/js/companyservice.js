@@ -3,6 +3,7 @@
         list: "/CompanyService/List",
         create: "/CompanyService/Create",
         update: "/CompanyService/Update",
+        remove: "/CompanyService/Delete",
         getSchedule: "/CompanyService/GetSchedule",
         saveSchedule: "/CompanyService/SaveSchedule",
         teachers: "/CompanyService/Teachers",
@@ -41,7 +42,6 @@
     const removeTeacherNameEl = document.getElementById("removeTeacherName");
     const btnConfirmRemoveTeacher = document.getElementById("btnConfirmRemoveTeacher");
 
-    let staffLoaded = false;
     let staffOptions = [];
     let pendingTeachers = [];
     let loadedTeachers = [];
@@ -50,6 +50,7 @@
     let datePickerReady = false;
     let removeDatePickerReady = false;
     let pendingRemove = null;
+    let allPackages = [];
 
     if (daysOfWeekBox) {
         daysOfWeekBox.innerHTML = days.map((d) => `
@@ -117,27 +118,50 @@
         }
     }
 
+    function normalizeStaff(option) {
+        const id = Number(option.id ?? option.Id ?? 0);
+        const name = (option.name ?? option.Name ?? "").trim();
+        return { id, name };
+    }
+
+    async function loadStaffOptions() {
+        if (!newTeacherSelect) return;
+
+        newTeacherSelect.innerHTML = '<option value="">در حال بارگذاری...</option>';
+        const result = await PoolApi.post(urls.staffOptions, {});
+        if (!PoolApi.isSuccess(result)) {
+            newTeacherSelect.innerHTML = '<option value="">خطا در بارگذاری مربیان</option>';
+            return;
+        }
+
+        staffOptions = (result.data || [])
+            .map(normalizeStaff)
+            .filter((s) => s.id > 0);
+
+        if (staffOptions.length === 0) {
+            newTeacherSelect.innerHTML = '<option value="">مربی فعالی با نقش مربی/استاد/مدرس یافت نشد</option>';
+            return;
+        }
+
+        newTeacherSelect.innerHTML = '<option value="">انتخاب کنید...</option>' +
+            staffOptions.map((s) => {
+                const label = s.name || `کاربر ${s.id}`;
+                return `<option value="${s.id}">${PoolApi.escapeHtml(label)}</option>`;
+            }).join("");
+    }
+
     function toggleScheduleSection() {
         const show = parseInt(sessionInput.value, 10) > 0;
         classScheduleSection.style.display = show ? "" : "none";
         if (show) {
             initTeacherDatePicker();
-            if (!staffLoaded) loadStaffOptions();
+            loadStaffOptions();
         }
     }
 
     sessionInput?.addEventListener("input", toggleScheduleSection);
 
     PoolApi.bindMoneyInput(priceInput);
-
-    async function loadStaffOptions() {
-        const result = await PoolApi.post(urls.staffOptions, {});
-        if (!PoolApi.isSuccess(result)) return;
-        staffOptions = result.data || [];
-        newTeacherSelect.innerHTML = '<option value="">انتخاب کنید...</option>' +
-            staffOptions.map((s) => `<option value="${s.id}">${PoolApi.escapeHtml(s.name)}</option>`).join("");
-        staffLoaded = true;
-    }
 
     function getSelectedDays() {
         return Array.from(document.querySelectorAll(".day-check:checked"))
@@ -152,8 +176,9 @@
     }
 
     function getStaffName(userId) {
-        const found = staffOptions.find((s) => s.id === userId);
-        return found ? found.name : `کاربر ${userId}`;
+        const id = Number(userId);
+        const found = staffOptions.find((s) => s.id === id);
+        return found?.name || `کاربر ${id}`;
     }
 
     function formatJalaliDate(value) {
@@ -423,6 +448,18 @@
         }
     });
 
+    function normalizePackage(item) {
+        return {
+            id: item.id ?? item.Id,
+            serviceName: item.serviceName ?? item.ServiceName ?? "",
+            price: item.price ?? item.Price ?? 0,
+            session: item.session ?? item.Session,
+            durationDays: item.durationDays ?? item.DurationDays,
+            description: item.description ?? item.Description ?? "",
+            isActive: item.isActive ?? item.IsActive
+        };
+    }
+
     const table = PoolTable.createTable({
         container: "#poolTable",
         columns: [
@@ -432,9 +469,19 @@
             PoolTable.col.text("session", "جلسه"),
             PoolTable.col.text("durationDays", "مدت (روز)"),
             PoolTable.col.status("isActive"),
-            PoolTable.col.edit()
+            {
+                title: "عملیات",
+                align: "center",
+                className: "text-center",
+                width: "170px",
+                render: (row) => `
+                    <div class="d-flex gap-2 justify-content-center">
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-package-edit" data-id="${row.id}">ویرایش</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger btn-package-delete" data-id="${row.id}">حذف</button>
+                    </div>`
+            }
         ],
-        onEdit: (item) => openModal("edit", item)
+        emptyText: "پکیجی ثبت نشده است"
     });
 
     async function loadTable() {
@@ -445,9 +492,47 @@
                 table.setError(PoolApi.getMessage(result));
                 return;
             }
-            table.setData(result.data || []);
+            allPackages = (result.data || []).map(normalizePackage);
+            table.setData(allPackages);
         } catch {
             table.setError("خطا در ارتباط با سرور");
+        }
+    }
+
+    async function deletePackage(id) {
+        const row = allPackages.find((x) => x.id === id);
+        const name = row?.serviceName || "این پکیج";
+        const confirmed = await PoolDialog.confirm({
+            title: "حذف پکیج",
+            message: `آیا از حذف «${name}» مطمئن هستید؟`,
+            confirmText: "بله، حذف شود",
+            variant: "danger"
+        });
+        if (!confirmed) return;
+
+        try {
+            const result = await PoolApi.post(urls.remove, { id });
+            if (!PoolApi.isSuccess(result)) {
+                await PoolDialog.alert({
+                    title: "خطا",
+                    message: PoolApi.getMessage(result, "خطا در حذف پکیج"),
+                    variant: "danger"
+                });
+                return;
+            }
+
+            await PoolDialog.alert({
+                title: "موفق",
+                message: PoolApi.getMessage(result, "پکیج حذف شد"),
+                variant: "success"
+            });
+            await loadTable();
+        } catch {
+            await PoolDialog.alert({
+                title: "خطا",
+                message: "خطا در ارتباط با سرور",
+                variant: "danger"
+            });
         }
     }
 
@@ -541,6 +626,22 @@
             PoolApi.showAlert(formAlert, "خطا در ارتباط با سرور");
         } finally {
             btn.disabled = false;
+        }
+    });
+
+    document.getElementById("poolTable")?.addEventListener("click", function (e) {
+        const editBtn = e.target.closest(".btn-package-edit");
+        if (editBtn) {
+            const id = parseInt(editBtn.getAttribute("data-id"), 10);
+            const row = allPackages.find((x) => x.id === id);
+            if (row) openModal("edit", row);
+            return;
+        }
+
+        const deleteBtn = e.target.closest(".btn-package-delete");
+        if (deleteBtn) {
+            const id = parseInt(deleteBtn.getAttribute("data-id"), 10);
+            if (!Number.isNaN(id) && id > 0) deletePackage(id);
         }
     });
 

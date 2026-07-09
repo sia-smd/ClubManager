@@ -19,3 +19,8 @@ public class PaidTypeUpdateDto : PaidTypeCreateDto
 {
     public int Id { get; set; }
 }
+
+public class PaidTypeDeleteDto
+{
+    public int Id { get; set; }
+}

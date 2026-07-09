@@ -1,9 +1,23 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using pool.Configuration;
 using pool.Helper;
 using pool.Models;
 using pool.Services;
+using pool.Services.Chat;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
+var dataSource = System.Text.RegularExpressions.Regex.Match(
+    connectionString, @"Data Source=([^;]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+var catalog = System.Text.RegularExpressions.Regex.Match(
+    connectionString, @"Initial Catalog=([^;]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+Console.WriteLine($"[DB] Environment={builder.Environment.EnvironmentName}");
+Console.WriteLine($"[DB] Data Source={dataSource.Groups[1].Value}");
+Console.WriteLine($"[DB] Initial Catalog={catalog.Groups[1].Value}");
 
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
@@ -20,6 +34,7 @@ builder.Services.AddScoped<PaidTypeService>();
 builder.Services.AddScoped<DiscountSiteService>();
 builder.Services.AddScoped<TypeServiceService>();
 builder.Services.AddScoped<CompanyServiceService>();
+builder.Services.AddScoped<CompanyAdminService>();
 builder.Services.AddScoped<CreditService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<UserSessionService>();
@@ -28,10 +43,18 @@ builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<ClassOverviewService>();
 builder.Services.AddScoped<IncomeReportService>();
 builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<RoleService>();
+builder.Services.AddScoped<UnitService>();
 builder.Services.AddScoped<BuffetItemService>();
 
+builder.Services.Configure<ChatOptions>(builder.Configuration.GetSection(ChatOptions.SectionName));
+builder.Services.AddHttpClient<ChatApiClient>();
+builder.Services.AddScoped<ChatIntegrationService>();
+
 builder.Services.AddDbContext<PoolManagerContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(
+        connectionString,
+        sql => sql.CommandTimeout(120)));
 
 // 👇 اضافه کردن Cookie Authentication
 builder.Services.AddAuthentication("CustomAuth")
@@ -46,20 +69,61 @@ builder.Services.AddAuthentication("CustomAuth")
 // 👇 اضافه کردن Authorization + Policy مخصوص Admin
 builder.Services.AddAuthorization(options =>
 {
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+
     options.AddPolicy("AdminOnly", policy =>
         policy.RequireAssertion(ctx => AdminClaims.IsAdmin(ctx.User)));
+
+    options.AddPolicy("SuperAdminOnly", policy =>
+        policy.RequireAssertion(ctx => AdminClaims.IsSuperAdmin(ctx.User)));
 });
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+    });
 
 var app = builder.Build();
+
+var resetDatabase = args.Contains("--reset-db", StringComparer.OrdinalIgnoreCase);
 
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<PoolManagerContext>();
     var schemaLogger = scope.ServiceProvider.GetService<ILoggerFactory>()?
         .CreateLogger("DatabaseSchemaInitializer");
-    await DatabaseSchemaInitializer.EnsureCustomerSessionsSchemaAsync(db, schemaLogger);
+
+    await DatabaseSchemaInitializer.ApplyAllUpdatesAsync(db, schemaLogger);
+
+    if (resetDatabase)
+        await InitialDatabaseSeeder.ResetAndSeedAsync(db, schemaLogger);
+    else if (!args.Contains("--update-database", StringComparer.OrdinalIgnoreCase))
+        await InitialDatabaseSeeder.SeedIfEmptyAsync(db, schemaLogger);
+
+    await InitialDatabaseSeeder.EnsureSystemRolesAndSuperAdminAsync(db, schemaLogger);
+}
+
+if (args.Contains("--update-database", StringComparer.OrdinalIgnoreCase))
+{
+    Console.WriteLine("[DB] update-database completed successfully.");
+    return;
+}
+
+if (args.Contains("--backfill-chat", StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    var chat = scope.ServiceProvider.GetRequiredService<ChatIntegrationService>();
+    int? companyId = null;
+    var companyArg = args.FirstOrDefault(a => a.StartsWith("--companyId=", StringComparison.OrdinalIgnoreCase));
+    if (companyArg is not null && int.TryParse(companyArg.Split('=')[1], out var parsedCompany))
+        companyId = parsedCompany;
+
+    var result = await chat.BackfillCompanyChatDataAsync(companyId);
+    Console.WriteLine($"[CHAT] Backfill result: {System.Text.Json.JsonSerializer.Serialize(result)}");
+    return;
 }
 
 if (args.Contains("--seed-fake-credits"))
@@ -73,6 +137,58 @@ if (args.Contains("--seed-fake-credits"))
     var db = scope.ServiceProvider.GetRequiredService<PoolManagerContext>();
     var count = await FakeCreditSeeder.SeedAsync(db, companyId);
     Console.WriteLine($"تعداد {count} رکورد فیک در Credit ثبت شد (شرکت {companyId}).");
+    return;
+}
+
+var setPasswordArg = args.FirstOrDefault(a => a.StartsWith("--set-password=", StringComparison.OrdinalIgnoreCase));
+if (setPasswordArg is not null)
+{
+    var payload = setPasswordArg["--set-password=".Length..];
+    var separator = payload.IndexOf(':');
+    if (separator <= 0 || separator >= payload.Length - 1)
+    {
+        Console.WriteLine("فرمت: --set-password=LOGIN_ID:NEW_PASSWORD");
+        Console.WriteLine("مثال: --set-password=09937894484:09937894484");
+        return;
+    }
+
+    var loginId = payload[..separator];
+    var newPassword = payload[(separator + 1)..];
+
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<PoolManagerContext>();
+    var logger = scope.ServiceProvider.GetService<ILoggerFactory>()?.CreateLogger("SetPassword");
+
+    var updated = await AdminPasswordService.SetPasswordAsync(db, loginId, newPassword, logger);
+    if (updated)
+        Console.WriteLine($"رمز کاربر {loginId} با موفقیت تغییر کرد.");
+    else
+        Console.WriteLine($"کاربری با شناسه {loginId} پیدا نشد.");
+    return;
+}
+
+var addClubAdminArg = args.FirstOrDefault(a => a.StartsWith("--add-club-admin=", StringComparison.OrdinalIgnoreCase));
+if (addClubAdminArg is not null)
+{
+    var payload = addClubAdminArg["--add-club-admin=".Length..];
+    var separator = payload.IndexOf(':');
+    if (separator <= 0 || separator >= payload.Length - 1)
+    {
+        Console.WriteLine("فرمت: --add-club-admin=MOBILE:PASSWORD");
+        Console.WriteLine("مثال: --add-club-admin=09124687185:09124687185");
+        return;
+    }
+
+    var mobile = payload[..separator];
+    var password = payload[(separator + 1)..];
+
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<PoolManagerContext>();
+    var logger = scope.ServiceProvider.GetService<ILoggerFactory>()?.CreateLogger("ClubAdminProvisioner");
+
+    var result = await ClubAdminProvisioner.EnsureClubAdminAsync(db, mobile, password, logger);
+    Console.WriteLine($"[OK] Club admin ready: UserId={result.UserId}, CompanyId={result.CompanyId}, RoleId={result.RoleId}");
+    Console.WriteLine($"[OK] Created={result.UserCreated}, PasswordUpdated={result.PasswordUpdated}, MembershipCreated={result.MembershipCreated}, MembershipReactivated={result.MembershipReactivated}");
     return;
 }
 

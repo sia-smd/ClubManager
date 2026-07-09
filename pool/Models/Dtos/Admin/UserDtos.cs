@@ -3,6 +3,7 @@ namespace pool.Models.Dtos.Admin;
 public class UserListItemDto
 {
     public int Id { get; set; }
+    public int RoleId { get; set; }
     public string? FirstName { get; set; }
     public string? LastName { get; set; }
     public string Username { get; set; } = string.Empty;
@@ -23,9 +24,27 @@ public class UserCreateDto
     public int RoleId { get; set; }
 }
 
+public class UserUpdateDto
+{
+    public int UserId { get; set; }
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Mobile { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string NationalId { get; set; } = string.Empty;
+    public int RoleId { get; set; }
+}
+
+public class UserDeleteDto
+{
+    public int UserId { get; set; }
+}
+
 public class NationalIdCheckDto
 {
-    public string NationalId { get; set; } = string.Empty;
+    public string? NationalId { get; set; }
+    public string? Mobile { get; set; }
+    public int? ExcludeUserId { get; set; }
 }
 
 public class UserCreateResultDto : UserListItemDto

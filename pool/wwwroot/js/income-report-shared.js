@@ -28,6 +28,52 @@ window.IncomeReportUi = (function () {
         return { class: "income-data-row", style: `background:${c.bg};border-right:4px solid ${c.accent}` };
     }
 
+    function normalizeDetailRow(row) {
+        if (!row) return row;
+        return {
+            id: row.id ?? row.Id,
+            paidDate: row.paidDate ?? row.PaidDate,
+            serviceName: row.serviceName ?? row.ServiceName,
+            typeServiceName: row.typeServiceName ?? row.TypeServiceName,
+            bankName: row.bankName ?? row.BankName,
+            siteName: row.siteName ?? row.SiteName,
+            paidTypeName: row.paidTypeName ?? row.PaidTypeName,
+            transactionNumber: row.transactionNumber ?? row.TransactionNumber,
+            finalPrice: row.finalPrice ?? row.FinalPrice ?? 0,
+            discount: row.discount ?? row.Discount ?? 0,
+            priceAmount: row.priceAmount ?? row.PriceAmount ?? 0,
+            haveDetail: row.haveDetail ?? row.HaveDetail ?? false
+        };
+    }
+
+    function normalizeDetailData(data) {
+        if (!data) return {};
+        return {
+            creditId: data.creditId ?? data.CreditId,
+            haveBuffetLines: data.haveBuffetLines ?? data.HaveBuffetLines ?? false,
+            serviceName: data.serviceName ?? data.ServiceName,
+            typeServiceName: data.typeServiceName ?? data.TypeServiceName,
+            bankName: data.bankName ?? data.BankName,
+            paidTypeName: data.paidTypeName ?? data.PaidTypeName,
+            siteName: data.siteName ?? data.SiteName,
+            transactionNumber: data.transactionNumber ?? data.TransactionNumber,
+            paidDate: data.paidDate ?? data.PaidDate,
+            customerName: data.customerName ?? data.CustomerName,
+            priceAmount: data.priceAmount ?? data.PriceAmount ?? 0,
+            discount: data.discount ?? data.Discount ?? 0,
+            totalFinalPrice: data.totalFinalPrice ?? data.TotalFinalPrice ?? 0,
+            description: data.description ?? data.Description,
+            lines: (data.lines ?? data.Lines ?? []).map((line) => ({
+                itemName: line.itemName ?? line.ItemName,
+                unit: line.unit ?? line.Unit,
+                quantity: line.quantity ?? line.Quantity,
+                unitPrice: line.unitPrice ?? line.UnitPrice,
+                price: line.price ?? line.Price,
+                discount: line.discount ?? line.Discount
+            }))
+        };
+    }
+
     function detailActionColumn() {
         return {
             title: "جزییات",
@@ -35,11 +81,13 @@ window.IncomeReportUi = (function () {
             align: "center",
             width: "80px",
             render: (row) => {
-                if (!row.haveDetail) {
-                    return `<button type="button" class="btn btn-sm btn-outline-secondary" disabled title="بدون جزئیات">
+                const normalized = normalizeDetailRow(row);
+                const creditId = normalized.id;
+                if (!creditId) {
+                    return `<button type="button" class="btn btn-sm btn-outline-secondary" disabled title="شناسه نامعتبر">
                         <i class="bi bi-list-ul"></i></button>`;
                 }
-                return `<button type="button" class="btn btn-sm btn-outline-primary btn-credit-detail" data-credit-id="${row.id}" title="مشاهده اقلام بوفه">
+                return `<button type="button" class="btn btn-sm btn-outline-primary btn-credit-detail" data-credit-id="${creditId}" title="مشاهده جزئیات">
                     <i class="bi bi-list-ul"></i></button>`;
             }
         };
@@ -84,7 +132,7 @@ window.IncomeReportUi = (function () {
     }
 
     function createIncomeTable(container, columns, options = {}) {
-        return PoolTable.createTable({
+        const table = PoolTable.createTable({
             container,
             columns,
             tableClass: incomeTableClass,
@@ -92,31 +140,42 @@ window.IncomeReportUi = (function () {
             pageSize: options.pageSize ?? 15,
             emptyText: options.emptyText || "رکوردی یافت نشد"
         });
+
+        const originalSetData = table.setData.bind(table);
+        table.setData = function (rows) {
+            originalSetData((rows || []).map(normalizeDetailRow));
+        };
+
+        return table;
     }
 
     function renderTotals(el, data, variant) {
         if (!el || !data) return;
         const isDashboard = variant === "dashboard";
+        const grandTotalFinalPrice = data.grandTotalFinalPrice ?? data.GrandTotalFinalPrice ?? 0;
+        const grandTotalDiscount = data.grandTotalDiscount ?? data.GrandTotalDiscount ?? 0;
+        const grandTotalPriceAmount = data.grandTotalPriceAmount ?? data.GrandTotalPriceAmount ?? 0;
+        const totalCount = data.totalCount ?? data.TotalCount ?? 0;
         el.innerHTML = `
             <div class="income-totals-grid ${isDashboard ? "income-totals-dashboard" : ""}">
                 <div class="income-total-card income-total-card-primary">
                     <span class="income-total-label">جمع درآمد (نهایی)</span>
-                    <strong class="income-total-value">${fmtMoney(data.grandTotalFinalPrice)}</strong>
+                    <strong class="income-total-value">${fmtMoney(grandTotalFinalPrice)}</strong>
                     <span class="income-total-unit">ریال</span>
                 </div>
                 <div class="income-total-card income-total-card-discount">
                     <span class="income-total-label">جمع تخفیف</span>
-                    <strong class="income-total-value">${fmtMoney(data.grandTotalDiscount)}</strong>
+                    <strong class="income-total-value">${fmtMoney(grandTotalDiscount)}</strong>
                     <span class="income-total-unit">ریال</span>
                 </div>
                 <div class="income-total-card income-total-card-original">
                     <span class="income-total-label">جمع مبلغ اصلی</span>
-                    <strong class="income-total-value">${fmtMoney(data.grandTotalPriceAmount)}</strong>
+                    <strong class="income-total-value">${fmtMoney(grandTotalPriceAmount)}</strong>
                     <span class="income-total-unit">ریال</span>
                 </div>
                 <div class="income-total-card income-total-card-count">
                     <span class="income-total-label">تعداد رکورد</span>
-                    <strong class="income-total-value">${fmtMoney(data.totalCount)}</strong>
+                    <strong class="income-total-value">${fmtMoney(totalCount)}</strong>
                 </div>
             </div>`;
     }
@@ -127,6 +186,7 @@ window.IncomeReportUi = (function () {
         const tableWrap = document.getElementById("creditDetailTableWrap");
         const loadingEl = document.getElementById("creditDetailLoading");
         const errorEl = document.getElementById("creditDetailError");
+        const modalTitle = modalEl?.querySelector(".modal-title");
 
         if (!modalEl) return;
 
@@ -140,6 +200,7 @@ window.IncomeReportUi = (function () {
             errorEl.textContent = "";
         }
         if (loadingEl) loadingEl.classList.remove("d-none");
+        if (tableWrap) tableWrap.classList.add("d-none");
         if (detailLinesTable) detailLinesTable.setLoading();
 
         detailModal.show();
@@ -149,46 +210,65 @@ window.IncomeReportUi = (function () {
             if (loadingEl) loadingEl.classList.add("d-none");
 
             if (!PoolApi.isSuccess(result)) {
-                if (detailLinesTable) {
-                    detailLinesTable.setError(PoolApi.getMessage(result, "خطا در بارگذاری جزئیات"));
+                if (errorEl) {
+                    errorEl.textContent = PoolApi.getMessage(result, "خطا در بارگذاری جزئیات");
+                    errorEl.classList.remove("d-none");
                 }
                 return;
             }
 
-            const data = result.data || {};
+            const data = normalizeDetailData(result.data || {});
+            if (modalTitle) {
+                modalTitle.innerHTML = data.haveBuffetLines
+                    ? '<i class="bi bi-list-ul"></i> جزئیات فروش بوفه'
+                    : '<i class="bi bi-receipt"></i> جزئیات تراکنش';
+            }
+
             if (metaEl) {
                 metaEl.innerHTML = `
-                    <div class="credit-detail-meta-row">
-                        <span>شماره تراکنش: <strong>#${fmtMoney(data.creditId)}</strong></span>
+                    <div class="credit-detail-meta-row d-flex flex-wrap gap-3">
+                        <span>شماره: <strong>#${fmtMoney(data.creditId)}</strong></span>
+                        ${data.paidDate ? `<span>تاریخ: <strong>${dash(data.paidDate)}</strong></span>` : ""}
                         <span>جمع نهایی: <strong class="text-primary">${fmtMoney(data.totalFinalPrice)} ریال</strong></span>
                     </div>
-                    ${data.description ? `<div class="small text-muted mt-1">${dash(data.description)}</div>` : ""}`;
+                    <div class="credit-detail-summary mt-3">
+                        <div class="row g-2 small">
+                            <div class="col-md-6"><span class="text-muted">پکیج/خدمت:</span> <strong>${dash(data.serviceName)}</strong></div>
+                            <div class="col-md-6"><span class="text-muted">نوع سرویس:</span> <strong>${dash(data.typeServiceName)}</strong></div>
+                            <div class="col-md-6"><span class="text-muted">بانک:</span> <strong>${dash(data.bankName)}</strong></div>
+                            <div class="col-md-6"><span class="text-muted">روش پرداخت:</span> <strong>${dash(data.paidTypeName)}</strong></div>
+                            <div class="col-md-6"><span class="text-muted">سایت تخفیفی:</span> <strong>${dash(data.siteName)}</strong></div>
+                            <div class="col-md-6"><span class="text-muted">شماره تراکنش:</span> <strong>${dash(data.transactionNumber)}</strong></div>
+                            ${data.customerName ? `<div class="col-md-6"><span class="text-muted">مشتری:</span> <strong>${dash(data.customerName)}</strong></div>` : ""}
+                            <div class="col-md-6"><span class="text-muted">مبلغ اصلی:</span> <strong>${fmtMoney(data.priceAmount)} ریال</strong></div>
+                            <div class="col-md-6"><span class="text-muted">تخفیف:</span> <strong>${fmtMoney(data.discount)} ریال</strong></div>
+                        </div>
+                        ${data.description ? `<div class="small text-muted mt-2">${dash(data.description)}</div>` : ""}
+                    </div>`;
             }
 
-            if (!detailLinesTable && tableWrap) {
-                detailLinesTable = PoolTable.createTable({
-                    container: tableWrap,
-                    paging: false,
-                    columns: [
-                        PoolTable.col.index(),
-                        PoolTable.col.text("itemName", "جنس"),
-                        { title: "واحد", render: (r) => dash(r.unit) },
-                        PoolTable.col.text("quantity", "تعداد"),
-                        PoolTable.col.money("unitPrice", "قیمت واحد"),
-                        PoolTable.col.money("price", "جمع")
-                    ],
-                    emptyText: "جزئیاتی ثبت نشده"
-                });
-            }
-
-            if (detailLinesTable) {
+            if (data.haveBuffetLines && tableWrap) {
+                tableWrap.classList.remove("d-none");
+                if (!detailLinesTable) {
+                    detailLinesTable = PoolTable.createTable({
+                        container: tableWrap,
+                        paging: false,
+                        columns: [
+                            PoolTable.col.index(),
+                            PoolTable.col.text("itemName", "جنس"),
+                            { title: "واحد", render: (r) => dash(r.unit) },
+                            PoolTable.col.text("quantity", "تعداد"),
+                            PoolTable.col.money("unitPrice", "قیمت واحد"),
+                            PoolTable.col.money("price", "جمع")
+                        ],
+                        emptyText: "جزئیاتی ثبت نشده"
+                    });
+                }
                 detailLinesTable.setData(data.lines || []);
             }
         } catch {
             if (loadingEl) loadingEl.classList.add("d-none");
-            if (detailLinesTable) {
-                detailLinesTable.setError("خطا در ارتباط با سرور");
-            } else if (errorEl) {
+            if (errorEl) {
                 errorEl.textContent = "خطا در ارتباط با سرور";
                 errorEl.classList.remove("d-none");
             }
@@ -202,6 +282,8 @@ window.IncomeReportUi = (function () {
         document.body.addEventListener("click", (e) => {
             const btn = e.target.closest(".btn-credit-detail");
             if (!btn || btn.disabled) return;
+            e.preventDefault();
+            e.stopPropagation();
             const creditId = parseInt(btn.getAttribute("data-credit-id"), 10);
             if (!creditId) return;
             openCreditDetail(creditId);

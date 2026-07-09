@@ -44,4 +44,8 @@ public partial class UserCompany
     [ForeignKey("UserId")]
     [InverseProperty("UserCompanies")]
     public virtual User User { get; set; } = null!;
+
+    [ForeignKey("CompanyId")]
+    [InverseProperty("UserCompanies")]
+    public virtual Company Company { get; set; } = null!;
 }
