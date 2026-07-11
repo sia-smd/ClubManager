@@ -4,6 +4,7 @@
     var disabled = ViewBag.ChatDisabled as bool? == true;
     var noSubscription = ViewBag.ChatNoSubscription as bool? == true;
     var unreachable = ViewBag.ChatUnreachable as bool? == true;
+    var sessionFailed = ViewBag.ChatSessionFailed as bool? == true;
     var chatBaseUrl = ViewBag.ChatBaseUrl as string ?? "http://localhost:5000";
 }
 
@@ -39,6 +40,17 @@
             </p>
             <code class="d-inline-block px-3 py-2 bg-light rounded small">cd e:\Chat-Project\src\ChatModule<br />dotnet run --urls "http://localhost:5000"</code>
             <p class="mt-3 mb-0 text-muted small">آدرس تنظیم‌شده: <strong>@chatBaseUrl</strong></p>
+        </div>
+    }
+    else if (sessionFailed)
+    {
+        <div class="admin-card p-4 text-center">
+            <i class="bi bi-shield-exclamation text-warning" style="font-size:2rem;"></i>
+            <p class="mt-3 mb-2 fw-semibold">خطا در ایجاد نشست چت</p>
+            <p class="mb-0 text-muted small">
+                سرور چت در دسترس است اما JWT صادر نشد. تنظیمات <code>Chat:SiteKey</code> را بررسی کنید.
+                آدرس: <strong>@chatBaseUrl</strong>
+            </p>
         </div>
     }
     else if (!string.IsNullOrWhiteSpace(embedUrl))

@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize]
+[Authorize(Policy = "StaffOnly")]
 public class CreditController : BaseController
 {
     private readonly CreditService _service;

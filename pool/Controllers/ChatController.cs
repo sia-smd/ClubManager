@@ -54,11 +54,20 @@ public class ChatController : BaseController
         }
 
         var userId = this.RequireUserId();
-        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
         if (user is null)
             return RedirectToAction("Login", "Auth");
 
-        ViewBag.EmbedUrl = _chat.BuildEmbedUrl(user);
+        var session = await _chat.CreateUserSessionAsync(user, ct);
+        if (session is null || string.IsNullOrWhiteSpace(session.Token))
+        {
+            ViewBag.ChatSessionFailed = true;
+            ViewBag.ChatBaseUrl = _chat.GetBaseUrl();
+            return View();
+        }
+
+        ViewBag.EmbedUrl = _chat.BuildEmbedUrl(session.Token);
+        ViewBag.ChatBaseUrl = _chat.GetBaseUrl();
         return View();
     }
 

@@ -10,6 +10,7 @@
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var isAdmin = AdminClaims.IsAdmin(User);
     var isSuperAdmin = AdminClaims.IsSuperAdmin(User);
+    var isOrdinaryMember = RoleAccessHelper.IsOrdinaryMember(User);
     var hasChat = SubscriptionAccessor.HasChat;
     var hasSms = SubscriptionAccessor.HasSms;
     var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName.Trim()[0].ToString() : "؟";
@@ -36,7 +37,7 @@
                 <span>مدیریت باشگاه</span>
             </div>
 
-            @await Html.PartialAsync("_SidebarNav", (controller, action, isAdmin, isSuperAdmin, hasChat, hasSms))
+            @await Html.PartialAsync("_SidebarNav", (controller, action, isAdmin, isSuperAdmin, isOrdinaryMember, hasChat, hasSms))
 
             <div class="sidebar-user">
                 <div class="sidebar-user-avatar" aria-hidden="true">@initial</div>

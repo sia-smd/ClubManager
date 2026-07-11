@@ -2,14 +2,18 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using pool.Helper;
 using pool.Models;
+using pool.Services;
 
 namespace pool.Controllers;
 
 [Authorize]
 public class HomeController : BaseController
 {
-    public HomeController()
+    private readonly CompanySubscriptionAccessor _subscription;
+
+    public HomeController(CompanySubscriptionAccessor subscription)
     {
+        _subscription = subscription;
     }
 
     [HttpGet]
@@ -25,6 +29,8 @@ public class HomeController : BaseController
             ViewData["DisplayName"] = displayName;
             ViewData["IsAdmin"] = AdminClaims.IsAdmin(User);
             ViewData["IsSuperAdmin"] = AdminClaims.IsSuperAdmin(User);
+            ViewData["IsOrdinaryMember"] = RoleAccessHelper.IsOrdinaryMember(User);
+            ViewData["HasChat"] = _subscription.HasChat;
 
             if (AdminClaims.IsSuperAdmin(User))
                 return View("IndexSuperAdmin");
@@ -32,10 +38,14 @@ public class HomeController : BaseController
             if (AdminClaims.IsAdmin(User))
                 return View("IndexAdmin");
 
+            if (RoleAccessHelper.IsOrdinaryMember(User))
+                return View("IndexMember");
+
             return View("IndexStaff");
         });
 
     [HttpGet]
+    [Authorize(Policy = "StaffOnly")]
     public IActionResult Reports() =>
         TryView(() =>
         {

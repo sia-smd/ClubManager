@@ -1,12 +1,27 @@
 namespace pool.Models.Dtos.Chat;
 
-public class ChatAuthRequestDto
+public class ChatSessionRequestDto
 {
-    public string SiteKey { get; set; } = "";
     public string Username { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string? ExternalUserId { get; set; }
     public string? AvatarUrl { get; set; }
+}
+
+public class ChatProvisionRequestDto
+{
+    public string Username { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string? ExternalUserId { get; set; }
+    public string? AvatarUrl { get; set; }
+}
+
+public class ChatProvisionResponseDto
+{
+    public Guid Id { get; set; }
+    public string Username { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string? ExternalUserId { get; set; }
 }
 
 public class ChatAuthResponseDto

@@ -141,11 +141,14 @@ public class AuthService
             return null;
         }
 
-        var link = await _db.UserCompanies
+        var links = await _db.UserCompanies
             .Include(uc => uc.Role)
             .Where(uc => uc.UserId == user.Id && uc.CompanyId == companyId && uc.IsActive)
+            .ToListAsync();
+
+        var link = links
             .OrderByDescending(uc => uc.Role != null && AdminClaims.IsAdminRole(uc.Role.RoleName))
-            .FirstOrDefaultAsync();
+            .FirstOrDefault();
 
         if (link is null)
             return null;
@@ -229,11 +232,14 @@ public class AuthService
         if (user is null)
             return null;
 
-        var link = await _db.UserCompanies
+        var links = await _db.UserCompanies
             .Include(uc => uc.Role)
             .Where(uc => uc.UserId == userId && uc.CompanyId == companyId && uc.IsActive)
+            .ToListAsync();
+
+        var link = links
             .OrderByDescending(uc => uc.Role != null && AdminClaims.IsAdminRole(uc.Role.RoleName))
-            .FirstOrDefaultAsync();
+            .FirstOrDefault();
 
         if (link is null)
             return null;

@@ -34,16 +34,19 @@ public class ChatIntegrationService
 
     public string GetBaseUrl() => _options.BaseUrl.TrimEnd('/');
 
-    public string BuildEmbedUrl(User user, Guid? chatId = null)
+    public async Task<ChatAuthResponseDto?> CreateUserSessionAsync(User user, CancellationToken ct = default)
     {
-        var username = BuildChatUsername(user.Id);
-        var displayName = BuildDisplayName(user);
+        if (!IsEnabled)
+            return null;
+
+        return await EnsureChatUserAsync(user, ct);
+    }
+
+    public string BuildEmbedUrl(string token, Guid? chatId = null)
+    {
         var query = new List<string>
         {
-            $"siteKey={Uri.EscapeDataString(_options.SiteKey)}",
-            $"username={Uri.EscapeDataString(username)}",
-            $"displayName={Uri.EscapeDataString(displayName)}",
-            $"userId={Uri.EscapeDataString(user.Id.ToString())}",
+            $"token={Uri.EscapeDataString(token)}",
             $"baseUrl={Uri.EscapeDataString(_options.BaseUrl.TrimEnd('/'))}"
         };
 
@@ -698,21 +701,25 @@ public class ChatIntegrationService
 
     private async Task<ChatAuthResponseDto?> EnsureChatUserAsync(User user, CancellationToken ct)
     {
-        var auth = await _chatApi.LoginAsync(
-            BuildChatUsername(user.Id),
-            BuildDisplayName(user),
-            user.Id.ToString(),
-            ct);
+        var dbUser = await _db.Users.FindAsync([user.Id], ct);
+        if (dbUser is null) return null;
 
+        var username = BuildChatUsername(dbUser.Id);
+        var displayName = BuildDisplayName(dbUser);
+        var externalUserId = dbUser.Id.ToString();
+
+        await _chatApi.ProvisionUserAsync(username, displayName, externalUserId, ct: ct);
+
+        var auth = await _chatApi.CreateSessionAsync(username, displayName, externalUserId, ct: ct);
         if (auth is null) return null;
 
-        if (string.IsNullOrWhiteSpace(user.ChatUserId))
+        if (string.IsNullOrWhiteSpace(dbUser.ChatUserId))
         {
-            user.ChatUserId = auth.UserId.ToString();
+            dbUser.ChatUserId = auth.UserId.ToString();
             await _db.SaveChangesAsync(ct);
         }
 
-        await ApplyChatSiteAccessAsync(user, ct);
+        await ApplyChatSiteAccessAsync(dbUser, ct);
         return auth;
     }
 

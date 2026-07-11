@@ -41,6 +41,7 @@ builder.Services.AddScoped<UserSessionService>();
 builder.Services.AddScoped<ClassScheduleService>();
 builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<ClassOverviewService>();
+builder.Services.AddScoped<MemberClassesService>();
 builder.Services.AddScoped<IncomeReportService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<RoleService>();
@@ -88,6 +89,9 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAssertion(ctx =>
             ctx.User.Identity?.IsAuthenticated == true &&
             !AdminClaims.IsSuperAdmin(ctx.User)));
+
+    options.AddPolicy("StaffOnly", policy =>
+        policy.RequireAssertion(ctx => RoleAccessHelper.IsClubStaff(ctx.User)));
 });
 
 builder.Services.AddControllersWithViews()
@@ -119,6 +123,9 @@ using (var scope = app.Services.CreateScope())
     await InitialDatabaseSeeder.EnsureSystemRolesAndSuperAdminAsync(db, schemaLogger);
     await SuperAdminGuard.RemoveInvalidUserCompanyLinksAsync(db, schemaLogger);
     await SubscriptionCatalogSeeder.SeedIfEmptyAsync(db, schemaLogger);
+
+    var memberService = scope.ServiceProvider.GetRequiredService<MemberService>();
+    await memberService.BackfillUserCompanyFromOrdinaryAsync(schemaLogger);
 }
 
 if (args.Contains("--update-database", StringComparer.OrdinalIgnoreCase))

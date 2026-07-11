@@ -1,0 +1,56 @@
+@{
+    ViewData["Title"] = "داشبورد";
+    var role = ViewData["RoleFarsiName"]?.ToString() ?? ViewData["RoleName"]?.ToString() ?? "کاربر";
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="panel-card">
+            <div class="panel-card-icon"><i class="bi bi-person-circle"></i></div>
+            <div>
+                <h2 class="h5 mb-1">سلام، @ViewData["DisplayName"]</h2>
+                <p class="mb-0 text-muted">نقش شما: <strong>@role</strong></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-6 col-lg-4">
+        <a href="@Url.Action("Index", "MyClasses")" class="text-decoration-none">
+            <div class="panel-card h-100 member-quick-card">
+                <div class="panel-card-icon text-primary"><i class="bi bi-mortarboard"></i></div>
+                <div>
+                    <h3 class="h6 mb-1">کلاس‌های من</h3>
+                    <p class="mb-0 text-muted small">وضعیت ثبت‌نام، پرداخت و حضور و غیاب</p>
+                </div>
+            </div>
+        </a>
+    </div>
+    @if (ViewData["HasChat"] as bool? == true)
+    {
+        <div class="col-md-6 col-lg-4">
+            <a href="@Url.Action("Index", "Chat")" class="text-decoration-none">
+                <div class="panel-card h-100 member-quick-card">
+                    <div class="panel-card-icon text-success"><i class="bi bi-chat-dots"></i></div>
+                    <div>
+                        <h3 class="h6 mb-1">پیام‌ها</h3>
+                        <p class="mb-0 text-muted small">گفتگو با باشگاه و کلاس‌ها</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+    }
+</div>
+
+@section Styles {
+    <style>
+        .member-quick-card {
+            transition: box-shadow .2s, transform .2s;
+        }
+        .member-quick-card:hover {
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+            transform: translateY(-2px);
+        }
+    </style>
+}

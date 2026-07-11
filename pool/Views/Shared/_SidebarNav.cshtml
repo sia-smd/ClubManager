@@ -1,14 +1,37 @@
 @using pool.Helper
-@model (string? Controller, string? Action, bool IsAdmin, bool IsSuperAdmin, bool HasChat, bool HasSms)
+@model (string? Controller, string? Action, bool IsAdmin, bool IsSuperAdmin, bool IsOrdinaryMember, bool HasChat, bool HasSms)
 
 @{
-    var (controller, action, isAdmin, isSuperAdmin, hasChat, hasSms) = Model;
+    var (controller, action, isAdmin, isSuperAdmin, isOrdinaryMember, hasChat, hasSms) = Model;
     bool IsActive(string c, string a) =>
         string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) &&
         string.Equals(action, a, StringComparison.OrdinalIgnoreCase);
 }
 
 <nav class="sidebar-nav">
+    @if (isOrdinaryMember)
+    {
+        <a class="sidebar-link @(IsActive("Home", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "Home")">
+            <i class="bi bi-speedometer2"></i>
+            <span>داشبورد</span>
+        </a>
+        <a class="sidebar-link @(IsActive("MyClasses", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "MyClasses")">
+            <i class="bi bi-mortarboard"></i>
+            <span>کلاس‌های من</span>
+        </a>
+        @if (hasChat)
+        {
+            <a class="sidebar-link @(IsActive("Chat", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "Chat")">
+                <i class="bi bi-chat-dots"></i>
+                <span>پیام‌ها</span>
+            </a>
+        }
+    }
+    else
+    {
     <a class="sidebar-link @(IsActive("Home", "Index") ? "active" : "")"
        href="@Url.Action("Index", "Home")">
         <i class="bi bi-speedometer2"></i>
@@ -43,13 +66,23 @@
         </a>
     }
 
-    @if (!isSuperAdmin && hasChat)
+    @if (hasChat)
     {
         <a class="sidebar-link @(IsActive("Chat", "Index") ? "active" : "")"
            href="@Url.Action("Index", "Chat")">
             <i class="bi bi-chat-dots"></i>
             <span>پیام‌ها</span>
         </a>
+    }
+
+    @if (!isSuperAdmin)
+    {
+        <a class="sidebar-link @(IsActive("Home", "Reports") ? "active" : "")"
+           href="@Url.Action("Reports", "Home")">
+            <i class="bi bi-bar-chart-line"></i>
+            <span>گزارشات</span>
+        </a>
+    }
     }
 
     @if (isSuperAdmin)
@@ -90,16 +123,7 @@
         </a>
     }
 
-    @if (!isSuperAdmin)
-    {
-        <a class="sidebar-link @(IsActive("Home", "Reports") ? "active" : "")"
-           href="@Url.Action("Reports", "Home")">
-            <i class="bi bi-bar-chart-line"></i>
-            <span>گزارشات</span>
-        </a>
-    }
-
-    @if (isAdmin)
+    @if (isAdmin && !isOrdinaryMember)
     {
         <div class="sidebar-section-title">تعاریف پایه</div>
 

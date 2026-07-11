@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "ClubOnly")]
+[Authorize(Policy = "StaffOnly")]
 public class AttendanceController : BaseController
 {
     private readonly AttendanceService _service;
