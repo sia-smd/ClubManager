@@ -2,8 +2,7 @@
     const urls = {
         list: "/Unit/List",
         create: "/Unit/Create",
-        update: "/Unit/Update",
-        remove: "/Unit/Delete"
+        update: "/Unit/Update"
     };
 
     const form = document.getElementById("dataForm");
@@ -36,7 +35,7 @@
         parentSelect.innerHTML = '<option value="">بدون والد</option>' + options;
     }
 
-    const table = PoolTable.createTable({
+    let table = PoolTable.createTable({
         container: "#poolTable",
         columns: [
             PoolTable.col.index(),
@@ -48,19 +47,23 @@
                 align: "center",
                 render: (row) => PoolApi.formatMoney(row.usersCount ?? 0)
             },
-            {
-                title: "عملیات",
-                align: "center",
-                className: "text-center",
-                width: "170px",
-                render: (row) => `
-                    <div class="d-flex gap-2 justify-content-center">
-                        <button type="button" class="btn btn-sm btn-outline-primary btn-unit-edit" data-id="${row.id}">ویرایش</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btn-unit-delete" data-id="${row.id}">حذف</button>
-                    </div>`
-            }
+            PoolTable.col.edit()
         ],
-        emptyText: "واحدی ثبت نشده است"
+        emptyText: "واحدی ثبت نشده است",
+        onEdit: (item) => openModal("edit", item),
+        onStatusChange: PoolApi.createStatusToggle({
+            getTable: () => table,
+            url: urls.update,
+            buildPayload: (row, isActive) => {
+                const payload = {
+                    id: row.id,
+                    unitName: row.unitName,
+                    isActive
+                };
+                if (row.parentId) payload.parentId = row.parentId;
+                return payload;
+            }
+        })
     });
 
     async function loadTable() {
@@ -92,37 +95,6 @@
         modal?.show();
     }
 
-    async function deleteUnit(id) {
-        const row = allUnits.find((x) => x.id === id);
-        const name = row?.unitName || "این واحد";
-        const confirmed = await PoolDialog.confirm({
-            title: "حذف واحد",
-            message: `آیا از حذف «${name}» مطمئن هستید؟`,
-            confirmText: "بله، حذف شود",
-            variant: "danger"
-        });
-        if (!confirmed) return;
-
-        try {
-            const result = await PoolApi.post(urls.remove, { id });
-            if (!PoolApi.isSuccess(result)) {
-                await PoolDialog.alert({
-                    title: "خطا",
-                    message: PoolApi.getMessage(result, "خطا در حذف واحد"),
-                    variant: "danger"
-                });
-                return;
-            }
-            await loadTable();
-        } catch {
-            await PoolDialog.alert({
-                title: "خطا",
-                message: "خطا در ارتباط با سرور",
-                variant: "danger"
-            });
-        }
-    }
-
     if (btnAdd) {
         btnAdd.innerHTML = '<i class="bi bi-plus-lg"></i> افزودن واحد';
         btnAdd.addEventListener("click", function (e) {
@@ -130,22 +102,6 @@
             openModal("add", null);
         });
     }
-
-    document.getElementById("poolTable")?.addEventListener("click", function (e) {
-        const editBtn = e.target.closest(".btn-unit-edit");
-        if (editBtn) {
-            const id = parseInt(editBtn.getAttribute("data-id"), 10);
-            const row = allUnits.find((x) => x.id === id);
-            if (row) openModal("edit", row);
-            return;
-        }
-
-        const deleteBtn = e.target.closest(".btn-unit-delete");
-        if (deleteBtn) {
-            const id = parseInt(deleteBtn.getAttribute("data-id"), 10);
-            if (!Number.isNaN(id) && id > 0) deleteUnit(id);
-        }
-    });
 
     form.addEventListener("submit", async function (e) {
         e.preventDefault();

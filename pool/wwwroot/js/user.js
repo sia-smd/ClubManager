@@ -4,8 +4,8 @@
         roles: "/User/GetRoles",
         create: "/User/CreateUser",
         update: "/User/UpdateUser",
-        remove: "/User/DeleteUser",
-        checkNationalId: "/User/CheckNationalId"
+        checkNationalId: "/User/CheckNationalId",
+        sendSms: "/Subscription/SendSms"
     };
     const form = document.getElementById("dataForm");
     const modalEl = document.getElementById("formModal");
@@ -15,28 +15,131 @@
     const roleSelect = document.getElementById("roleId");
     const userIdInput = document.getElementById("userId");
     const btnAdd = document.getElementById("btnAdd");
+    const btnSave = document.getElementById("btnSave");
+    const firstNameInput = document.getElementById("firstName");
+    const lastNameInput = document.getElementById("lastName");
     const nationalIdInput = document.getElementById("nationalId");
     const mobileInput = document.getElementById("mobile");
     const nationalIdHint = document.getElementById("nationalIdHint");
     const passwordInput = document.getElementById("password");
+    const passwordFieldWrap = document.getElementById("passwordFieldWrap");
     const passwordHelp = document.getElementById("passwordHelp");
+    const userSmsModalEl = document.getElementById("userSmsModal");
+    const userSmsModal = userSmsModalEl ? bootstrap.Modal.getOrCreateInstance(userSmsModalEl) : null;
+
+    const profileFields = [firstNameInput, lastNameInput, nationalIdInput, passwordInput].filter(Boolean);
 
     let identifierCheckTimer = null;
     let editUserId = 0;
     let rolesLoaded = false;
     let roleOptions = [];
+    let smsTargetUserId = 0;
+    let existingUserMode = false;
+    let existingUserInClub = false;
 
-    function setNationalIdHint(visible) {
+    function digitCount(value) {
+        return (PoolApi.normalizeDigits(value || "").match(/\d/g) || []).length;
+    }
+
+    function parseLookupResult(result) {
+        const data = result?.data ?? result?.Data ?? {};
+        return {
+            exists: data.exists === true,
+            user: data.user ?? data.User ?? null
+        };
+    }
+
+    function setNationalIdHint(message, visible) {
         if (!nationalIdHint) return;
+        if (message) nationalIdHint.textContent = message;
         nationalIdHint.classList.toggle("d-none", !visible);
     }
 
+    function setFieldRequired(el, required) {
+        if (!el) return;
+        if (required) el.setAttribute("required", "required");
+        else el.removeAttribute("required");
+    }
+
+    function resetNewUserForm() {
+        profileFields.forEach((el) => { el.disabled = false; });
+        if (passwordFieldWrap) passwordFieldWrap.classList.remove("d-none");
+        setNationalIdHint("", false);
+        setFieldRequired(firstNameInput, true);
+        setFieldRequired(lastNameInput, true);
+        setFieldRequired(nationalIdInput, true);
+        setPasswordMode(false);
+        if (modalTitle) modalTitle.textContent = "افزودن کاربر جدید";
+        if (btnSave) btnSave.disabled = false;
+        existingUserMode = false;
+        existingUserInClub = false;
+    }
+
+    function setExistingUserMode(active, user) {
+        if (editUserId > 0 || !active) {
+            resetNewUserForm();
+            return;
+        }
+
+        existingUserMode = true;
+        existingUserInClub = !!(user?.alreadyInCompany);
+        const isSystemSuperAdmin = !!(user?.isSystemSuperAdmin);
+
+        if (isSystemSuperAdmin) {
+            profileFields.forEach((el) => { el.disabled = true; });
+            if (mobileInput) mobileInput.disabled = false;
+            setFieldRequired(firstNameInput, false);
+            setFieldRequired(lastNameInput, false);
+            setFieldRequired(nationalIdInput, false);
+            setFieldRequired(passwordInput, false);
+            if (passwordFieldWrap) passwordFieldWrap.classList.add("d-none");
+            setNationalIdHint("این حساب سوپرادمین سیستم است و نمی‌توان آن را به باشگاه اضافه کرد.", true);
+            if (btnSave) btnSave.disabled = true;
+            if (modalTitle) modalTitle.textContent = "افزودن کاربر";
+            existingUserMode = false;
+            return;
+        }
+
+        profileFields.forEach((el) => { el.disabled = true; });
+        setFieldRequired(firstNameInput, false);
+        setFieldRequired(lastNameInput, false);
+        setFieldRequired(nationalIdInput, false);
+        setFieldRequired(passwordInput, false);
+
+        if (firstNameInput) firstNameInput.value = user?.firstName || "";
+        if (lastNameInput) lastNameInput.value = user?.lastName || "";
+        if (nationalIdInput) nationalIdInput.value = user?.nationalId || "";
+        if (passwordInput) passwordInput.value = "";
+        if (passwordFieldWrap) passwordFieldWrap.classList.add("d-none");
+
+        if (existingUserInClub) {
+            const roleLabel = user?.clubRoleName ? `«${user.clubRoleName}»` : "عضو";
+            setNationalIdHint(
+                `این شخص قبلاً در باشگاه شما با نقش ${roleLabel} ثبت شده است. برای تغییر نقش، از ویرایش استفاده کنید.`,
+                true
+            );
+            if (btnSave) btnSave.disabled = true;
+        } else {
+            setNationalIdHint("این شخص در سامانه ثبت شده — فقط نقش او در این باشگاه را انتخاب کنید.", true);
+            if (btnSave) btnSave.disabled = false;
+        }
+
+        if (modalTitle) modalTitle.textContent = "افزودن عضو موجود به باشگاه";
+    }
+
     async function checkIdentifiers() {
+        if (editUserId > 0) {
+            resetNewUserForm();
+            return;
+        }
+
         const nationalId = nationalIdInput?.value.trim() || "";
         const mobile = mobileInput?.value.trim() || "";
+        const nationalDigits = digitCount(nationalId);
+        const mobileDigits = digitCount(mobile);
 
-        if ((!nationalId || nationalId.length < 8) && (!mobile || mobile.length < 10)) {
-            setNationalIdHint(false);
+        if (nationalDigits < 8 && mobileDigits < 10) {
+            resetNewUserForm();
             return;
         }
 
@@ -44,25 +147,34 @@
             const result = await PoolApi.post(urls.checkNationalId, {
                 nationalId: nationalId || null,
                 mobile: mobile || null,
-                excludeUserId: editUserId > 0 ? editUserId : null
+                excludeUserId: null
             });
-            if (PoolApi.isSuccess(result)) {
-                const exists = result.data?.exists === true && !editUserId;
-                setNationalIdHint(exists);
-                if (exists && passwordInput && !editUserId) {
-                    passwordInput.removeAttribute("required");
-                } else if (passwordInput && !editUserId) {
-                    passwordInput.setAttribute("required", "required");
-                }
+
+            if (!PoolApi.isSuccess(result)) {
+                resetNewUserForm();
+                return;
+            }
+
+            const lookup = parseLookupResult(result);
+            if (lookup.exists) {
+                setExistingUserMode(true, lookup.user || {
+                    mobile,
+                    firstName: "",
+                    lastName: "",
+                    nationalId: "",
+                    alreadyInCompany: false
+                });
+            } else {
+                resetNewUserForm();
             }
         } catch {
-            setNationalIdHint(false);
+            resetNewUserForm();
         }
     }
 
     function scheduleIdentifierCheck() {
         clearTimeout(identifierCheckTimer);
-        identifierCheckTimer = setTimeout(checkIdentifiers, 400);
+        identifierCheckTimer = setTimeout(checkIdentifiers, 350);
     }
 
     if (nationalIdInput) {
@@ -89,7 +201,9 @@
             const result = await PoolApi.post(urls.roles, {});
             if (!PoolApi.isSuccess(result)) return;
 
-            const roles = (result.data || []).map(normalizeRole).filter((r) => r.id > 0);
+            const roles = (result.data || [])
+                .map(normalizeRole)
+                .filter((r) => r.id > 0 && (r.roleName || "").toLowerCase() !== "superadmin");
             roleOptions = roles;
             roleSelect.innerHTML = '<option value="">انتخاب نقش...</option>' +
                 roles.map(r => {
@@ -103,7 +217,7 @@
         }
     }
 
-    const table = PoolTable.createTable({
+    let table = PoolTable.createTable({
         container: "#poolTable",
         columns: [
             PoolTable.col.index(),
@@ -117,18 +231,26 @@
             },
             PoolTable.col.status("isActive"),
             {
-                title: "عملیات",
+                title: "",
                 align: "center",
-                className: "text-center",
-                width: "170px",
-                render: (row) => `
-                    <div class="d-flex gap-2 justify-content-center">
-                        <button type="button" class="btn btn-sm btn-outline-primary btn-user-edit" data-id="${row.id}">ویرایش</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btn-user-delete" data-id="${row.id}" data-name="${PoolApi.escapeHtml((row.firstName || "") + " " + (row.lastName || ""))}">حذف</button>
-                    </div>`
+                className: "text-center text-nowrap",
+                width: "88px",
+                render: (row) => {
+                    const name = PoolApi.escapeHtml(((row.firstName || "") + " " + (row.lastName || "")).trim() || "کاربر");
+                    const mobile = PoolApi.escapeHtml(row.mobile || "");
+                    return `<div class="d-flex gap-1 justify-content-center pool-table-actions">
+                        ${PoolApi.actionIconButton("bi-pencil-square", "ویرایش", "btn-outline-primary btn-user-edit", `data-id="${row.id}"`)}
+                        ${PoolApi.actionIconButton("bi-chat-left-text-fill", "ارسال پیامک", "btn-outline-success btn-user-sms", `data-id="${row.id}" data-name="${name}" data-mobile="${mobile}"`)}
+                    </div>`;
+                }
             }
         ],
-        emptyText: "کاربری ثبت نشده است"
+        emptyText: "کاربری ثبت نشده است",
+        onStatusChange: PoolApi.createStatusToggle({
+            getTable: () => table,
+            url: "/User/SetActive",
+            buildPayload: (row, isActive) => ({ id: row.id, isActive })
+        })
     });
 
     async function loadTable() {
@@ -146,7 +268,7 @@
     }
 
     function setPasswordMode(isEdit) {
-        if (!passwordInput) return;
+        if (!passwordInput || existingUserMode) return;
         if (isEdit) {
             passwordInput.value = "";
             passwordInput.removeAttribute("required");
@@ -162,9 +284,7 @@
         form.reset();
         editUserId = 0;
         if (userIdInput) userIdInput.value = "0";
-        if (modalTitle) modalTitle.textContent = "افزودن کاربر جدید";
-        setNationalIdHint(false);
-        setPasswordMode(false);
+        resetNewUserForm();
         await loadRoles(true);
         modal?.show();
     }
@@ -176,53 +296,43 @@
         PoolApi.hideAlert(formAlert);
         form.reset();
         editUserId = userId;
+        existingUserMode = false;
+        existingUserInClub = false;
         if (userIdInput) userIdInput.value = String(userId);
         if (modalTitle) modalTitle.textContent = "ویرایش کاربر";
         await loadRoles(true);
 
-        document.getElementById("firstName").value = row.firstName || "";
-        document.getElementById("lastName").value = row.lastName || "";
-        document.getElementById("mobile").value = row.mobile || "";
+        firstNameInput.value = row.firstName || "";
+        lastNameInput.value = row.lastName || "";
+        mobileInput.value = row.mobile || "";
         nationalIdInput.value = row.nationalId || "";
         const matchedRole = roleOptions.find((r) =>
             (row.roleId && r.id === row.roleId)
             || ((row.roleName || "").trim() && (r.roleName || "").trim() === (row.roleName || "").trim())
             || ((row.roleFarsiName || "").trim() && (r.farsiName || "").trim() === (row.roleFarsiName || "").trim()));
         roleSelect.value = matchedRole ? String(matchedRole.id) : (row.roleId ? String(row.roleId) : "");
-        setNationalIdHint(false);
+        if (passwordFieldWrap) passwordFieldWrap.classList.remove("d-none");
+        profileFields.forEach((el) => { el.disabled = false; });
+        setNationalIdHint("", false);
+        setFieldRequired(firstNameInput, true);
+        setFieldRequired(lastNameInput, true);
+        setFieldRequired(nationalIdInput, true);
         setPasswordMode(true);
+        if (btnSave) btnSave.disabled = false;
         modal?.show();
     }
 
-    async function deleteUser(userId) {
-        const row = (table?.getData() || []).find((x) => x.id === userId);
-        const name = ((row?.firstName || "") + " " + (row?.lastName || "")).trim() || "این کاربر";
-        const confirmed = await PoolDialog.confirm({
-            title: "حذف کاربر",
-            message: `آیا از حذف «${name}» مطمئن هستید؟`,
-            confirmText: "بله، حذف شود",
-            variant: "danger"
-        });
-        if (!confirmed) return;
-
-        try {
-            const result = await PoolApi.post(urls.remove, { userId });
-            if (!PoolApi.isSuccess(result)) {
-                await PoolDialog.alert({
-                    title: "خطا",
-                    message: PoolApi.getMessage(result, "خطا در حذف کاربر"),
-                    variant: "danger"
-                });
-                return;
-            }
-            await loadTable();
-        } catch {
-            await PoolDialog.alert({
-                title: "خطا",
-                message: "خطا در ارتباط با سرور",
-                variant: "danger"
-            });
+    function openSmsModal(userId, name, mobile) {
+        smsTargetUserId = userId;
+        document.getElementById("userSmsModalTitle").textContent = "ارسال پیامک";
+        const targetEl = document.getElementById("userSmsTarget");
+        if (targetEl) {
+            targetEl.innerHTML = `گیرنده: <strong>${name}</strong>${mobile ? ` — <span dir="ltr">${mobile}</span>` : ""}`;
         }
+        document.getElementById("userSmsBody").value = "";
+        const alertEl = document.getElementById("userSmsAlert");
+        if (alertEl) alertEl.classList.add("d-none");
+        userSmsModal?.show();
     }
 
     if (btnAdd) {
@@ -237,40 +347,83 @@
         const editBtn = e.target.closest(".btn-user-edit");
         if (editBtn) {
             const id = parseInt(editBtn.getAttribute("data-id"), 10);
-            if (!Number.isNaN(id) && id > 0) {
-                openEditModal(id);
-            }
+            if (!Number.isNaN(id) && id > 0) openEditModal(id);
             return;
         }
 
-        const deleteBtn = e.target.closest(".btn-user-delete");
-        if (deleteBtn) {
-            const id = parseInt(deleteBtn.getAttribute("data-id"), 10);
+        const smsBtn = e.target.closest(".btn-user-sms");
+        if (smsBtn) {
+            const id = parseInt(smsBtn.getAttribute("data-id"), 10);
             if (!Number.isNaN(id) && id > 0) {
-                deleteUser(id);
+                openSmsModal(id, smsBtn.getAttribute("data-name") || "کاربر", smsBtn.getAttribute("data-mobile") || "");
             }
+        }
+    });
+
+    document.getElementById("btnUserSmsSend")?.addEventListener("click", async () => {
+        const body = document.getElementById("userSmsBody")?.value.trim() || "";
+        const alertEl = document.getElementById("userSmsAlert");
+        const btn = document.getElementById("btnUserSmsSend");
+        if (!body) {
+            if (alertEl) {
+                alertEl.textContent = "متن پیامک را وارد کنید";
+                alertEl.classList.remove("d-none");
+            }
+            return;
+        }
+        btn.disabled = true;
+        try {
+            const result = await PoolApi.post(urls.sendSms, {
+                userIds: [smsTargetUserId],
+                messageBody: body
+            });
+            if (PoolApi.isSuccess(result)) {
+                userSmsModal?.hide();
+                await PoolDialog.alert({
+                    title: "موفق",
+                    message: PoolApi.getMessage(result, "پیامک ارسال شد"),
+                    variant: "success"
+                });
+                return;
+            }
+            if (alertEl) {
+                alertEl.textContent = PoolApi.getMessage(result, "خطا در ارسال پیامک");
+                alertEl.classList.remove("d-none");
+            }
+        } catch {
+            if (alertEl) {
+                alertEl.textContent = "خطا در ارتباط با سرور";
+                alertEl.classList.remove("d-none");
+            }
+        } finally {
+            btn.disabled = false;
         }
     });
 
     form.addEventListener("submit", async function (e) {
         e.preventDefault();
         PoolApi.hideAlert(formAlert);
-        const btn = document.getElementById("btnSave");
-        btn.disabled = true;
+
+        if (existingUserInClub) {
+            PoolApi.showAlert(formAlert, "این شخص قبلاً در باشگاه شما عضو است.");
+            return;
+        }
+
+        btnSave.disabled = true;
 
         const roleId = parseInt(roleSelect.value, 10);
         if (!roleId || Number.isNaN(roleId)) {
             PoolApi.showAlert(formAlert, "لطفاً نقش را از لیست انتخاب کنید");
-            btn.disabled = false;
+            btnSave.disabled = false;
             return;
         }
 
         const payload = {
-            firstName: document.getElementById("firstName").value.trim(),
-            lastName: document.getElementById("lastName").value.trim(),
-            mobile: document.getElementById("mobile").value.trim(),
-            nationalId: nationalIdInput.value.trim(),
-            password: passwordInput.value,
+            firstName: firstNameInput?.value.trim() || "",
+            lastName: lastNameInput?.value.trim() || "",
+            mobile: mobileInput?.value.trim() || "",
+            nationalId: nationalIdInput?.value.trim() || "",
+            password: passwordInput?.value || "",
             roleId
         };
 
@@ -289,7 +442,7 @@
         } catch {
             PoolApi.showAlert(formAlert, "خطا در ارتباط با سرور");
         } finally {
-            btn.disabled = false;
+            btnSave.disabled = existingUserInClub;
         }
     });
 

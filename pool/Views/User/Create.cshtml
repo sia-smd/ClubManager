@@ -36,9 +36,11 @@
                         <div class="col-12 col-md-6">
                             <label class="form-label" for="nationalId">کد ملی</label>
                             <input type="text" class="form-control" id="nationalId" required maxlength="12" />
-                            <span id="nationalIdHint" class="national-id-hint d-none">این کد ملی یا شماره موبایل قبلاً در سامانه ثبت شده است</span>
                         </div>
-                        <div class="col-12 col-md-6">
+                        <div class="col-12">
+                            <span id="nationalIdHint" class="national-id-hint d-none"></span>
+                        </div>
+                        <div class="col-12 col-md-6" id="passwordFieldWrap">
                             <label class="form-label" for="password">رمز عبور</label>
                             <input type="password" class="form-control" id="password" required maxlength="100" autocomplete="new-password" />
                             <div class="form-text" id="passwordHelp">برای کاربر جدید، وارد کردن رمز عبور الزامی است.</div>
@@ -57,6 +59,29 @@
                     <button type="submit" class="btn btn-primary" id="btnSave">ذخیره</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="userSmsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="userSmsModalTitle">ارسال پیامک</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-2" id="userSmsTarget"></p>
+                <label class="form-label" for="userSmsBody">متن پیامک</label>
+                <textarea class="form-control" id="userSmsBody" rows="4" placeholder="متن پیامک را بنویسید..."></textarea>
+                <div id="userSmsAlert" class="alert alert-danger d-none mt-3 mb-0"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-primary" id="btnUserSmsSend">
+                    <i class="bi bi-send me-1"></i> ارسال
+                </button>
+            </div>
         </div>
     </div>
 </div>

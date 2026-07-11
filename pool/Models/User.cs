@@ -38,6 +38,8 @@ public partial class User
 
     public bool? IsActive { get; set; }
 
+    public bool IsSuperAdmin { get; set; }
+
     [Column(TypeName = "smalldatetime")]
     public DateTime? CreateDate { get; set; }
 

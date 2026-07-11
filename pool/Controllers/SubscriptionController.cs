@@ -1,0 +1,246 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using pool.Helper;
+using pool.Models;
+using pool.Models.Dtos.Admin;
+using pool.Services;
+
+namespace pool.Controllers;
+
+[Authorize]
+public class SubscriptionController : BaseController
+{
+    private readonly CompanySubscriptionService _subscriptionService;
+    private readonly SubscriptionCatalogService _catalogService;
+    private readonly UserService _userService;
+
+    public SubscriptionController(
+        CompanySubscriptionService subscriptionService,
+        SubscriptionCatalogService catalogService,
+        UserService userService)
+    {
+        _subscriptionService = subscriptionService;
+        _catalogService = catalogService;
+        _userService = userService;
+    }
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpGet]
+    public async Task<IActionResult> Index([FromServices] CompanySubscriptionService subscriptionService)
+    {
+        var companyId = this.GetCompanyId();
+        if (companyId is > 0)
+        {
+            var active = await subscriptionService.HasActiveMembershipAsync(companyId.Value);
+            ViewData["MembershipActive"] = active;
+        }
+        return View();
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult StaffExpired() => View();
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpGet]
+    public IActionResult Catalog() => View();
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> Status([FromBody] ApiResult<object>? input = null) =>
+        TryApiAsync<CompanySubscriptionStatusDto>(async () =>
+        {
+            var companyId = this.RequireCompanyId();
+            var status = await _subscriptionService.GetStatusAsync(companyId);
+            return ApiSuccessResult<CompanySubscriptionStatusDto>.Create(status, title: "موفق");
+        });
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> PurchaseItem([FromBody] ApiResult<SubscriptionPurchaseRequestDto>? input) =>
+        TryApiAsync<SubscriptionPurchaseResultDto>(async () =>
+        {
+            var catalogItemId = input?.Data?.CatalogItemId ?? 0;
+            if (catalogItemId <= 0)
+                return ApiFailedResult<SubscriptionPurchaseResultDto>.Create("آیتم اشتراک نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            var userId = this.GetUserId();
+            var result = await _subscriptionService.PurchaseCatalogItemAsync(companyId, catalogItemId, userId);
+            return result.Success
+                ? ApiSuccessResult<SubscriptionPurchaseResultDto>.Create(result, title: "موفق", message: result.Message)
+                : ApiFailedResult<SubscriptionPurchaseResultDto>.Create(result.Message);
+        });
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> PurchasePackage([FromBody] ApiResult<SubscriptionPurchaseRequestDto>? input) =>
+        TryApiAsync<SubscriptionPurchaseResultDto>(async () =>
+        {
+            var packageId = input?.Data?.PackageId ?? 0;
+            if (packageId <= 0)
+                return ApiFailedResult<SubscriptionPurchaseResultDto>.Create("بسته اشتراک نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            var userId = this.GetUserId();
+            var result = await _subscriptionService.PurchasePackageAsync(companyId, packageId, userId);
+            return result.Success
+                ? ApiSuccessResult<SubscriptionPurchaseResultDto>.Create(result, title: "موفق", message: result.Message)
+                : ApiFailedResult<SubscriptionPurchaseResultDto>.Create(result.Message);
+        });
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> SmsRecipients([FromBody] ApiResult<object>? input = null) =>
+        TryApiAsync<List<SmsRecipientDto>>(async () =>
+        {
+            var companyId = this.RequireCompanyId();
+            var list = await _userService.GetSmsRecipientsAsync(companyId);
+            return ApiSuccessResult<List<SmsRecipientDto>>.Create(list, title: "موفق");
+        });
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> SendSms([FromBody] ApiResult<SendSmsRequestDto>? input) =>
+        TryApiAsync<SendSmsResultDto>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || string.IsNullOrWhiteSpace(dto.MessageBody))
+                return ApiFailedResult<SendSmsResultDto>.Create("متن پیامک الزامی است");
+
+            var hasUsers = dto.UserIds is { Count: > 0 };
+            if (!hasUsers)
+                return ApiFailedResult<SendSmsResultDto>.Create("حداقل یک گیرنده انتخاب کنید");
+
+            var companyId = this.RequireCompanyId();
+            var userId = this.GetUserId();
+            var result = await _subscriptionService.SendSmsAsync(companyId, dto, userId);
+            if (!result.Success)
+                return ApiFailedResult<SendSmsResultDto>.Create(result.Message);
+
+            return ApiSuccessResult<SendSmsResultDto>.Create(result, title: "موفق", message: result.Message);
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> BasePricing([FromBody] ApiResult<object>? input = null) =>
+        TryApiAsync<SubscriptionBasePricingDto>(async () =>
+        {
+            var pricing = await _catalogService.GetBasePricingAsync();
+            return ApiSuccessResult<SubscriptionBasePricingDto>.Create(pricing, title: "موفق");
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> SaveBasePricing([FromBody] ApiResult<SubscriptionBasePricingSaveDto>? input) =>
+        TryApiAsync<SubscriptionBasePricingDto>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null)
+                return ApiFailedResult<SubscriptionBasePricingDto>.Create("اطلاعات نامعتبر است");
+
+            var saved = await _catalogService.SaveBasePricingAsync(dto);
+            return ApiSuccessResult<SubscriptionBasePricingDto>.Create(saved, title: "موفق", message: "قیمت‌های پایه ذخیره شد");
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> CatalogList([FromBody] ApiResult<object>? input = null) =>
+        TryApiAsync<List<SubscriptionCatalogItemDto>>(async () =>
+        {
+            var list = await _catalogService.GetCatalogItemsAsync();
+            return ApiSuccessResult<List<SubscriptionCatalogItemDto>>.Create(list, title: "موفق");
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> SaveCatalogItem([FromBody] ApiResult<SubscriptionCatalogItemSaveDto>? input) =>
+        TryApiAsync<SubscriptionCatalogItemDto>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || string.IsNullOrWhiteSpace(dto.Name))
+                return ApiFailedResult<SubscriptionCatalogItemDto>.Create("نام آیتم الزامی است");
+
+            var saved = await _catalogService.SaveCatalogItemAsync(dto);
+            return ApiSuccessResult<SubscriptionCatalogItemDto>.Create(saved, title: "موفق", message: "ذخیره شد");
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> DeleteCatalogItem([FromBody] ApiResult<IdRequestDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var id = input?.Data?.Id ?? 0;
+            if (id <= 0)
+                return ApiFailedResult<object>.Create("شناسه نامعتبر است");
+
+            await _catalogService.DeleteCatalogItemAsync(id);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "حذف شد");
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> SetCatalogItemActive([FromBody] ApiResult<SetActiveDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || dto.Id <= 0)
+                return ApiFailedResult<object>.Create("شناسه نامعتبر است");
+
+            await _catalogService.SetCatalogItemActiveAsync(dto.Id, dto.IsActive);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> PackageList([FromBody] ApiResult<object>? input = null) =>
+        TryApiAsync<List<SubscriptionPackageDto>>(async () =>
+        {
+            var list = await _catalogService.GetPackagesAsync();
+            return ApiSuccessResult<List<SubscriptionPackageDto>>.Create(list, title: "موفق");
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> SavePackage([FromBody] ApiResult<SubscriptionPackageSaveDto>? input) =>
+        TryApiAsync<SubscriptionPackageDto>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || string.IsNullOrWhiteSpace(dto.Name))
+                return ApiFailedResult<SubscriptionPackageDto>.Create("نام بسته الزامی است");
+
+            var saved = await _catalogService.SavePackageAsync(dto);
+            return ApiSuccessResult<SubscriptionPackageDto>.Create(saved, title: "موفق", message: "ذخیره شد");
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> DeletePackage([FromBody] ApiResult<IdRequestDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var id = input?.Data?.Id ?? 0;
+            if (id <= 0)
+                return ApiFailedResult<object>.Create("شناسه نامعتبر است");
+
+            await _catalogService.DeletePackageAsync(id);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "حذف شد");
+        });
+
+    [Authorize(Policy = "SuperAdminOnly")]
+    [HttpPost]
+    public Task<IActionResult> SetPackageActive([FromBody] ApiResult<SetActiveDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || dto.Id <= 0)
+                return ApiFailedResult<object>.Create("شناسه نامعتبر است");
+
+            await _catalogService.SetPackageActiveAsync(dto.Id, dto.IsActive);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
+        });
+}
+
+public class IdRequestDto
+{
+    public int Id { get; set; }
+}

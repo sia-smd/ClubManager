@@ -15,7 +15,7 @@
 
     let expiryPicker = null;
 
-    const table = PoolTable.createTable({
+    let table = PoolTable.createTable({
         container: "#poolTable",
         pageSize: 15,
         columns: [
@@ -37,7 +37,23 @@
             PoolTable.col.status("isActive"),
             PoolTable.col.edit()
         ],
-        onEdit: (item) => openModal("edit", item)
+        onEdit: (item) => openModal("edit", item),
+        onStatusChange: PoolApi.createStatusToggle({
+            getTable: () => table,
+            url: urls.update,
+            buildPayload: (row, isActive) => ({
+                id: row.id,
+                itemName: row.itemName,
+                category: row.category,
+                quantity: row.quantity,
+                unit: row.unit,
+                purchasePrice: row.purchasePrice,
+                sellingPrice: row.sellingPrice,
+                minStockQuantity: row.minStockQuantity,
+                expiryDate: row.expiryDate,
+                isActive
+            })
+        })
     });
 
     PoolApi.bindMoneyInput(document.getElementById("purchasePrice"));

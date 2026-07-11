@@ -1,4 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using pool.Configuration;
+using pool.Helper;
 using pool.Models;
 using pool.Models.Dtos.Admin;
 
@@ -8,11 +12,22 @@ public class CompanyAdminService
 {
     private readonly PoolManagerContext _db;
     private readonly ChatIntegrationService _chat;
+    private readonly CompanySubscriptionService _subscriptionService;
+    private readonly SubscriptionOptions _subscriptionOptions;
+    private readonly ILogger<CompanyAdminService> _logger;
 
-    public CompanyAdminService(PoolManagerContext db, ChatIntegrationService chat)
+    public CompanyAdminService(
+        PoolManagerContext db,
+        ChatIntegrationService chat,
+        CompanySubscriptionService subscriptionService,
+        IOptions<SubscriptionOptions> subscriptionOptions,
+        ILogger<CompanyAdminService> logger)
     {
         _db = db;
         _chat = chat;
+        _subscriptionService = subscriptionService;
+        _subscriptionOptions = subscriptionOptions.Value;
+        _logger = logger;
     }
 
     public async Task<List<CompanyListItemDto>> GetListAsync(bool activeOnly = false)
@@ -20,6 +35,8 @@ public class CompanyAdminService
         var query = _db.Companies.AsNoTracking();
         if (activeOnly)
             query = query.Where(c => c.IsActive != false);
+
+        var defaultRate = _subscriptionOptions.DefaultDailyDeductionRate;
 
         return await query
             .OrderByDescending(c => c.Id)
@@ -32,7 +49,40 @@ public class CompanyAdminService
                 Description = c.Description,
                 IsActive = c.IsActive ?? false,
                 ChatChannelId = c.ChatChannelId,
-                CreateDate = c.CreateDate
+                DailyDeductionRate = _db.CompanySubscriptions
+                    .Where(s => s.CompanyId == c.Id)
+                    .Select(s => (decimal?)s.DailyDeductionRate)
+                    .FirstOrDefault() ?? defaultRate,
+                MembershipBalance = _db.CompanySubscriptions
+                    .Where(s => s.CompanyId == c.Id)
+                    .Select(s => (decimal?)s.MembershipBalance)
+                    .FirstOrDefault() ?? 0,
+                CreateDate = c.CreateDate,
+                UserCount = _db.UserCompanies.Count(uc => uc.CompanyId == c.Id && uc.IsActive),
+                TotalSales = _db.Credits
+                    .Where(cr => cr.CompanyService != null && cr.CompanyService.CompanyId == c.Id)
+                    .Sum(cr => (decimal?)(cr.FinalPrice ?? cr.PriceAmount ?? 0)) ?? 0,
+                HasAdmin = _db.UserCompanies.Any(uc =>
+                    uc.CompanyId == c.Id &&
+                    uc.IsActive &&
+                    uc.Role != null &&
+                    uc.Role.RoleName == "Admin"),
+                AdminMobile = _db.UserCompanies
+                    .Where(uc =>
+                        uc.CompanyId == c.Id &&
+                        uc.IsActive &&
+                        uc.Role != null &&
+                        uc.Role.RoleName == "Admin")
+                    .Select(uc => uc.User.Mobile)
+                    .FirstOrDefault(),
+                AdminName = _db.UserCompanies
+                    .Where(uc =>
+                        uc.CompanyId == c.Id &&
+                        uc.IsActive &&
+                        uc.Role != null &&
+                        uc.Role.RoleName == "Admin")
+                    .Select(uc => ((uc.User.FirstName ?? "") + " " + (uc.User.LastName ?? "")).Trim())
+                    .FirstOrDefault()
             })
             .ToListAsync();
     }
@@ -46,31 +96,89 @@ public class CompanyAdminService
         if (await _db.Companies.AnyAsync(c => c.CompanyName == name && c.IsActive != false))
             throw new InvalidOperationException("باشگاهی با این نام قبلاً ثبت شده است");
 
-        var entity = new Company
+        var adminMobile = LoginIdentifierNormalizer.Normalize(dto.AdminMobile);
+        if (string.IsNullOrWhiteSpace(adminMobile))
+            throw new InvalidOperationException("شماره موبایل مدیر باشگاه الزامی است");
+
+        if (!LoginIdentifierNormalizer.IsValidMobile(adminMobile))
+            throw new InvalidOperationException("شماره موبایل مدیر باشگاه نامعتبر است");
+
+        if (string.IsNullOrWhiteSpace(dto.AdminPassword))
+            throw new InvalidOperationException("رمز عبور مدیر باشگاه الزامی است");
+
+        await ClubAdminProvisioner.ValidateMobileForNewClubAdminAsync(_db, adminMobile);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        try
         {
-            CompanyName = name,
-            Description = dto.Description?.Trim(),
-            Phone = dto.Phone?.Trim(),
-            Address = dto.Address?.Trim(),
-            IsActive = dto.IsActive,
-            CreateDate = DateTime.Now,
-            MemberShip = 0
-        };
+            var entity = new Company
+            {
+                CompanyName = name,
+                Description = dto.Description?.Trim(),
+                Phone = dto.Phone?.Trim(),
+                Address = dto.Address?.Trim(),
+                IsActive = dto.IsActive,
+                CreateDate = DateTime.Now,
+                MemberShip = 0
+            };
 
-        _db.Companies.Add(entity);
-        await _db.SaveChangesAsync();
+            _db.Companies.Add(entity);
+            await _db.SaveChangesAsync();
 
-        _db.Units.Add(new Unit
+            var unitId = await UnitIdHelper.AllocateNextIdAsync(_db);
+            _db.Units.Add(new Unit
+            {
+                Id = unitId,
+                UnitName = "واحد اصلی",
+                CompanyId = entity.Id,
+                IsActive = true
+            });
+
+            var dailyRate = dto.DailyDeductionRate > 0
+                ? dto.DailyDeductionRate
+                : _subscriptionOptions.DefaultDailyDeductionRate;
+
+            _db.CompanySubscriptions.Add(new CompanySubscription
+            {
+                CompanyId = entity.Id,
+                MembershipBalance = 0,
+                DailyDeductionRate = dailyRate,
+                SmsBalance = 0,
+                HasChat = false,
+                UpdatedAt = DateTime.Now
+            });
+
+            await _db.SaveChangesAsync();
+
+            var adminResult = await ClubAdminProvisioner.EnsureClubAdminAsync(
+                _db,
+                adminMobile,
+                dto.AdminPassword.Trim(),
+                entity.Id,
+                _logger);
+
+            await transaction.CommitAsync();
+
+            try
+            {
+                await _chat.OnStaffJoinedCompanyAsync(adminResult.UserId, entity.Id);
+                await _chat.OnCompanyCreatedAsync(entity.Id, createdByUserId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Chat integration failed after creating club {CompanyId}", entity.Id);
+            }
+
+            return await GetByIdAsync(entity.Id)
+                ?? throw new InvalidOperationException("باشگاه ثبت شد اما در لیست یافت نشد");
+        }
+        catch (Exception ex)
         {
-            UnitName = "واحد اصلی",
-            CompanyId = entity.Id,
-            IsActive = true
-        });
-        await _db.SaveChangesAsync();
-
-        await _chat.OnCompanyCreatedAsync(entity.Id, createdByUserId);
-
-        return Map(entity);
+            await transaction.RollbackAsync();
+            throw ex is DbUpdateException dbEx
+                ? DbExceptionHelper.ToSaveException(dbEx)
+                : ex;
+        }
     }
 
     public async Task<CompanyListItemDto> UpdateAsync(CompanyUpdateDto dto)
@@ -88,7 +196,15 @@ public class CompanyAdminService
         entity.IsActive = dto.IsActive;
 
         await _db.SaveChangesAsync();
-        return Map(entity);
+
+        await _subscriptionService.EnsureCompanySubscriptionAsync(entity.Id);
+        var dailyRate = dto.DailyDeductionRate > 0
+            ? dto.DailyDeductionRate
+            : _subscriptionOptions.DefaultDailyDeductionRate;
+        await _subscriptionService.SetDailyDeductionRateAsync(entity.Id, dailyRate);
+
+        return await GetByIdAsync(entity.Id)
+            ?? throw new InvalidOperationException("باشگاه یافت نشد");
     }
 
     public async Task DeleteAsync(int id)
@@ -106,15 +222,9 @@ public class CompanyAdminService
         await _db.SaveChangesAsync();
     }
 
-    private static CompanyListItemDto Map(Company entity) => new()
+    private async Task<CompanyListItemDto?> GetByIdAsync(int companyId)
     {
-        Id = entity.Id,
-        CompanyName = entity.CompanyName ?? $"باشگاه #{entity.Id}",
-        Phone = entity.Phone,
-        Address = entity.Address,
-        Description = entity.Description,
-        IsActive = entity.IsActive ?? false,
-        ChatChannelId = entity.ChatChannelId,
-        CreateDate = entity.CreateDate
-    };
+        var list = await GetListAsync(activeOnly: false);
+        return list.FirstOrDefault(c => c.Id == companyId);
+    }
 }

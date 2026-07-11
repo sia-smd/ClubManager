@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using pool.Configuration;
 using pool.Helper;
@@ -44,15 +45,24 @@ public class CompanyController : BaseController
             if (dto is null || string.IsNullOrWhiteSpace(dto.CompanyName))
                 return ApiFailedResult<CompanyListItemDto>.Create("نام باشگاه الزامی است");
 
+            if (string.IsNullOrWhiteSpace(dto.AdminMobile))
+                return ApiFailedResult<CompanyListItemDto>.Create("شماره موبایل مدیر باشگاه الزامی است");
+
+            if (string.IsNullOrWhiteSpace(dto.AdminPassword))
+                return ApiFailedResult<CompanyListItemDto>.Create("رمز عبور مدیر باشگاه الزامی است");
+
             var createdByUserId = this.RequireUserId();
             try
             {
                 var created = await _service.CreateAsync(dto, createdByUserId);
-                return ApiSuccessResult<CompanyListItemDto>.Create(created, title: "موفق", message: "باشگاه ثبت شد");
+                return ApiSuccessResult<CompanyListItemDto>.Create(created, title: "موفق", message: "باشگاه و مدیر آن با موفقیت ثبت شد");
             }
             catch (Exception ex)
             {
-                return ApiFailedResult<CompanyListItemDto>.Create(ex.Message);
+                var message = ex is DbUpdateException dbEx
+                    ? DbExceptionHelper.GetSaveErrorMessage(dbEx)
+                    : ex.Message;
+                return ApiFailedResult<CompanyListItemDto>.Create(message);
             }
         });
 

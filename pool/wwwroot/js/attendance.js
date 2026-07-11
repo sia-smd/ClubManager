@@ -84,7 +84,12 @@
                                 <td class="text-end">
                                     ${s.isAttendedToday
                                         ? '<span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> حاضر شده</span>'
-                                        : `<button type="button" class="btn btn-sm btn-primary btn-present" data-enrollment="${s.userCompanyServiceId}" data-session="${s.todaySessionId || ""}">ثبت حضور</button>`}
+                                        : PoolApi.actionIconButton(
+                                            "bi-clipboard-check",
+                                            "ثبت حضور",
+                                            "btn-primary btn-present",
+                                            `data-enrollment="${s.userCompanyServiceId}" data-session="${s.todaySessionId || ""}"`
+                                        )}
                                 </td>
                             </tr>`).join("")}
                         </tbody>

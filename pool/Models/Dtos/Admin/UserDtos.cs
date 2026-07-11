@@ -47,6 +47,20 @@ public class NationalIdCheckDto
     public int? ExcludeUserId { get; set; }
 }
 
+public class UserLookupResultDto
+{
+    public bool Found { get; set; }
+    public int? UserId { get; set; }
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+    public string? Mobile { get; set; }
+    public string? NationalId { get; set; }
+    public bool AlreadyInCompany { get; set; }
+    public bool IsSystemSuperAdmin { get; set; }
+    public int? ClubRoleId { get; set; }
+    public string? ClubRoleName { get; set; }
+}
+
 public class UserCreateResultDto : UserListItemDto
 {
     public bool NationalIdAlreadyInSystem { get; set; }

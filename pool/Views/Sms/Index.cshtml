@@ -1,0 +1,63 @@
+@{
+    ViewData["Title"] = "ارسال پیامک";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/sms.css" asp-append-version="true" />
+}
+
+<div class="sms-page container-fluid px-0">
+    <div id="smsAlert" class="alert d-none mb-3" role="alert"></div>
+
+    <div id="smsLoading" class="sms-loading">
+        <div class="spinner-border text-primary mb-2" role="status"></div>
+        <div>در حال بارگذاری...</div>
+    </div>
+
+    <div id="smsContent" class="d-none">
+        <header class="sms-header admin-card mb-3">
+            <div>
+                <h1 class="h4 mb-1"><i class="bi bi-send text-primary me-1"></i> ارسال پیامک</h1>
+                <p class="text-muted small mb-0">گیرندگان را انتخاب کنید و پیام را در پایین صفحه ارسال کنید.</p>
+            </div>
+            <div class="sms-balance-pill">
+                <span class="text-muted small">اعتبار باقی‌مانده</span>
+                <strong id="smsBalanceText">—</strong>
+            </div>
+        </header>
+
+        <div id="smsNoCredit" class="admin-card sms-empty-state d-none">
+            <i class="bi bi-chat-square-text"></i>
+            <p class="mb-0">اعتبار پیامک ندارید. از بخش <a href="@Url.Action("Index", "Subscription")">اشتراک باشگاه</a> بسته پیامک خریداری کنید.</p>
+        </div>
+
+        <div id="smsMain" class="d-none">
+            <section class="admin-card mb-3">
+                <div class="sms-toolbar">
+                    <input type="search" class="form-control" id="smsUserSearch" placeholder="جستجو نام، موبایل، نقش..." />
+                    <div class="sms-toolbar-actions">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSmsSelectAll">انتخاب همه</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSmsClearAll">پاک کردن</button>
+                        <span class="sms-selected-count" id="smsSelectedCount">۰ نفر انتخاب شده</span>
+                    </div>
+                </div>
+                <div id="smsRecipientGrid" class="row g-3 sms-recipient-grid"></div>
+            </section>
+
+            <section class="admin-card sms-compose">
+                <label class="form-label" for="smsBody">متن پیامک</label>
+                <textarea class="form-control" id="smsBody" rows="4" placeholder="متن پیامک را بنویسید..."></textarea>
+                <div class="d-flex justify-content-end mt-3">
+                    <button type="button" class="btn btn-primary px-4" id="btnSendSms">
+                        <i class="bi bi-send me-1"></i> ارسال پیامک
+                    </button>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/sms.js" asp-append-version="true"></script>
+}

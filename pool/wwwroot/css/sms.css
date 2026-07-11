@@ -1,0 +1,140 @@
+.sms-page {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.sms-loading {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: #6c757d;
+}
+
+.sms-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    flex-wrap: wrap;
+}
+
+.sms-balance-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.15rem;
+    background: #f0f7ff;
+    border: 1px solid #cfe2ff;
+    border-radius: 0.75rem;
+    padding: 0.65rem 1rem;
+    min-width: 8rem;
+}
+
+.sms-balance-pill strong {
+    font-size: 1.15rem;
+    color: #0d6efd;
+}
+
+.sms-empty-state {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+    color: #6c757d;
+}
+
+.sms-empty-state i {
+    font-size: 2rem;
+    display: block;
+    margin-bottom: 0.75rem;
+    opacity: 0.6;
+}
+
+.sms-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.sms-toolbar .form-control {
+    flex: 1 1 220px;
+    max-width: 360px;
+}
+
+.sms-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.sms-selected-count {
+    font-size: 0.875rem;
+    color: #495057;
+    padding-inline: 0.25rem;
+}
+
+.sms-recipient-grid {
+    min-height: 4rem;
+}
+
+.sms-user-card {
+    height: 100%;
+}
+
+.sms-user-card label {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0.85rem 1rem;
+    border: 1px solid #e9ecef;
+    border-radius: 0.75rem;
+    background: #fff;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    height: 100%;
+}
+
+.sms-user-card label:hover {
+    border-color: #b6d4fe;
+    background: #f8fbff;
+}
+
+.sms-user-card input:checked + .sms-user-card-body,
+.sms-user-card label:has(input:checked) {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 1px rgba(13, 110, 253, 0.15);
+    background: #f0f7ff;
+}
+
+.sms-user-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.sms-user-card-body strong {
+    font-size: 0.95rem;
+    line-height: 1.35;
+}
+
+.sms-user-card-body small {
+    color: #6c757d;
+    line-height: 1.4;
+}
+
+.sms-compose {
+    padding: 1.25rem 1.5rem;
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 2;
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.06);
+}
+
+.sms-grid-empty {
+    text-align: center;
+    color: #6c757d;
+    padding: 2rem 1rem;
+}

@@ -2,6 +2,7 @@
     ViewData["Title"] = "پیام‌ها";
     var embedUrl = ViewBag.EmbedUrl as string;
     var disabled = ViewBag.ChatDisabled as bool? == true;
+    var noSubscription = ViewBag.ChatNoSubscription as bool? == true;
     var unreachable = ViewBag.ChatUnreachable as bool? == true;
     var chatBaseUrl = ViewBag.ChatBaseUrl as string ?? "http://localhost:5000";
 }
@@ -12,6 +13,19 @@
         <div class="admin-card p-4 text-center">
             <i class="bi bi-chat-dots text-muted" style="font-size:2rem;"></i>
             <p class="mt-3 mb-0 text-muted">سرویس پیام‌رسانی فعال نیست. در appsettings مقدار <code>Chat:HasChat</code> را <code>true</code> کنید.</p>
+        </div>
+    }
+    else if (noSubscription)
+    {
+        <div class="admin-card p-4 text-center">
+            <i class="bi bi-chat-square-text text-muted" style="font-size:2rem;"></i>
+            <p class="mt-3 mb-2 fw-semibold">بسته چت برای باشگاه شما فعال نیست</p>
+            <p class="mb-0 text-muted small">
+                فعال‌کردن چت در appsettings فقط امکان استفاده را فراهم می‌کند.
+                برای دیدن منوی پیام‌ها، ادمین باشگاه باید از بخش
+                <a href="@Url.Action("Index", "Subscription")">اشتراک باشگاه</a>
+                بسته چت خریداری کند.
+            </p>
         </div>
     }
     else if (unreachable)

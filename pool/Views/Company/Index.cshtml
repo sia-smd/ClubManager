@@ -19,7 +19,7 @@
                 <h5 class="modal-title" id="modalTitle">افزودن باشگاه</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form id="dataForm">
+            <form id="dataForm" novalidate>
                 <input type="hidden" id="recordId" value="0" />
                 <div class="modal-body">
                     <div class="row g-3">
@@ -30,6 +30,29 @@
                         <div class="col-12 col-md-6">
                             <label class="form-label" for="phone">تلفن</label>
                             <input type="text" class="form-control" id="phone" maxlength="11" dir="ltr" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="dailyDeductionRate">کسر روزانه عضویت (تومان)</label>
+                            <input type="text" class="form-control" id="dailyDeductionRate" inputmode="numeric" dir="ltr" />
+                        </div>
+                        <div id="adminFieldsSection" class="col-12">
+                            <div class="border rounded p-3 bg-light">
+                                <h6 class="mb-3">مدیر باشگاه</h6>
+                                <p class="text-muted small mb-3">
+                                    هنگام ثبت باشگاه، حساب مدیر با شماره موبایل یکتا ساخته می‌شود.
+                                    هر شماره فقط می‌تواند به یک باشگاه اختصاص داشته باشد.
+                                </p>
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label" for="adminMobile">موبایل مدیر باشگاه</label>
+                                        <input type="text" class="form-control" id="adminMobile" name="adminMobile" maxlength="11" dir="ltr" inputmode="numeric" placeholder="09xxxxxxxxx" autocomplete="off" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label" for="adminPassword">رمز عبور مدیر</label>
+                                        <input type="password" class="form-control" id="adminPassword" name="adminPassword" dir="ltr" autocomplete="new-password" />
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="address">آدرس</label>

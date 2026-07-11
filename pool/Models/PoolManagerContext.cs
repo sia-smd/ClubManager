@@ -59,6 +59,22 @@ public partial class PoolManagerContext : DbContext
 
     public virtual DbSet<ClassTeacher> ClassTeachers { get; set; }
 
+    public virtual DbSet<SubscriptionCatalogItem> SubscriptionCatalogItems { get; set; }
+
+    public virtual DbSet<SubscriptionBasePricing> SubscriptionBasePricings { get; set; }
+
+    public virtual DbSet<SubscriptionPackage> SubscriptionPackages { get; set; }
+
+    public virtual DbSet<SubscriptionPackageItem> SubscriptionPackageItems { get; set; }
+
+    public virtual DbSet<CompanySubscription> CompanySubscriptions { get; set; }
+
+    public virtual DbSet<CompanyMembershipDeduction> CompanyMembershipDeductions { get; set; }
+
+    public virtual DbSet<CompanySmsLog> CompanySmsLogs { get; set; }
+
+    public virtual DbSet<CompanySubscriptionPurchase> CompanySubscriptionPurchases { get; set; }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         // Connection string comes from appsettings via Program.cs (AddDbContext).
@@ -277,6 +293,59 @@ public partial class PoolManagerContext : DbContext
             entity.HasOne(d => d.User).WithMany(p => p.UserOridinaryCompanies)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_UserOridinaryCompany_Users");
+        });
+
+        modelBuilder.Entity<SubscriptionCatalogItem>(entity =>
+        {
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.Quantity).HasDefaultValue(1);
+        });
+
+        modelBuilder.Entity<SubscriptionBasePricing>(entity =>
+        {
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(getdate())");
+        });
+
+        modelBuilder.Entity<SubscriptionPackage>(entity =>
+        {
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+        });
+
+        modelBuilder.Entity<SubscriptionPackageItem>(entity =>
+        {
+            entity.HasOne(d => d.Package).WithMany(p => p.Items)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(d => d.CatalogItem).WithMany(p => p.PackageItems)
+                .OnDelete(DeleteBehavior.SetNull)
+                .IsRequired(false);
+        });
+
+        modelBuilder.Entity<CompanySubscription>(entity =>
+        {
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(getdate())");
+            entity.HasOne(d => d.Company).WithOne(p => p.CompanySubscription)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CompanyMembershipDeduction>(entity =>
+        {
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+            entity.HasIndex(e => new { e.CompanyId, e.DeductionDate })
+                .HasDatabaseName("IX_CompanyMembershipDeduction_Company_Date");
+        });
+
+        modelBuilder.Entity<CompanySmsLog>(entity =>
+        {
+            entity.Property(e => e.SentAt).HasDefaultValueSql("(getdate())");
+            entity.HasIndex(e => e.CompanyId).HasDatabaseName("IX_CompanySmsLog_Company");
+        });
+
+        modelBuilder.Entity<CompanySubscriptionPurchase>(entity =>
+        {
+            entity.Property(e => e.PurchasedAt).HasDefaultValueSql("(getdate())");
         });
 
         OnModelCreatingPartial(modelBuilder);

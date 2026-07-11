@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using pool.Models;
 
@@ -22,7 +23,9 @@ public abstract class BaseController : Controller
         catch (Exception ex)
         {
             LogException(ex);
-            return ApiFailed<T>("خطا در سرور");
+            var env = HttpContext.RequestServices.GetService<IWebHostEnvironment>();
+            var message = env?.IsDevelopment() == true ? ex.Message : "خطا در سرور";
+            return ApiFailed<T>(message);
         }
     }
 

@@ -2,8 +2,7 @@
     const urls = {
         list: "/Role/List",
         create: "/Role/Create",
-        update: "/Role/Update",
-        remove: "/Role/Delete"
+        update: "/Role/Update"
     };
 
     const form = document.getElementById("dataForm");
@@ -14,7 +13,7 @@
     const recordId = document.getElementById("recordId");
     const btnAdd = document.getElementById("btnAdd");
 
-    const table = PoolTable.createTable({
+    let table = PoolTable.createTable({
         container: "#poolTable",
         columns: [
             PoolTable.col.index(),
@@ -25,19 +24,15 @@
                 render: (row) => PoolApi.formatMoney(row.usersCount ?? 0)
             },
             PoolTable.col.status("isActive"),
-            {
-                title: "عملیات",
-                align: "center",
-                className: "text-center",
-                width: "170px",
-                render: (row) => `
-                    <div class="d-flex gap-2 justify-content-center">
-                        <button type="button" class="btn btn-sm btn-outline-primary btn-role-edit" data-id="${row.id}">ویرایش</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btn-role-delete" data-id="${row.id}">حذف</button>
-                    </div>`
-            }
+            PoolTable.col.edit()
         ],
-        emptyText: "نقشی ثبت نشده است"
+        emptyText: "نقشی ثبت نشده است",
+        onEdit: (item) => openModal("edit", item),
+        onStatusChange: PoolApi.createStatusToggle({
+            getTable: () => table,
+            url: "/Role/SetActive",
+            buildPayload: (row, isActive) => ({ id: row.id, isActive })
+        })
     });
 
     async function loadTable() {
@@ -62,37 +57,6 @@
         modal?.show();
     }
 
-    async function deleteRole(id) {
-        const row = (table?.getData() || []).find((x) => x.id === id);
-        const name = row?.farsiName || "این نقش";
-        const confirmed = await PoolDialog.confirm({
-            title: "حذف نقش",
-            message: `آیا از حذف «${name}» مطمئن هستید؟`,
-            confirmText: "بله، حذف شود",
-            variant: "danger"
-        });
-        if (!confirmed) return;
-
-        try {
-            const result = await PoolApi.post(urls.remove, { id });
-            if (!PoolApi.isSuccess(result)) {
-                await PoolDialog.alert({
-                    title: "خطا",
-                    message: PoolApi.getMessage(result, "خطا در حذف نقش"),
-                    variant: "danger"
-                });
-                return;
-            }
-            await loadTable();
-        } catch {
-            await PoolDialog.alert({
-                title: "خطا",
-                message: "خطا در ارتباط با سرور",
-                variant: "danger"
-            });
-        }
-    }
-
     if (btnAdd) {
         btnAdd.innerHTML = '<i class="bi bi-plus-lg"></i> افزودن نقش';
         btnAdd.addEventListener("click", function (e) {
@@ -100,22 +64,6 @@
             openModal("add", null);
         });
     }
-
-    document.getElementById("poolTable")?.addEventListener("click", function (e) {
-        const editBtn = e.target.closest(".btn-role-edit");
-        if (editBtn) {
-            const id = parseInt(editBtn.getAttribute("data-id"), 10);
-            const row = (table?.getData() || []).find((x) => x.id === id);
-            if (row) openModal("edit", row);
-            return;
-        }
-
-        const deleteBtn = e.target.closest(".btn-role-delete");
-        if (deleteBtn) {
-            const id = parseInt(deleteBtn.getAttribute("data-id"), 10);
-            if (!Number.isNaN(id) && id > 0) deleteRole(id);
-        }
-    });
 
     form.addEventListener("submit", async function (e) {
         e.preventDefault();

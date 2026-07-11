@@ -57,4 +57,55 @@
             closeSidebar();
         }
     });
+
+    initClubSwitcher();
 })();
+
+async function initClubSwitcher() {
+    const host = document.getElementById("clubSwitchHost");
+    if (!host) return;
+
+    try {
+        const res = await fetch("/Auth/MyCompanies", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify({ type: "success", data: {} })
+        });
+        const result = await res.json();
+        if (result.type !== "success") return;
+
+        const companies = result.data || result.Data || [];
+        if (companies.length <= 1) return;
+
+        host.classList.remove("d-none");
+        const select = document.createElement("select");
+        select.className = "form-select form-select-sm d-inline-block w-auto";
+        select.id = "clubSwitchSelect";
+
+        companies.forEach((c) => {
+            const opt = document.createElement("option");
+            opt.value = c.companyId ?? c.CompanyId;
+            opt.textContent = c.companyName ?? c.CompanyName ?? `باشگاه ${opt.value}`;
+            select.appendChild(opt);
+        });
+
+        host.innerHTML = "";
+        host.appendChild(select);
+
+        select.addEventListener("change", async () => {
+            const companyId = parseInt(select.value, 10);
+            if (!companyId) return;
+            const sw = await fetch("/Auth/SwitchCompany", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({ type: "success", data: { companyId } })
+            });
+            const swResult = await sw.json();
+            if (swResult.type === "success") {
+                window.location.href = swResult.data?.redirectUrl || swResult.Data?.RedirectUrl || "/Home/Index";
+            }
+        });
+    } catch {
+        /* ignore */
+    }
+}

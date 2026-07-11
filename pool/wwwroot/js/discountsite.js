@@ -8,7 +8,7 @@
     const modalTitle = document.getElementById("modalTitle");
     const recordId = document.getElementById("recordId");
 
-    const table = PoolTable.createTable({
+    let table = PoolTable.createTable({
         container: "#poolTable",
         columns: [
             PoolTable.col.index(),
@@ -22,7 +22,19 @@
             PoolTable.col.status("isActive"),
             PoolTable.col.edit()
         ],
-        onEdit: (item) => openModal("edit", item)
+        onEdit: (item) => openModal("edit", item),
+        onStatusChange: PoolApi.createStatusToggle({
+            getTable: () => table,
+            url: urls.update,
+            buildPayload: (row, isActive) => ({
+                id: row.id,
+                siteName: row.siteName,
+                discountPercent: row.discountPercent,
+                startDate: row.startDate,
+                endDate: row.endDate,
+                isActive
+            })
+        })
     });
 
     async function loadTable() {

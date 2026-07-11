@@ -27,8 +27,10 @@ public class ChatSyncRetryWorker : BackgroundService
             {
                 using var scope = _scopeFactory.CreateScope();
                 var chat = scope.ServiceProvider.GetRequiredService<ChatIntegrationService>();
+                var provisioning = scope.ServiceProvider.GetRequiredService<ChatClubProvisioningService>();
                 await chat.EnqueueMissingChatSyncJobsAsync(stoppingToken);
                 await chat.ProcessPendingChatSyncJobsAsync(stoppingToken);
+                await provisioning.ProvisionCompaniesWithChatSubscriptionAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

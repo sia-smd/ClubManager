@@ -248,6 +248,24 @@ public static class DatabaseSchemaInitializer
             IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Users') AND name = 'ChatUserId')
                 ALTER TABLE dbo.Users ADD ChatUserId NVARCHAR(36) NULL;
             """),
+        ("Users.IsSuperAdmin", """
+            IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Users') AND name = 'IsSuperAdmin')
+                ALTER TABLE dbo.Users ADD IsSuperAdmin BIT NOT NULL CONSTRAINT DF_Users_IsSuperAdmin DEFAULT (0);
+            """),
+        ("UserCompany.PromoteSuperAdminUsers", """
+            UPDATE u
+            SET u.IsSuperAdmin = 1
+            FROM dbo.Users u
+            INNER JOIN dbo.UserCompany uc ON uc.UserId = u.Id
+            INNER JOIN dbo.Roles r ON r.Id = uc.RoleId
+            WHERE r.RoleName = N'SuperAdmin';
+            """),
+        ("UserCompany.RemoveSuperAdminLinks", """
+            DELETE uc
+            FROM dbo.UserCompany uc
+            INNER JOIN dbo.Roles r ON r.Id = uc.RoleId
+            WHERE r.RoleName = N'SuperAdmin';
+            """),
         ("ChatSyncJob.Create", """
             IF OBJECT_ID(N'dbo.ChatSyncJob', N'U') IS NULL
             BEGIN
@@ -280,6 +298,248 @@ public static class DatabaseSchemaInitializer
         ("Roles.IsActive", """
             IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Roles') AND name = 'IsActive')
                 ALTER TABLE dbo.Roles ADD IsActive BIT NOT NULL CONSTRAINT DF_Roles_IsActive DEFAULT (1);
+            """),
+        ("SubscriptionCatalogItem.Create", """
+            IF OBJECT_ID(N'dbo.SubscriptionCatalogItem', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.SubscriptionCatalogItem (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    Name NVARCHAR(100) NOT NULL,
+                    Description NVARCHAR(500) NULL,
+                    ItemType TINYINT NOT NULL,
+                    Price DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_Price DEFAULT (0),
+                    MembershipCredit DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_MembershipCredit DEFAULT (0),
+                    SmsQuantity INT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_SmsQuantity DEFAULT (0),
+                    EnablesChat BIT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_EnablesChat DEFAULT (0),
+                    IsActive BIT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_IsActive DEFAULT (1),
+                    SortOrder INT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_SortOrder DEFAULT (0),
+                    CreatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_CreatedAt DEFAULT (GETDATE())
+                );
+            END
+            """),
+        ("SubscriptionPackage.Create", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackage', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.SubscriptionPackage (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    Name NVARCHAR(100) NOT NULL,
+                    Description NVARCHAR(500) NULL,
+                    Price DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionPackage_Price DEFAULT (0),
+                    IsActive BIT NOT NULL CONSTRAINT DF_SubscriptionPackage_IsActive DEFAULT (1),
+                    SortOrder INT NOT NULL CONSTRAINT DF_SubscriptionPackage_SortOrder DEFAULT (0),
+                    CreatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_SubscriptionPackage_CreatedAt DEFAULT (GETDATE())
+                );
+            END
+            """),
+        ("SubscriptionPackageItem.Create", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackageItem', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.SubscriptionPackageItem (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    PackageId INT NOT NULL,
+                    CatalogItemId INT NOT NULL,
+                    Quantity INT NOT NULL CONSTRAINT DF_SubscriptionPackageItem_Quantity DEFAULT (1),
+                    CONSTRAINT FK_SubscriptionPackageItem_Package FOREIGN KEY (PackageId)
+                        REFERENCES dbo.SubscriptionPackage(Id) ON DELETE CASCADE,
+                    CONSTRAINT FK_SubscriptionPackageItem_CatalogItem FOREIGN KEY (CatalogItemId)
+                        REFERENCES dbo.SubscriptionCatalogItem(Id)
+                );
+            END
+            """),
+        ("SubscriptionBasePricing.Create", """
+            IF OBJECT_ID(N'dbo.SubscriptionBasePricing', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.SubscriptionBasePricing (
+                    Id INT NOT NULL PRIMARY KEY,
+                    MembershipUnitPrice DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionBasePricing_MembershipUnitPrice DEFAULT (1000000),
+                    MembershipUnitCredit DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionBasePricing_MembershipUnitCredit DEFAULT (1000000),
+                    SmsUnitPrice DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionBasePricing_SmsUnitPrice DEFAULT (25000),
+                    ChatUnitPricePerDay DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionBasePricing_ChatUnitPricePerDay DEFAULT (333333),
+                    UpdatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_SubscriptionBasePricing_UpdatedAt DEFAULT (GETDATE())
+                );
+                INSERT INTO dbo.SubscriptionBasePricing (Id) VALUES (1);
+            END
+            """),
+        ("SubscriptionCatalogItem.Quantity", """
+            IF OBJECT_ID(N'dbo.SubscriptionCatalogItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionCatalogItem') AND name = 'Quantity')
+                ALTER TABLE dbo.SubscriptionCatalogItem ADD Quantity INT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_Quantity DEFAULT (1);
+            """),
+        ("SubscriptionCatalogItem.DiscountType", """
+            IF OBJECT_ID(N'dbo.SubscriptionCatalogItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionCatalogItem') AND name = 'DiscountType')
+                ALTER TABLE dbo.SubscriptionCatalogItem ADD DiscountType TINYINT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_DiscountType DEFAULT (0);
+            """),
+        ("SubscriptionCatalogItem.DiscountValue", """
+            IF OBJECT_ID(N'dbo.SubscriptionCatalogItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionCatalogItem') AND name = 'DiscountValue')
+                ALTER TABLE dbo.SubscriptionCatalogItem ADD DiscountValue DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_DiscountValue DEFAULT (0);
+            """),
+        ("SubscriptionCatalogItem.OriginalPrice", """
+            IF OBJECT_ID(N'dbo.SubscriptionCatalogItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionCatalogItem') AND name = 'OriginalPrice')
+                ALTER TABLE dbo.SubscriptionCatalogItem ADD OriginalPrice DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_OriginalPrice DEFAULT (0);
+            """),
+        ("SubscriptionCatalogItem.PricingBackfill", """
+            IF OBJECT_ID(N'dbo.SubscriptionCatalogItem', N'U') IS NOT NULL
+            BEGIN
+                IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionCatalogItem') AND name = 'OriginalPrice')
+                    UPDATE dbo.SubscriptionCatalogItem
+                    SET OriginalPrice = Price
+                    WHERE OriginalPrice = 0 AND Price > 0;
+
+                IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionCatalogItem') AND name = 'Quantity')
+                    UPDATE dbo.SubscriptionCatalogItem
+                    SET Quantity = CASE
+                        WHEN ItemType = 2 AND SmsQuantity > 0 THEN SmsQuantity
+                        WHEN ItemType = 1 AND MembershipCredit > 0 THEN CAST(MembershipCredit / 1000000 AS INT)
+                        ELSE 1 END
+                    WHERE Quantity <= 1;
+            END
+            """),
+        ("SubscriptionPackageItem.DiscountType", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackageItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionPackageItem') AND name = 'DiscountType')
+                ALTER TABLE dbo.SubscriptionPackageItem ADD DiscountType TINYINT NOT NULL CONSTRAINT DF_SubscriptionPackageItem_DiscountType DEFAULT (0);
+            """),
+        ("SubscriptionPackageItem.DiscountValue", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackageItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionPackageItem') AND name = 'DiscountValue')
+                ALTER TABLE dbo.SubscriptionPackageItem ADD DiscountValue DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionPackageItem_DiscountValue DEFAULT (0);
+            """),
+        ("SubscriptionPackageItem.OriginalPrice", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackageItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionPackageItem') AND name = 'OriginalPrice')
+                ALTER TABLE dbo.SubscriptionPackageItem ADD OriginalPrice DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionPackageItem_OriginalPrice DEFAULT (0);
+            """),
+        ("SubscriptionPackageItem.FinalPrice", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackageItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionPackageItem') AND name = 'FinalPrice')
+                ALTER TABLE dbo.SubscriptionPackageItem ADD FinalPrice DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionPackageItem_FinalPrice DEFAULT (0);
+            """),
+        ("SubscriptionPackageItem.ItemType.Add", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackageItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionPackageItem') AND name = 'ItemType')
+                ALTER TABLE dbo.SubscriptionPackageItem ADD ItemType TINYINT NULL;
+            """),
+        ("SubscriptionPackageItem.ItemType.Backfill", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackageItem', N'U') IS NOT NULL
+               AND EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionPackageItem') AND name = 'ItemType')
+            BEGIN
+                UPDATE pi SET pi.ItemType = ci.ItemType
+                FROM dbo.SubscriptionPackageItem pi
+                INNER JOIN dbo.SubscriptionCatalogItem ci ON ci.Id = pi.CatalogItemId
+                WHERE pi.ItemType IS NULL;
+                UPDATE dbo.SubscriptionPackageItem SET ItemType = 1 WHERE ItemType IS NULL;
+            END
+            """),
+        ("SubscriptionPackageItem.ItemType.Required", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackageItem', N'U') IS NOT NULL
+               AND EXISTS (
+                    SELECT 1 FROM sys.columns c
+                    JOIN sys.types t ON c.user_type_id = t.user_type_id
+                    WHERE c.object_id = OBJECT_ID(N'dbo.SubscriptionPackageItem')
+                      AND c.name = 'ItemType' AND c.is_nullable = 1)
+            BEGIN
+                UPDATE dbo.SubscriptionPackageItem SET ItemType = 1 WHERE ItemType IS NULL;
+                ALTER TABLE dbo.SubscriptionPackageItem ALTER COLUMN ItemType TINYINT NOT NULL;
+            END
+            """),
+        ("SubscriptionPackageItem.CatalogItemIdNullable", """
+            IF OBJECT_ID(N'dbo.SubscriptionPackageItem', N'U') IS NOT NULL
+               AND EXISTS (
+                    SELECT 1 FROM sys.columns
+                    WHERE object_id = OBJECT_ID(N'dbo.SubscriptionPackageItem')
+                      AND name = 'CatalogItemId' AND is_nullable = 0)
+            BEGIN
+                IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_SubscriptionPackageItem_CatalogItem')
+                    ALTER TABLE dbo.SubscriptionPackageItem DROP CONSTRAINT FK_SubscriptionPackageItem_CatalogItem;
+                ALTER TABLE dbo.SubscriptionPackageItem ALTER COLUMN CatalogItemId INT NULL;
+                ALTER TABLE dbo.SubscriptionPackageItem ADD CONSTRAINT FK_SubscriptionPackageItem_CatalogItem
+                    FOREIGN KEY (CatalogItemId) REFERENCES dbo.SubscriptionCatalogItem(Id) ON DELETE SET NULL;
+            END
+            """),
+        ("CompanySubscription.Create", """
+            IF OBJECT_ID(N'dbo.CompanySubscription', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.CompanySubscription (
+                    CompanyId INT NOT NULL PRIMARY KEY,
+                    MembershipBalance DECIMAL(18,0) NOT NULL CONSTRAINT DF_CompanySubscription_MembershipBalance DEFAULT (0),
+                    DailyDeductionRate DECIMAL(18,0) NOT NULL CONSTRAINT DF_CompanySubscription_DailyDeductionRate DEFAULT (1000000),
+                    SmsBalance INT NOT NULL CONSTRAINT DF_CompanySubscription_SmsBalance DEFAULT (0),
+                    HasChat BIT NOT NULL CONSTRAINT DF_CompanySubscription_HasChat DEFAULT (0),
+                    LastDailyDeductionDate DATE NULL,
+                    UpdatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_CompanySubscription_UpdatedAt DEFAULT (GETDATE()),
+                    CONSTRAINT FK_CompanySubscription_Company FOREIGN KEY (CompanyId)
+                        REFERENCES dbo.Company(Id) ON DELETE CASCADE
+                );
+            END
+            """),
+        ("CompanyMembershipDeduction.Create", """
+            IF OBJECT_ID(N'dbo.CompanyMembershipDeduction', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.CompanyMembershipDeduction (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    CompanyId INT NOT NULL,
+                    Amount DECIMAL(18,0) NOT NULL,
+                    BalanceAfter DECIMAL(18,0) NOT NULL,
+                    DeductionDate DATE NOT NULL,
+                    CreatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_CompanyMembershipDeduction_CreatedAt DEFAULT (GETDATE()),
+                    CONSTRAINT FK_CompanyMembershipDeduction_CompanySubscription FOREIGN KEY (CompanyId)
+                        REFERENCES dbo.CompanySubscription(CompanyId)
+                );
+                CREATE INDEX IX_CompanyMembershipDeduction_Company_Date ON dbo.CompanyMembershipDeduction(CompanyId, DeductionDate);
+            END
+            """),
+        ("CompanySmsLog.Create", """
+            IF OBJECT_ID(N'dbo.CompanySmsLog', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.CompanySmsLog (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    CompanyId INT NOT NULL,
+                    RecipientMobile VARCHAR(11) NULL,
+                    MessageBody NVARCHAR(500) NULL,
+                    SmsUnits INT NOT NULL CONSTRAINT DF_CompanySmsLog_SmsUnits DEFAULT (1),
+                    SentAt SMALLDATETIME NOT NULL CONSTRAINT DF_CompanySmsLog_SentAt DEFAULT (GETDATE()),
+                    SentByUserId INT NULL,
+                    CONSTRAINT FK_CompanySmsLog_CompanySubscription FOREIGN KEY (CompanyId)
+                        REFERENCES dbo.CompanySubscription(CompanyId),
+                    CONSTRAINT FK_CompanySmsLog_SentBy FOREIGN KEY (SentByUserId)
+                        REFERENCES dbo.Users(Id)
+                );
+                CREATE INDEX IX_CompanySmsLog_Company ON dbo.CompanySmsLog(CompanyId);
+            END
+            """),
+        ("CompanySubscriptionPurchase.Create", """
+            IF OBJECT_ID(N'dbo.CompanySubscriptionPurchase', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.CompanySubscriptionPurchase (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    CompanyId INT NOT NULL,
+                    CatalogItemId INT NULL,
+                    PackageId INT NULL,
+                    Description NVARCHAR(200) NOT NULL,
+                    Amount DECIMAL(18,0) NOT NULL,
+                    PurchasedAt SMALLDATETIME NOT NULL CONSTRAINT DF_CompanySubscriptionPurchase_PurchasedAt DEFAULT (GETDATE()),
+                    PurchasedByUserId INT NULL,
+                    CONSTRAINT FK_CompanySubscriptionPurchase_Company FOREIGN KEY (CompanyId)
+                        REFERENCES dbo.CompanySubscription(CompanyId),
+                    CONSTRAINT FK_CompanySubscriptionPurchase_CatalogItem FOREIGN KEY (CatalogItemId)
+                        REFERENCES dbo.SubscriptionCatalogItem(Id),
+                    CONSTRAINT FK_CompanySubscriptionPurchase_Package FOREIGN KEY (PackageId)
+                        REFERENCES dbo.SubscriptionPackage(Id),
+                    CONSTRAINT FK_CompanySubscriptionPurchase_User FOREIGN KEY (PurchasedByUserId)
+                        REFERENCES dbo.Users(Id)
+                );
+            END
+            """),
+        ("CompanySubscription.Backfill", """
+            INSERT INTO dbo.CompanySubscription (CompanyId, MembershipBalance, DailyDeductionRate, SmsBalance, HasChat)
+            SELECT c.Id, 0, 1000000, 0, 0
+            FROM dbo.Company c
+            WHERE NOT EXISTS (
+                SELECT 1 FROM dbo.CompanySubscription cs WHERE cs.CompanyId = c.Id
+            );
             """)
     ];
 

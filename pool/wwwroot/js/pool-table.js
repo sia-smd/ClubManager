@@ -26,7 +26,13 @@ window.PoolTable = (function () {
         return PoolApi.formatMoney(n);
     }
 
-    function renderCell(col, row, ctx) {
+    function getRowId(row, idKey) {
+        const key = idKey || "id";
+        const pascal = key.charAt(0).toUpperCase() + key.slice(1);
+        return row[key] ?? row[pascal] ?? row.id ?? row.Id;
+    }
+
+    function renderCell(col, row, ctx, tableOptions) {
         if (col.render) return col.render(row, ctx);
 
         switch (col.type) {
@@ -35,8 +41,11 @@ window.PoolTable = (function () {
                     return `<span class="income-row-badge">${ctx.globalIndex}</span>`;
                 }
                 return String(ctx.globalIndex);
-            case "status":
-                return PoolApi.statusBadge(getCellValue(row, col.key) !== false);
+            case "status": {
+                const rowId = getRowId(row, tableOptions.idKey);
+                const active = getCellValue(row, col.key) !== false;
+                return PoolApi.statusRadios(rowId, active, !!tableOptions.onStatusChange);
+            }
             case "money":
                 return fmtNum(getCellValue(row, col.key));
             case "date":
@@ -73,6 +82,11 @@ window.PoolTable = (function () {
         const wrapClass = options.wrapClass || "";
         const showPager = options.paging !== false;
         const onEdit = options.onEdit;
+        const onStatusChange = options.onStatusChange;
+        const idKey = options.idKey || "id";
+        let statusBusy = false;
+
+        const tableOptions = { onStatusChange, idKey };
 
         const root = document.createElement("div");
         root.className = `pool-table-root ${wrapClass}`.trim();
@@ -98,6 +112,33 @@ window.PoolTable = (function () {
                     onEdit(PoolApi.parseEditItem(btn), e);
                 } catch {
                     /* ignore malformed payload */
+                }
+            });
+        }
+
+        if (onStatusChange) {
+            root.addEventListener("change", async (e) => {
+                const input = e.target.closest(".pool-status-switch-input");
+                if (!input || !root.contains(input) || statusBusy) return;
+
+                const wrap = input.closest(".pool-status-switch");
+                const rowId = parseInt(wrap?.dataset.rowId, 10);
+                if (!rowId) return;
+
+                const row = data.find((r) => Number(getRowId(r, idKey)) === rowId);
+                if (!row) return;
+
+                const isActive = input.checked;
+                const wasActive = getCellValue(row, "isActive") !== false;
+                if (wasActive === isActive) return;
+
+                statusBusy = true;
+                try {
+                    await onStatusChange(row, isActive);
+                } catch {
+                    renderBody();
+                } finally {
+                    statusBusy = false;
                 }
             });
         }
@@ -198,7 +239,7 @@ window.PoolTable = (function () {
 
                 const cells = columns.map((col) => {
                     const cellCls = [col.cellClass, col.align ? `text-${col.align}` : ""].filter(Boolean).join(" ");
-                    return `<td class="${cellCls}">${renderCell(col, row, ctx)}</td>`;
+                    return `<td class="${cellCls}">${renderCell(col, row, ctx, tableOptions)}</td>`;
                 }).join("");
 
                 return `<tr class="${rowCls.trim()}"${rowStyle}>${cells}</tr>`;
@@ -241,10 +282,17 @@ window.PoolTable = (function () {
     const col = {
         index: (title = "#", opts = {}) => ({ type: "index", title, width: opts.width || "50px", badge: !!opts.badge }),
         text: (key, title, opts = {}) => ({ type: "text", key, title, ...opts }),
-        status: (key, title = "وضعیت") => ({ type: "status", key, title }),
+        status: (key, title = "وضعیت", opts = {}) => ({
+            type: "status",
+            key,
+            title,
+            className: opts.className || "text-center",
+            align: opts.align || "center",
+            width: opts.width || "150px"
+        }),
         money: (key, title, opts = {}) => ({ type: "money", key, title, cellClass: opts.cellClass || "" }),
         date: (key, title) => ({ type: "date", key, title }),
-        edit: (title = "ویرایش") => ({ type: "edit", title, className: "text-center", align: "center", width: "70px" })
+        edit: (title = "") => ({ type: "edit", title, className: "text-center", align: "center", width: "56px" })
     };
 
     return { createTable, col };

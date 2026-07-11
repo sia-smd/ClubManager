@@ -123,13 +123,18 @@ public class RoleService
             throw new InvalidOperationException("این نقش قبلاً غیرفعال شده است");
 
         entity.IsActive = false;
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateException ex)
-        {
-            throw DbExceptionHelper.ToSaveException(ex);
-        }
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task SetActiveAsync(int id, bool isActive)
+    {
+        if (id <= 0)
+            throw new InvalidOperationException("شناسه نامعتبر است");
+
+        var entity = await _db.Roles.FindAsync(id)
+            ?? throw new InvalidOperationException("نقش یافت نشد");
+
+        entity.IsActive = isActive;
+        await _db.SaveChangesAsync();
     }
 }

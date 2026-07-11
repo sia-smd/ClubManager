@@ -28,6 +28,57 @@ public class UserService
         return UserIdentityMatcher.FindByIdentifiers(users, nationalId, mobile, excludeUserId) is not null;
     }
 
+    public async Task<UserLookupResultDto> LookupForClubAsync(
+        string? nationalId,
+        string? mobile,
+        int companyId,
+        int? excludeUserId = null)
+    {
+        var normalizedMobile = LoginIdentifierNormalizer.Normalize(mobile);
+        var normalizedNationalId = LoginIdentifierNormalizer.Normalize(nationalId);
+
+        var mobileArg = string.IsNullOrWhiteSpace(normalizedMobile) ? null : normalizedMobile;
+        var nationalIdArg = string.IsNullOrWhiteSpace(normalizedNationalId) ? null : normalizedNationalId;
+
+        if (mobileArg is null && (nationalIdArg is null || nationalIdArg.Length < 8))
+            return new UserLookupResultDto();
+
+        var user = await FindUserByIdentifiersAsync(nationalIdArg, mobileArg, excludeUserId);
+        if (user is null)
+            return new UserLookupResultDto();
+
+        if (user.IsSuperAdmin)
+        {
+            return new UserLookupResultDto
+            {
+                Found = true,
+                UserId = user.Id,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Mobile = user.Mobile,
+                NationalId = user.NationalId,
+                IsSystemSuperAdmin = true
+            };
+        }
+
+        var link = await _db.UserCompanies.AsNoTracking()
+            .Include(uc => uc.Role)
+            .FirstOrDefaultAsync(uc => uc.UserId == user.Id && uc.CompanyId == companyId);
+
+        return new UserLookupResultDto
+        {
+            Found = true,
+            UserId = user.Id,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
+            Mobile = user.Mobile,
+            NationalId = user.NationalId,
+            AlreadyInCompany = link is not null && link.IsActive,
+            ClubRoleId = link?.RoleId,
+            ClubRoleName = link?.Role?.FarsiName ?? link?.Role?.RoleName
+        };
+    }
+
     private async Task<User?> FindUserByIdentifiersAsync(string? nationalId, string? mobile, int? excludeUserId = null)
     {
         var users = await _db.Users.ToListAsync();
@@ -63,7 +114,7 @@ public class UserService
     public async Task<List<UserListItemDto>> GetListAsync(int companyId)
     {
         return await _db.UserCompanies
-            .Where(uc => uc.CompanyId == companyId)
+            .Where(uc => uc.CompanyId == companyId && !uc.User.IsSuperAdmin)
             .OrderByDescending(uc => uc.CreateDate)
             .Select(uc => new UserListItemDto
             {
@@ -81,9 +132,24 @@ public class UserService
             .ToListAsync();
     }
 
+    public async Task<List<SmsRecipientDto>> GetSmsRecipientsAsync(int companyId) =>
+        await _db.UserCompanies.AsNoTracking()
+            .Where(uc => uc.CompanyId == companyId && uc.IsActive && uc.User.IsActive != false)
+            .Where(uc => uc.User.Mobile != null && uc.User.Mobile != "")
+            .OrderBy(uc => uc.User.FirstName)
+            .ThenBy(uc => uc.User.LastName)
+            .Select(uc => new SmsRecipientDto
+            {
+                UserId = uc.UserId,
+                FullName = ((uc.User.FirstName ?? "") + " " + (uc.User.LastName ?? "")).Trim(),
+                Mobile = uc.User.Mobile,
+                RoleName = uc.Role.FarsiName ?? uc.Role.RoleName ?? ""
+            })
+            .ToListAsync();
+
     public async Task<List<RoleOptionDto>> GetRolesAsync() =>
         await _db.Roles
-            .Where(r => r.IsActive != false)
+            .Where(r => r.IsActive != false && r.RoleName != AdminClaims.SuperAdminRoleName)
             .OrderBy(r => r.Id)
             .Select(r => new RoleOptionDto
             {
@@ -92,6 +158,13 @@ public class UserService
                 FarsiName = r.FarsiName
             })
             .ToListAsync();
+
+    private async Task EnsureClubAssignableRoleAsync(int roleId)
+    {
+        var role = await _db.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.Id == roleId);
+        if (role is null || !AdminClaims.IsClubAssignableRole(role.RoleName))
+            throw new InvalidOperationException("نقش انتخاب‌شده برای باشگاه مجاز نیست");
+    }
 
     public async Task<UserCreateResultDto> CreateAsync(UserCreateDto dto, int companyId)
     {
@@ -112,6 +185,8 @@ public class UserService
         if (!await _db.Roles.AnyAsync(r => r.Id == dto.RoleId))
             throw new InvalidOperationException("نقش انتخاب‌شده معتبر نیست");
 
+        await EnsureClubAssignableRoleAsync(dto.RoleId);
+
         await EnsureCompanyForMembershipAsync(companyId);
 
         var unitId = await _db.Units
@@ -127,6 +202,9 @@ public class UserService
         EnsureIdentifiersDoNotConflict(allUsers, nationalId, mobile);
 
         var existingUser = UserIdentityMatcher.FindByIdentifiers(allUsers, nationalId, mobile);
+
+        if (existingUser?.IsSuperAdmin == true)
+            throw new InvalidOperationException("این حساب سوپرادمین سیستم است و نمی‌توان آن را به باشگاه اضافه کرد");
 
         var nationalIdAlreadyInSystem = existingUser is not null;
 
@@ -301,6 +379,8 @@ public class UserService
         if (!await _db.Roles.AnyAsync(r => r.Id == dto.RoleId))
             throw new InvalidOperationException("نقش انتخاب‌شده معتبر نیست");
 
+        await EnsureClubAssignableRoleAsync(dto.RoleId);
+
         var link = await _db.UserCompanies
             .Include(uc => uc.User)
             .Include(uc => uc.Role)
@@ -371,6 +451,23 @@ public class UserService
         {
             link.User.IsActive = false;
         }
+
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task SetActiveAsync(int userId, int companyId, bool isActive)
+    {
+        if (userId <= 0)
+            throw new InvalidOperationException("کاربر نامعتبر است");
+
+        var link = await _db.UserCompanies
+            .Include(uc => uc.User)
+            .FirstOrDefaultAsync(uc => uc.CompanyId == companyId && uc.UserId == userId)
+            ?? throw new InvalidOperationException("کاربر یافت نشد");
+
+        link.IsActive = isActive;
+        if (link.User is not null)
+            link.User.IsActive = isActive;
 
         await _db.SaveChangesAsync();
     }

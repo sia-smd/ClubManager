@@ -76,9 +76,12 @@
                 align: "center",
                 width: "60px",
                 render: (row, ctx) =>
-                    `<button type="button" class="btn btn-sm btn-outline-danger btn-cart-remove" data-index="${ctx.index}" title="حذف">
-                        <i class="bi bi-trash"></i>
-                    </button>`
+                    PoolApi.actionIconButton(
+                        "bi-trash",
+                        "حذف",
+                        "btn-outline-danger btn-cart-remove",
+                        `data-index="${ctx.index}"`
+                    )
             }
         ]
     });

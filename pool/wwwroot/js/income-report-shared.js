@@ -84,11 +84,14 @@ window.IncomeReportUi = (function () {
                 const normalized = normalizeDetailRow(row);
                 const creditId = normalized.id;
                 if (!creditId) {
-                    return `<button type="button" class="btn btn-sm btn-outline-secondary" disabled title="شناسه نامعتبر">
-                        <i class="bi bi-list-ul"></i></button>`;
+                    return PoolApi.actionIconButton("bi-list-ul", "شناسه نامعتبر", "btn-outline-secondary", "disabled");
                 }
-                return `<button type="button" class="btn btn-sm btn-outline-primary btn-credit-detail" data-credit-id="${creditId}" title="مشاهده جزئیات">
-                    <i class="bi bi-list-ul"></i></button>`;
+                return PoolApi.actionIconButton(
+                    "bi-list-ul",
+                    "مشاهده جزئیات",
+                    "btn-outline-primary btn-credit-detail",
+                    `data-credit-id="${creditId}"`
+                );
             }
         };
     }

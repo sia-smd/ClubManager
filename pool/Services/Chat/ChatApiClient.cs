@@ -135,6 +135,19 @@ public class ChatApiClient
         CancellationToken ct = default) =>
         await CreateChatAsync(token, "api/chats/channel", "CHANNEL", name, description, memberIds, externalRefId, ct);
 
+    public async Task<bool> JoinChannelAsync(string token, Guid chatId, CancellationToken ct = default)
+    {
+        using var request = CreateAuthorizedRequest(HttpMethod.Post, $"api/chats/{chatId}/join", token);
+        var response = await _http.SendAsync(request, ct);
+        if (response.IsSuccessStatusCode)
+            return true;
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        ChatDiagnostics.Warn(_logger,
+            $"JoinChannel FAILED chat={chatId}: HTTP {(int)response.StatusCode} — {body}");
+        return false;
+    }
+
     public async Task<bool> AddMemberAsync(string token, Guid chatId, Guid userId, Guid? roleId = null, CancellationToken ct = default)
     {
         using var request = CreateAuthorizedRequest(HttpMethod.Post, $"api/chats/{chatId}/members", token);

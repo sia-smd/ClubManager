@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using pool.Helper;
 using pool.Models;
 using pool.Models.Dtos;
 using pool.Services;
@@ -71,6 +72,39 @@ public class AuthController : BaseController
                 result,
                 title: "موفق",
                 message: "ورود با موفقیت انجام شد");
+        });
+
+    [HttpPost]
+    [Authorize]
+    public Task<IActionResult> MyCompanies() =>
+        TryApiAsync<List<LoginCompanyOptionDto>>(async () =>
+        {
+            var userId = this.GetUserId();
+            if (userId is null or <= 0)
+                return ApiFailedResult<List<LoginCompanyOptionDto>>.Create("کاربر نامعتبر است");
+
+            var list = await _authService.GetSwitchableCompaniesAsync(userId.Value);
+            return ApiSuccessResult<List<LoginCompanyOptionDto>>.Create(list, title: "موفق");
+        });
+
+    [HttpPost]
+    [Authorize]
+    public Task<IActionResult> SwitchCompany([FromBody] ApiResult<SelectCompanyRequestDto>? input) =>
+        TryApiAsync<LoginResult>(async () =>
+        {
+            var userId = this.GetUserId();
+            var companyId = input?.Data?.CompanyId ?? 0;
+            if (userId is null or <= 0 || companyId <= 0)
+                return ApiFailedResult<LoginResult>.Create("اطلاعات نامعتبر است");
+
+            var result = await _authService.SwitchCompanyAsync(userId.Value, companyId);
+            if (result is null)
+                return ApiFailedResult<LoginResult>.Create("دسترسی به این باشگاه ندارید");
+
+            return ApiSuccessResult<LoginResult>.Create(
+                result,
+                title: "موفق",
+                message: "باشگاه فعال تغییر کرد");
         });
 
     [HttpPost]

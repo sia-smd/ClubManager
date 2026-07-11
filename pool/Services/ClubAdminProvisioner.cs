@@ -17,10 +17,42 @@ public sealed class ClubAdminProvisionResult
 
 public static class ClubAdminProvisioner
 {
+    public static async Task ValidateMobileForNewClubAdminAsync(PoolManagerContext db, string mobile)
+    {
+        var loginId = LoginIdentifierNormalizer.Normalize(mobile);
+        if (!LoginIdentifierNormalizer.IsValidMobile(loginId))
+            throw new InvalidOperationException("شماره موبایل مدیر باشگاه نامعتبر است");
+
+        var users = await db.Users.AsNoTracking().ToListAsync();
+        var user = users.FirstOrDefault(u =>
+        {
+            var username = LoginIdentifierNormalizer.Normalize(u.Username);
+            var nationalId = LoginIdentifierNormalizer.Normalize(u.NationalId);
+            var userMobile = LoginIdentifierNormalizer.Normalize(u.Mobile);
+
+            return LoginIdentifierNormalizer.AreEquivalent(username, loginId)
+                   || LoginIdentifierNormalizer.AreEquivalent(nationalId, loginId)
+                   || LoginIdentifierNormalizer.AreEquivalent(userMobile, loginId);
+        });
+
+        if (user is null)
+            return;
+
+        var linkedToOtherClub = await db.UserCompanies
+            .AnyAsync(uc =>
+                uc.UserId == user.Id &&
+                uc.IsActive);
+
+        if (linkedToOtherClub)
+            throw new InvalidOperationException(
+                "این شماره موبایل قبلاً به باشگاه دیگری اختصاص دارد. هر شماره فقط می‌تواند مدیر یک باشگاه باشد.");
+    }
+
     public static async Task<ClubAdminProvisionResult> EnsureClubAdminAsync(
         PoolManagerContext db,
         string mobile,
         string password,
+        int? targetCompanyId = null,
         ILogger? logger = null)
     {
         var loginId = LoginIdentifierNormalizer.Normalize(mobile);
@@ -37,7 +69,7 @@ public static class ClubAdminProvisioner
             .Select(r => r.Id)
             .FirstAsync();
 
-        var companyId = await db.Companies
+        var companyId = targetCompanyId ?? await db.Companies
             .Where(c => c.IsActive != false)
             .OrderBy(c => c.Id)
             .Select(c => c.Id)
@@ -45,6 +77,10 @@ public static class ClubAdminProvisioner
 
         if (companyId <= 0)
             throw new InvalidOperationException("هیچ شرکت فعالی در دیتابیس وجود ندارد");
+
+        if (targetCompanyId is > 0 &&
+            !await db.Companies.AnyAsync(c => c.Id == targetCompanyId && c.IsActive != false))
+            throw new InvalidOperationException("باشگاه انتخاب‌شده یافت نشد یا غیرفعال است");
 
         var unitId = await db.Units
             .Where(u => u.CompanyId == companyId && u.IsActive != false)
@@ -54,15 +90,16 @@ public static class ClubAdminProvisioner
 
         if (unitId <= 0)
         {
+            unitId = await UnitIdHelper.AllocateNextIdAsync(db);
             var unit = new Unit
             {
+                Id = unitId,
                 UnitName = "واحد اصلی",
                 CompanyId = companyId,
                 IsActive = true
             };
             db.Units.Add(unit);
             await db.SaveChangesAsync();
-            unitId = unit.Id;
             logger?.LogInformation("Default unit created for company {CompanyId}", companyId);
         }
 
@@ -77,6 +114,19 @@ public static class ClubAdminProvisioner
                    || LoginIdentifierNormalizer.AreEquivalent(nationalId, loginId)
                    || LoginIdentifierNormalizer.AreEquivalent(userMobile, loginId);
         });
+
+        if (user is not null)
+        {
+            var linkedToOtherClub = await db.UserCompanies
+                .AnyAsync(uc =>
+                    uc.UserId == user.Id &&
+                    uc.CompanyId != companyId &&
+                    uc.IsActive);
+
+            if (linkedToOtherClub)
+                throw new InvalidOperationException(
+                    "این شماره موبایل قبلاً به باشگاه دیگری اختصاص دارد. هر شماره فقط می‌تواند مدیر یک باشگاه باشد.");
+        }
 
         var userCreated = false;
         var passwordUpdated = false;

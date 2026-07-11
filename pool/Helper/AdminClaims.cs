@@ -45,4 +45,8 @@ public static class AdminClaims
         return SuperAdminRoleNames.Any(r =>
             roleName.Equals(r, StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>Roles a club admin may assign to members — never SuperAdmin.</summary>
+    public static bool IsClubAssignableRole(string? roleName) =>
+        !IsSuperAdminRole(roleName);
 }

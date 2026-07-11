@@ -68,11 +68,6 @@ public static class InitialDatabaseSeeder
             logger?.LogInformation("Admin role created with id={RoleId}", nextRoleId);
         }
 
-        var superAdminRoleId = await db.Roles
-            .Where(r => r.RoleName == AdminClaims.SuperAdminRoleName)
-            .Select(r => r.Id)
-            .FirstAsync();
-
         var adminRoleId = await db.Roles
             .Where(r => r.RoleName == "Admin")
             .Select(r => r.Id)
@@ -95,28 +90,19 @@ public static class InitialDatabaseSeeder
 
         if (unitId <= 0)
         {
+            unitId = await UnitIdHelper.AllocateNextIdAsync(db);
             var unit = new Unit
             {
+                Id = unitId,
                 UnitName = "واحد اصلی",
                 CompanyId = companyId,
                 IsActive = true
             };
             db.Units.Add(unit);
             await db.SaveChangesAsync();
-            unitId = unit.Id;
         }
 
-        await EnsureLinkedUserAsync(
-            db,
-            DefaultSuperAdminMobile,
-            DefaultSuperAdminPassword,
-            "سوپر",
-            "ادمین",
-            superAdminRoleId,
-            companyId,
-            unitId,
-            logger,
-            "SuperAdmin");
+        await EnsureSuperAdminUserAsync(db, logger);
 
         await EnsureLinkedUserAsync(
             db,
@@ -300,23 +286,47 @@ public static class InitialDatabaseSeeder
             Password = PasswordHasher.ToMd5HexUnicode(DefaultSuperAdminPassword),
             RealPass = DefaultSuperAdminPassword,
             IsActive = true,
+            IsSuperAdmin = true,
             CreateDate = DateTime.Now
         };
         db.Users.Add(superAdminUser);
-        await db.SaveChangesAsync();
 
-        db.UserCompanies.Add(new UserCompany
+        await db.SaveChangesAsync();
+        logger?.LogInformation("Seeded company, roles, unit, admin user (super admin is system-only, no UserCompany).");
+    }
+
+    private static async Task EnsureSuperAdminUserAsync(PoolManagerContext db, ILogger? logger = null)
+    {
+        var user = await db.Users
+            .FirstOrDefaultAsync(u => u.Username == DefaultSuperAdminMobile || u.Mobile == DefaultSuperAdminMobile);
+
+        if (user is null)
         {
-            UserId = superAdminUser.Id,
-            CompanyId = companyId,
-            UnitId = unitId,
-            RoleId = superAdminRoleId,
-            IsActive = true,
-            CreateDate = DateTime.Now
-        });
+            user = new User
+            {
+                FirstName = "سوپر",
+                LastName = "ادمین",
+                NationalId = DefaultSuperAdminMobile,
+                Mobile = DefaultSuperAdminMobile,
+                Username = DefaultSuperAdminMobile,
+                Password = PasswordHasher.ToMd5HexUnicode(DefaultSuperAdminPassword),
+                RealPass = DefaultSuperAdminPassword,
+                IsActive = true,
+                IsSuperAdmin = true,
+                CreateDate = DateTime.Now
+            };
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            logger?.LogInformation("SuperAdmin user created: {Mobile}", DefaultSuperAdminMobile);
+        }
+        else if (!user.IsSuperAdmin)
+        {
+            user.IsSuperAdmin = true;
+            await db.SaveChangesAsync();
+            logger?.LogInformation("Marked existing user {Mobile} as system SuperAdmin", DefaultSuperAdminMobile);
+        }
 
-        await db.SaveChangesAsync();
-        logger?.LogInformation("Seeded company, roles, unit, admin and superadmin users.");
+        await SuperAdminGuard.RemoveInvalidUserCompanyLinksAsync(db, logger);
     }
 
     private static async Task<bool> TableExistsAsync(PoolManagerContext db, string tableName)

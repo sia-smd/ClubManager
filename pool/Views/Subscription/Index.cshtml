@@ -1,0 +1,179 @@
+@{
+    ViewData["Title"] = "اشتراک باشگاه";
+    var membershipActive = ViewData["MembershipActive"] as bool? ?? true;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/subscription.css" asp-append-version="true" />
+}
+
+<div class="subscription-page">
+    <div id="subscriptionAlert" class="alert sub-toast-alert d-none" role="alert"></div>
+
+    <div id="pageLoading" class="sub-loading">
+        <div class="spinner-border text-primary mb-2" role="status"></div>
+        <div>در حال بارگذاری اشتراک...</div>
+    </div>
+
+    <div id="pageContent" class="d-none">
+        <!-- Hero -->
+        <header class="sub-hero">
+            <div class="sub-hero-inner">
+                <div>
+                    <h1 class="sub-hero-title">
+                        <i class="bi bi-stars me-1"></i>
+                        <span id="heroCompanyName">اشتراک باشگاه</span>
+                    </h1>
+                    <p class="sub-hero-sub">مدیریت عضویت و امکانات باشگاه شما</p>
+                    <span id="heroStatusBadge" class="sub-status-badge @(membershipActive ? "is-active" : "is-expired")">
+                        <i class="bi bi-circle-fill" style="font-size:0.45rem"></i>
+                        <span id="heroStatusText">—</span>
+                    </span>
+                </div>
+                <div class="sub-hero-balance">
+                    <div class="sub-hero-balance-label">موجودی عضویت</div>
+                    <div class="sub-hero-balance-value" id="heroBalance">—</div>
+                    <div class="sub-hero-balance-hint">کسر روزانه: <span id="heroDailyRate">—</span></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Stats -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="sub-stat">
+                    <div class="sub-stat-icon balance"><i class="bi bi-wallet2"></i></div>
+                    <div>
+                        <div class="sub-stat-label">موجودی</div>
+                        <div class="sub-stat-value" id="statBalance">—</div>
+                        <div class="sub-stat-hint">تومان</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="sub-stat">
+                    <div class="sub-stat-icon sms"><i class="bi bi-chat-left-text"></i></div>
+                    <div>
+                        <div class="sub-stat-label">پیامک باقی‌مانده</div>
+                        <div class="sub-stat-value" id="statSms">—</div>
+                        <div class="sub-stat-hint">پیامک</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="sub-stat">
+                    <div class="sub-stat-icon chat"><i class="bi bi-chat-dots"></i></div>
+                    <div>
+                        <div class="sub-stat-label">چت باشگاه</div>
+                        <div class="sub-stat-value" id="statChat">—</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="sub-stat">
+                    <div class="sub-stat-icon status"><i class="bi bi-shield-check"></i></div>
+                    <div>
+                        <div class="sub-stat-label">وضعیت عضویت</div>
+                        <div class="sub-stat-value" id="statStatus">—</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (!membershipActive)
+        {
+            <div class="alert alert-warning border-0 shadow-sm mb-4 d-flex align-items-center gap-2">
+                <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                <span>اشتراک عضویت فعال نیست. برای دسترسی به سامانه، یکی از بسته‌های زیر را انتخاب و خریداری کنید.</span>
+            </div>
+        }
+
+        <!-- Plans -->
+        <section class="sub-section">
+            <div class="sub-section-head">
+                <h2><i class="bi bi-bag-check me-1"></i> خرید و تمدید اشتراک</h2>
+                <p>بسته تکی یا ترکیبی را انتخاب کنید — پرداخت آنلاین به‌زودی فعال می‌شود</p>
+            </div>
+
+            <ul class="nav sub-plan-tabs" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" type="button" data-plan-tab="single">اشتراک تکی</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" type="button" data-plan-tab="combo">بسته ترکیبی</button>
+                </li>
+            </ul>
+
+            <div id="catalogItems" class="sub-plan-grid"></div>
+            <div id="packageItems" class="sub-plan-grid d-none"></div>
+        </section>
+
+        <!-- History -->
+        <section class="sub-section">
+            <div class="sub-section-head">
+                <h2><i class="bi bi-clock-history me-1"></i> تاریخچه</h2>
+                <p>کسرهای روزانه عضویت و پیامک‌های ارسال‌شده</p>
+            </div>
+
+            <div class="sub-history-card">
+                <ul class="nav sub-history-tabs" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" type="button" data-history-tab="deductions">کسر روزانه</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" type="button" data-history-tab="sms">پیامک‌ها</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" type="button" data-history-tab="chat">چت</button>
+                    </li>
+                </ul>
+                <div class="sub-history-body">
+                    <div id="historyDeductions" class="table-responsive">
+                        <table class="table admin-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>تاریخ</th>
+                                    <th>مبلغ کسر</th>
+                                    <th>مانده</th>
+                                </tr>
+                            </thead>
+                            <tbody id="deductionTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div id="historySms" class="table-responsive d-none">
+                        <table class="table admin-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>تاریخ</th>
+                                    <th>گیرنده</th>
+                                    <th>متن</th>
+                                    <th>تعداد</th>
+                                    <th>فرستنده</th>
+                                </tr>
+                            </thead>
+                            <tbody id="smsTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div id="historyChat" class="table-responsive d-none">
+                        <table class="table admin-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>تاریخ خرید</th>
+                                    <th>مبلغ (تومان)</th>
+                                    <th>عنوان</th>
+                                    <th>نوع</th>
+                                </tr>
+                            </thead>
+                            <tbody id="chatTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/subscription.js" asp-append-version="true"></script>
+}

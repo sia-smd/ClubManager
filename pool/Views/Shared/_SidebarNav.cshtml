@@ -1,8 +1,8 @@
 @using pool.Helper
-@model (string? Controller, string? Action, bool IsAdmin, bool IsSuperAdmin, bool HasChat)
+@model (string? Controller, string? Action, bool IsAdmin, bool IsSuperAdmin, bool HasChat, bool HasSms)
 
 @{
-    var (controller, action, isAdmin, isSuperAdmin, hasChat) = Model;
+    var (controller, action, isAdmin, isSuperAdmin, hasChat, hasSms) = Model;
     bool IsActive(string c, string a) =>
         string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) &&
         string.Equals(action, a, StringComparison.OrdinalIgnoreCase);
@@ -14,9 +14,12 @@
         <i class="bi bi-speedometer2"></i>
         <span>داشبورد</span>
     </a>
-    <div class="sidebar-section-title">گزارشات</div>
+    @if (!isSuperAdmin)
+    {
+        <div class="sidebar-section-title">گزارشات</div>
+    }
 
-    @if (!isAdmin)
+    @if (!isAdmin && !isSuperAdmin)
     {
         <a class="sidebar-link @(IsActive("Credit", "MyToday") ? "active" : "")"
            href="@Url.Action("MyToday", "Credit")">
@@ -25,19 +28,22 @@
         </a>
     }
 
-    <a class="sidebar-link @(IsActive("Attendance", "Index") ? "active" : "")"
-       href="@Url.Action("Index", "Attendance")">
-        <i class="bi bi-clipboard-check"></i>
-        <span>حضور و غیاب</span>
-    </a>
+    @if (!isSuperAdmin)
+    {
+        <a class="sidebar-link @(IsActive("Attendance", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "Attendance")">
+            <i class="bi bi-clipboard-check"></i>
+            <span>حضور و غیاب</span>
+        </a>
 
-    <a class="sidebar-link @(IsActive("ClassOverview", "Index") ? "active" : "")"
-       href="@Url.Action("Index", "ClassOverview")">
-        <i class="bi bi-people"></i>
-        <span>کلاس‌ها و شاگردان</span>
-    </a>
+        <a class="sidebar-link @(IsActive("ClassOverview", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "ClassOverview")">
+            <i class="bi bi-people"></i>
+            <span>کلاس‌ها و شاگردان</span>
+        </a>
+    }
 
-    @if (hasChat)
+    @if (!isSuperAdmin && hasChat)
     {
         <a class="sidebar-link @(IsActive("Chat", "Index") ? "active" : "")"
            href="@Url.Action("Index", "Chat")">
@@ -54,6 +60,25 @@
             <i class="bi bi-building-add"></i>
             <span>باشگاه‌ها</span>
         </a>
+        <a class="sidebar-link @(IsActive("Subscription", "Catalog") ? "active" : "")"
+           href="@Url.Action("Catalog", "Subscription")">
+            <i class="bi bi-box-seam"></i>
+            <span>کاتالوگ اشتراک</span>
+        </a>
+    }
+
+    @if (isAdmin)
+    {
+        <a class="sidebar-link @(IsActive("Subscription", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "Subscription")">
+            <i class="bi bi-credit-card-2-front"></i>
+            <span>اشتراک باشگاه</span>
+        </a>
+        <a class="sidebar-link @(IsActive("Sms", "Index") ? "active" : "")"
+           href="@Url.Action("Index", "Sms")">
+            <i class="bi bi-send"></i>
+            <span>ارسال پیامک</span>
+        </a>
     }
 
     @if (isAdmin)
@@ -65,11 +90,15 @@
         </a>
     }
 
-    <a class="sidebar-link @(IsActive("Home", "Reports") ? "active" : "")"
-       href="@Url.Action("Reports", "Home")">
-        <i class="bi bi-bar-chart-line"></i>
-        <span>گزارشات</span>
-    </a>
+    @if (!isSuperAdmin)
+    {
+        <a class="sidebar-link @(IsActive("Home", "Reports") ? "active" : "")"
+           href="@Url.Action("Reports", "Home")">
+            <i class="bi bi-bar-chart-line"></i>
+            <span>گزارشات</span>
+        </a>
+    }
+
     @if (isAdmin)
     {
         <div class="sidebar-section-title">تعاریف پایه</div>

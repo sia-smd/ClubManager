@@ -1,15 +1,17 @@
-@using Microsoft.Extensions.Options
-@using pool.Configuration
 @using pool.Helper
-@inject IOptions<ChatOptions> ChatOptionsAccessor
+@using pool.Services
+@inject CompanySubscriptionAccessor SubscriptionAccessor
 @{
     var displayName = User.GetDisplayName() ?? "کاربر";
     var roleName = User.GetUserRoleFarsi();
+    var companyName = User.GetCompanyName();
+    var companyId = User.GetCompanyId();
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var isAdmin = AdminClaims.IsAdmin(User);
     var isSuperAdmin = AdminClaims.IsSuperAdmin(User);
-    var hasChat = ChatOptionsAccessor.Value.IsActive;
+    var hasChat = SubscriptionAccessor.HasChat;
+    var hasSms = SubscriptionAccessor.HasSms;
     var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName.Trim()[0].ToString() : "؟";
 }
 <!DOCTYPE html>
@@ -34,12 +36,16 @@
                 <span>مدیریت باشگاه</span>
             </div>
 
-            @await Html.PartialAsync("_SidebarNav", (controller, action, isAdmin, isSuperAdmin, hasChat))
+            @await Html.PartialAsync("_SidebarNav", (controller, action, isAdmin, isSuperAdmin, hasChat, hasSms))
 
             <div class="sidebar-user">
                 <div class="sidebar-user-avatar" aria-hidden="true">@initial</div>
                 <div class="sidebar-user-info">
                     <div class="sidebar-user-name">@displayName</div>
+                    @if (!isSuperAdmin && !string.IsNullOrWhiteSpace(companyName))
+                    {
+                        <div class="sidebar-user-club text-muted small">@companyName</div>
+                    }
                     <div class="sidebar-user-role">@roleName</div>
                 </div>
             </div>
@@ -52,6 +58,13 @@
                 </button>
                 <div class="flex-grow-1 min-w-0">
                     <h1 class="topbar-title mb-0">@ViewData["Title"]</h1>
+                    @if (!isSuperAdmin && !string.IsNullOrWhiteSpace(companyName))
+                    {
+                        <div class="topbar-company-name text-muted small">
+                            <i class="bi bi-building me-1"></i>@companyName
+                            <span id="clubSwitchHost" class="d-none ms-2"></span>
+                        </div>
+                    }
                 </div>
                 <div class="topbar-user-chip d-none d-lg-flex">
                     <div class="sidebar-user-avatar">@initial</div>

@@ -46,10 +46,15 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<RoleService>();
 builder.Services.AddScoped<UnitService>();
 builder.Services.AddScoped<BuffetItemService>();
+builder.Services.AddScoped<CompanySubscriptionService>();
+builder.Services.AddScoped<SubscriptionCatalogService>();
+builder.Services.AddScoped<CompanySubscriptionAccessor>();
 
 builder.Services.Configure<ChatOptions>(builder.Configuration.GetSection(ChatOptions.SectionName));
+builder.Services.Configure<SubscriptionOptions>(builder.Configuration.GetSection(SubscriptionOptions.SectionName));
 builder.Services.AddHttpClient<ChatApiClient>();
 builder.Services.AddScoped<ChatIntegrationService>();
+builder.Services.AddScoped<ChatClubProvisioningService>();
 
 builder.Services.AddDbContext<PoolManagerContext>(options =>
     options.UseSqlServer(
@@ -78,6 +83,11 @@ builder.Services.AddAuthorization(options =>
 
     options.AddPolicy("SuperAdminOnly", policy =>
         policy.RequireAssertion(ctx => AdminClaims.IsSuperAdmin(ctx.User)));
+
+    options.AddPolicy("ClubOnly", policy =>
+        policy.RequireAssertion(ctx =>
+            ctx.User.Identity?.IsAuthenticated == true &&
+            !AdminClaims.IsSuperAdmin(ctx.User)));
 });
 
 builder.Services.AddControllersWithViews()
@@ -85,6 +95,9 @@ builder.Services.AddControllersWithViews()
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
     });
+
+builder.Services.AddHostedService<SubscriptionDailyWorker>();
+builder.Services.AddHostedService<ChatSyncRetryWorker>();
 
 var app = builder.Build();
 
@@ -104,6 +117,8 @@ using (var scope = app.Services.CreateScope())
         await InitialDatabaseSeeder.SeedIfEmptyAsync(db, schemaLogger);
 
     await InitialDatabaseSeeder.EnsureSystemRolesAndSuperAdminAsync(db, schemaLogger);
+    await SuperAdminGuard.RemoveInvalidUserCompanyLinksAsync(db, schemaLogger);
+    await SubscriptionCatalogSeeder.SeedIfEmptyAsync(db, schemaLogger);
 }
 
 if (args.Contains("--update-database", StringComparer.OrdinalIgnoreCase))
@@ -115,13 +130,15 @@ if (args.Contains("--update-database", StringComparer.OrdinalIgnoreCase))
 if (args.Contains("--backfill-chat", StringComparer.OrdinalIgnoreCase))
 {
     using var scope = app.Services.CreateScope();
-    var chat = scope.ServiceProvider.GetRequiredService<ChatIntegrationService>();
+    var provisioning = scope.ServiceProvider.GetRequiredService<ChatClubProvisioningService>();
     int? companyId = null;
     var companyArg = args.FirstOrDefault(a => a.StartsWith("--companyId=", StringComparison.OrdinalIgnoreCase));
     if (companyArg is not null && int.TryParse(companyArg.Split('=')[1], out var parsedCompany))
         companyId = parsedCompany;
 
-    var result = await chat.BackfillCompanyChatDataAsync(companyId);
+    var result = companyId is int cid
+        ? await provisioning.ProvisionCompanyAsync(cid)
+        : await provisioning.ProvisionAllCompaniesAsync();
     Console.WriteLine($"[CHAT] Backfill result: {System.Text.Json.JsonSerializer.Serialize(result)}");
     return;
 }
@@ -167,26 +184,29 @@ if (setPasswordArg is not null)
     return;
 }
 
-var addClubAdminArg = args.FirstOrDefault(a => a.StartsWith("--add-club-admin=", StringComparison.OrdinalIgnoreCase));
+    var addClubAdminArg = args.FirstOrDefault(a => a.StartsWith("--add-club-admin=", StringComparison.OrdinalIgnoreCase));
 if (addClubAdminArg is not null)
 {
     var payload = addClubAdminArg["--add-club-admin=".Length..];
-    var separator = payload.IndexOf(':');
-    if (separator <= 0 || separator >= payload.Length - 1)
+    var parts = payload.Split(':', 3);
+    if (parts.Length < 2)
     {
-        Console.WriteLine("فرمت: --add-club-admin=MOBILE:PASSWORD");
-        Console.WriteLine("مثال: --add-club-admin=09124687185:09124687185");
+        Console.WriteLine("فرمت: --add-club-admin=MOBILE:PASSWORD[:COMPANY_ID]");
+        Console.WriteLine("مثال: --add-club-admin=09124687185:09124687185:2");
         return;
     }
 
-    var mobile = payload[..separator];
-    var password = payload[(separator + 1)..];
+    var mobile = parts[0];
+    var password = parts[1];
+    int? companyId = null;
+    if (parts.Length == 3 && int.TryParse(parts[2], out var parsedCompany) && parsedCompany > 0)
+        companyId = parsedCompany;
 
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<PoolManagerContext>();
     var logger = scope.ServiceProvider.GetService<ILoggerFactory>()?.CreateLogger("ClubAdminProvisioner");
 
-    var result = await ClubAdminProvisioner.EnsureClubAdminAsync(db, mobile, password, logger);
+    var result = await ClubAdminProvisioner.EnsureClubAdminAsync(db, mobile, password, companyId, logger);
     Console.WriteLine($"[OK] Club admin ready: UserId={result.UserId}, CompanyId={result.CompanyId}, RoleId={result.RoleId}");
     Console.WriteLine($"[OK] Created={result.UserCreated}, PasswordUpdated={result.PasswordUpdated}, MembershipCreated={result.MembershipCreated}, MembershipReactivated={result.MembershipReactivated}");
     return;
@@ -213,6 +233,10 @@ app.UseSession();
 
 app.UseAuthentication(); 
 app.UseAuthorization();
+
+app.UseMiddleware<pool.Middleware.CompanyTenantMiddleware>();
+app.UseMiddleware<pool.Middleware.SubscriptionContextMiddleware>();
+app.UseMiddleware<pool.Middleware.MembershipGateMiddleware>();
 
 app.MapControllerRoute(
     name: "default",

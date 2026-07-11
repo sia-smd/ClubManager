@@ -326,11 +326,14 @@
     }
 
     function studentActionButtons(s, removed) {
+        const attrs = `data-id="${s.userCompanyServiceId}" data-name="${PoolApi.escapeHtml(s.fullName)}"`;
         if (removed) {
-            return `<button type="button" class="btn btn-sm btn-outline-secondary btn-detail" data-id="${s.userCompanyServiceId}" data-name="${PoolApi.escapeHtml(s.fullName)}">جزئیات</button>`;
+            return PoolApi.actionIconButton("bi-eye", "مشاهده جزئیات", "btn-outline-secondary btn-detail", attrs);
         }
-        return `<button type="button" class="btn btn-sm btn-outline-primary btn-detail me-lg-1" data-id="${s.userCompanyServiceId}" data-name="${PoolApi.escapeHtml(s.fullName)}">جزئیات</button>
-            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-student" data-id="${s.userCompanyServiceId}" data-name="${PoolApi.escapeHtml(s.fullName)}">حذف</button>`;
+        return `<div class="d-flex gap-1 justify-content-center pool-table-actions">
+            ${PoolApi.actionIconButton("bi-eye", "مشاهده جزئیات", "btn-outline-primary btn-detail", attrs)}
+            ${PoolApi.actionIconButton("bi-person-x", "حذف از کلاس", "btn-outline-danger btn-remove-student", attrs)}
+        </div>`;
     }
 
     function renderStudentCards(rows, isOpenAccess) {

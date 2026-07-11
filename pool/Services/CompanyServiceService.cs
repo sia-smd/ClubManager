@@ -138,6 +138,16 @@ public class CompanyServiceService
         await _db.SaveChangesAsync();
     }
 
+    public async Task SetActiveAsync(int id, int companyId, bool isActive)
+    {
+        var entity = await _db.CompanyServices
+            .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId)
+            ?? throw new InvalidOperationException("پکیج یافت نشد");
+
+        entity.IsActive = isActive;
+        await _db.SaveChangesAsync();
+    }
+
     private static void ValidateSchedule(CompanyServiceCreateDto dto)
     {
         if ((dto.Session ?? 0) <= 0) return;

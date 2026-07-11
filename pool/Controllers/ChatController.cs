@@ -13,13 +13,22 @@ public class ChatController : BaseController
 {
     private readonly PoolManagerContext _db;
     private readonly ChatIntegrationService _chat;
+    private readonly ChatClubProvisioningService _chatProvisioning;
     private readonly ChatApiClient _chatApi;
+    private readonly CompanySubscriptionAccessor _subscription;
 
-    public ChatController(PoolManagerContext db, ChatIntegrationService chat, ChatApiClient chatApi)
+    public ChatController(
+        PoolManagerContext db,
+        ChatIntegrationService chat,
+        ChatClubProvisioningService chatProvisioning,
+        ChatApiClient chatApi,
+        CompanySubscriptionAccessor subscription)
     {
         _db = db;
         _chat = chat;
+        _chatProvisioning = chatProvisioning;
         _chatApi = chatApi;
+        _subscription = subscription;
     }
 
     [HttpGet]
@@ -28,6 +37,12 @@ public class ChatController : BaseController
         if (!_chat.IsEnabled)
         {
             ViewBag.ChatDisabled = true;
+            return View();
+        }
+
+        if (!_subscription.HasChat)
+        {
+            ViewBag.ChatNoSubscription = true;
             return View();
         }
 
@@ -55,7 +70,7 @@ public class ChatController : BaseController
             return Json(new { ok = false, message = "چت غیرفعال است" });
 
         var companyId = this.RequireCompanyId();
-        var result = await _chat.BackfillCompanyChatDataAsync(companyId, ct);
+        var result = await _chatProvisioning.ProvisionCompanyAsync(companyId, ct);
         return Json(new { ok = true, result });
     }
 

@@ -3,7 +3,6 @@
         list: "/CompanyService/List",
         create: "/CompanyService/Create",
         update: "/CompanyService/Update",
-        remove: "/CompanyService/Delete",
         getSchedule: "/CompanyService/GetSchedule",
         saveSchedule: "/CompanyService/SaveSchedule",
         teachers: "/CompanyService/Teachers",
@@ -268,11 +267,12 @@
                                 ? `<span class="fw-semibold">${t.sessionsMarked ?? 0}</span> <span class="small text-muted">جلسه</span>`
                                 : (t.sessionsMarked ?? 0);
                             const removeBtn = t.isActive
-                                ? `<button type="button" class="btn btn-sm btn-outline-danger btn-remove-teacher"
-                                        data-id="${t.id}" data-pending="${t.isPending ? "1" : "0"}"
-                                        data-name="${PoolApi.escapeHtml(t.teacherName)}">
-                                        <i class="bi bi-person-dash"></i> حذف
-                                   </button>`
+                                ? PoolApi.actionIconButton(
+                                    "bi-person-dash",
+                                    "حذف استاد",
+                                    "btn-outline-danger btn-remove-teacher",
+                                    `data-id="${t.id}" data-pending="${t.isPending ? "1" : "0"}" data-name="${PoolApi.escapeHtml(t.teacherName)}"`
+                                )
                                 : `<span class="small text-muted">سابقه</span>`;
                             const nameExtra = removed
                                 ? '<div class="small text-muted">همکاری قبلی</div>'
@@ -460,7 +460,7 @@
         };
     }
 
-    const table = PoolTable.createTable({
+    let table = PoolTable.createTable({
         container: "#poolTable",
         columns: [
             PoolTable.col.index(),
@@ -469,19 +469,15 @@
             PoolTable.col.text("session", "جلسه"),
             PoolTable.col.text("durationDays", "مدت (روز)"),
             PoolTable.col.status("isActive"),
-            {
-                title: "عملیات",
-                align: "center",
-                className: "text-center",
-                width: "170px",
-                render: (row) => `
-                    <div class="d-flex gap-2 justify-content-center">
-                        <button type="button" class="btn btn-sm btn-outline-primary btn-package-edit" data-id="${row.id}">ویرایش</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btn-package-delete" data-id="${row.id}">حذف</button>
-                    </div>`
-            }
+            PoolTable.col.edit()
         ],
-        emptyText: "پکیجی ثبت نشده است"
+        emptyText: "پکیجی ثبت نشده است",
+        onEdit: (item) => openModal("edit", item),
+        onStatusChange: PoolApi.createStatusToggle({
+            getTable: () => table,
+            url: "/CompanyService/SetActive",
+            buildPayload: (row, isActive) => ({ id: row.id, isActive })
+        })
     });
 
     async function loadTable() {
@@ -496,43 +492,6 @@
             table.setData(allPackages);
         } catch {
             table.setError("خطا در ارتباط با سرور");
-        }
-    }
-
-    async function deletePackage(id) {
-        const row = allPackages.find((x) => x.id === id);
-        const name = row?.serviceName || "این پکیج";
-        const confirmed = await PoolDialog.confirm({
-            title: "حذف پکیج",
-            message: `آیا از حذف «${name}» مطمئن هستید؟`,
-            confirmText: "بله، حذف شود",
-            variant: "danger"
-        });
-        if (!confirmed) return;
-
-        try {
-            const result = await PoolApi.post(urls.remove, { id });
-            if (!PoolApi.isSuccess(result)) {
-                await PoolDialog.alert({
-                    title: "خطا",
-                    message: PoolApi.getMessage(result, "خطا در حذف پکیج"),
-                    variant: "danger"
-                });
-                return;
-            }
-
-            await PoolDialog.alert({
-                title: "موفق",
-                message: PoolApi.getMessage(result, "پکیج حذف شد"),
-                variant: "success"
-            });
-            await loadTable();
-        } catch {
-            await PoolDialog.alert({
-                title: "خطا",
-                message: "خطا در ارتباط با سرور",
-                variant: "danger"
-            });
         }
     }
 
@@ -626,22 +585,6 @@
             PoolApi.showAlert(formAlert, "خطا در ارتباط با سرور");
         } finally {
             btn.disabled = false;
-        }
-    });
-
-    document.getElementById("poolTable")?.addEventListener("click", function (e) {
-        const editBtn = e.target.closest(".btn-package-edit");
-        if (editBtn) {
-            const id = parseInt(editBtn.getAttribute("data-id"), 10);
-            const row = allPackages.find((x) => x.id === id);
-            if (row) openModal("edit", row);
-            return;
-        }
-
-        const deleteBtn = e.target.closest(".btn-package-delete");
-        if (deleteBtn) {
-            const id = parseInt(deleteBtn.getAttribute("data-id"), 10);
-            if (!Number.isNaN(id) && id > 0) deletePackage(id);
         }
     });
 

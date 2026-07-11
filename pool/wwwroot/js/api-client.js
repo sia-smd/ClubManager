@@ -37,6 +37,79 @@ window.PoolApi = (function () {
             : '<span class="badge bg-secondary">غیرفعال</span>';
     }
 
+    function statusRadios(rowId, isActive, interactive = true) {
+        const id = String(rowId ?? "");
+        const active = isActive !== false;
+        const disabled = interactive ? "" : " disabled";
+        const checked = active ? " checked" : "";
+        return `<label class="pool-status-switch" data-row-id="${escapeHtml(id)}" dir="ltr" title="${active ? "فعال" : "غیرفعال"}">
+            <input type="checkbox" class="pool-status-switch-input"${checked}${disabled} aria-label="وضعیت">
+            <span class="pool-status-switch-track" aria-hidden="true"></span>
+        </label>`;
+    }
+
+    function createStatusToggle({ table, getTable, url, buildPayload, onReload }) {
+        return async (row, isActive) => {
+            const tbl = table || getTable?.();
+            if (!tbl) return;
+
+            const result = await post(url, buildPayload(row, isActive));
+            if (!isSuccess(result)) {
+                tbl.refresh();
+                await (window.PoolDialog?.alert({
+                    title: "خطا",
+                    message: getMessage(result, "تغییر وضعیت ناموفق بود"),
+                    variant: "danger"
+                }) ?? Promise.resolve());
+                return;
+            }
+
+            const id = row.id ?? row.Id;
+            const items = tbl.getData();
+            const item = items.find((r) => (r.id ?? r.Id) === id);
+            if (item) {
+                item.isActive = isActive;
+                item.IsActive = isActive;
+            }
+            if (onReload) await onReload();
+            else tbl.refresh();
+        };
+    }
+
+    function getRowId(row, idKey = "id") {
+        if (!row) return null;
+        if (row[idKey] != null) return row[idKey];
+        const pascal = idKey.charAt(0).toUpperCase() + idKey.slice(1);
+        return row[pascal];
+    }
+
+    function setRowActive(table, row, isActive) {
+        const id = getRowId(row);
+        const items = table.getData();
+        const item = items.find((r) => getRowId(r) === id);
+        if (item) {
+            item.isActive = isActive;
+            item.IsActive = isActive;
+        }
+        table.refresh();
+    }
+
+    async function toggleActive(config, row, isActive) {
+        const { table, url, buildPayload } = config;
+        const result = await post(url, buildPayload(row, isActive));
+        if (!isSuccess(result)) {
+            table.refresh();
+            await PoolDialog.alert({
+                title: "خطا",
+                message: getMessage(result, "خطا در تغییر وضعیت"),
+                variant: "danger"
+            });
+            return false;
+        }
+        setRowActive(table, row, isActive);
+        return true;
+    }
+
     function formatDate(value) {
         if (!value) return "—";
         const d = new Date(value);
@@ -64,10 +137,16 @@ window.PoolApi = (function () {
         return div.innerHTML;
     }
 
+    function actionIconButton(icon, title, className, attrsHtml) {
+        const cls = ["btn", "btn-sm", "pool-table-action", className || "btn-outline-secondary"].filter(Boolean).join(" ");
+        const safeTitle = escapeHtml(title || "");
+        return `<button type="button" class="${cls}" ${attrsHtml || ""} title="${safeTitle}" aria-label="${safeTitle}">
+            <i class="bi ${icon}" aria-hidden="true"></i></button>`;
+    }
+
     function editButton(item) {
         const encoded = encodeURIComponent(JSON.stringify(item));
-        return `<button type="button" class="btn btn-sm btn-outline-primary btn-edit" data-item="${encoded}" title="ویرایش">
-            <i class="bi bi-pencil"></i></button>`;
+        return actionIconButton("bi-pencil-square", "ویرایش", "btn-outline-primary btn-edit", `data-item="${encoded}"`);
     }
 
     function parseEditItem(btn) {
@@ -133,12 +212,16 @@ window.PoolApi = (function () {
         showAlert,
         hideAlert,
         statusBadge,
+        statusRadios,
+        createStatusToggle,
         formatDate,
         toDateTimeLocal,
         fromDateTimeLocal,
         escapeHtml,
         editButton,
+        actionIconButton,
         parseEditItem,
+        normalizeDigits,
         parseMoney,
         formatMoney,
         bindMoneyInput

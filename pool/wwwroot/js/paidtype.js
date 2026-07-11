@@ -2,8 +2,7 @@
     const urls = {
         list: "/PaidType/List",
         create: "/PaidType/Create",
-        update: "/PaidType/Update",
-        remove: "/PaidType/Delete"
+        update: "/PaidType/Update"
     };
 
     const form = document.getElementById("dataForm");
@@ -24,25 +23,25 @@
         };
     }
 
-    const table = PoolTable.createTable({
+    let table = PoolTable.createTable({
         container: "#poolTable",
         columns: [
             PoolTable.col.index(),
             PoolTable.col.text("paidTypeName", "نام روش پرداخت"),
             PoolTable.col.status("isActive"),
-            {
-                title: "عملیات",
-                align: "center",
-                className: "text-center",
-                width: "170px",
-                render: (row) => `
-                    <div class="d-flex gap-2 justify-content-center">
-                        <button type="button" class="btn btn-sm btn-outline-primary btn-paidtype-edit" data-id="${row.id}">ویرایش</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btn-paidtype-delete" data-id="${row.id}">حذف</button>
-                    </div>`
-            }
+            PoolTable.col.edit()
         ],
-        emptyText: "روش پرداختی ثبت نشده است"
+        emptyText: "روش پرداختی ثبت نشده است",
+        onEdit: (item) => openModal("edit", item),
+        onStatusChange: PoolApi.createStatusToggle({
+            getTable: () => table,
+            url: urls.update,
+            buildPayload: (row, isActive) => ({
+                id: row.id,
+                paidTypeName: row.paidTypeName,
+                isActive
+            })
+        })
     });
 
     async function loadTable() {
@@ -72,37 +71,6 @@
         modal?.show();
     }
 
-    async function deletePaidType(id) {
-        const row = allPaidTypes.find((x) => x.id === id);
-        const name = row?.paidTypeName || "این روش پرداخت";
-        const confirmed = await PoolDialog.confirm({
-            title: "حذف روش پرداخت",
-            message: `آیا از حذف «${name}» مطمئن هستید؟`,
-            confirmText: "بله، حذف شود",
-            variant: "danger"
-        });
-        if (!confirmed) return;
-
-        try {
-            const result = await PoolApi.post(urls.remove, { id });
-            if (!PoolApi.isSuccess(result)) {
-                await PoolDialog.alert({
-                    title: "خطا",
-                    message: PoolApi.getMessage(result, "خطا در حذف روش پرداخت"),
-                    variant: "danger"
-                });
-                return;
-            }
-            await loadTable();
-        } catch {
-            await PoolDialog.alert({
-                title: "خطا",
-                message: "خطا در ارتباط با سرور",
-                variant: "danger"
-            });
-        }
-    }
-
     if (btnAdd) {
         btnAdd.innerHTML = '<i class="bi bi-plus-lg"></i> افزودن روش پرداخت';
         btnAdd.addEventListener("click", function (e) {
@@ -110,22 +78,6 @@
             openModal("add", null);
         });
     }
-
-    document.getElementById("poolTable")?.addEventListener("click", function (e) {
-        const editBtn = e.target.closest(".btn-paidtype-edit");
-        if (editBtn) {
-            const id = parseInt(editBtn.getAttribute("data-id"), 10);
-            const row = allPaidTypes.find((x) => x.id === id);
-            if (row) openModal("edit", row);
-            return;
-        }
-
-        const deleteBtn = e.target.closest(".btn-paidtype-delete");
-        if (deleteBtn) {
-            const id = parseInt(deleteBtn.getAttribute("data-id"), 10);
-            if (!Number.isNaN(id) && id > 0) deletePaidType(id);
-        }
-    });
 
     form.addEventListener("submit", async function (e) {
         e.preventDefault();

@@ -5,6 +5,7 @@ namespace pool.Helper;
 public static class ClaimsPrincipalExtensions
 {
     public const string CompanyIdClaimType = "CompanyId";
+    public const string CompanyNameClaimType = "CompanyName";
     public const string UserIdClaimType = "UserId";
     public const string UserRoleClaimType = "UserRole";
     public const string UserRoleFarsiClaimType = "UserRoleFarsi";
@@ -22,6 +23,9 @@ public static class ClaimsPrincipalExtensions
         var value = user?.FindFirst(CompanyIdClaimType)?.Value;
         return int.TryParse(value, out var id) ? id : null;
     }
+
+    public static string? GetCompanyName(this ClaimsPrincipal? user) =>
+        user?.FindFirst(CompanyNameClaimType)?.Value;
 
     public static string? GetUserRole(this ClaimsPrincipal? user) =>
         user?.FindFirst(UserRoleClaimType)?.Value;

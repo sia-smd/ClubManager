@@ -86,4 +86,23 @@ public class RoleController : BaseController
                 return ApiFailedResult<object>.Create(ex.Message);
             }
         });
+
+    [HttpPost]
+    public Task<IActionResult> SetActive([FromBody] ApiResult<SetActiveDto>? input) =>
+        TryApiAsync<object>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || dto.Id <= 0)
+                return ApiFailedResult<object>.Create("نقش نامعتبر است");
+
+            try
+            {
+                await _service.SetActiveAsync(dto.Id, dto.IsActive);
+                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
+            }
+            catch (Exception ex)
+            {
+                return ApiFailedResult<object>.Create(ex.Message);
+            }
+        });
 }

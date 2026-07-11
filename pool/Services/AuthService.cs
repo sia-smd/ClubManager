@@ -13,11 +13,16 @@ public class AuthService
 
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly PoolManagerContext _db;
+    private readonly CompanySubscriptionService _subscriptionService;
 
-    public AuthService(IHttpContextAccessor httpContextAccessor, PoolManagerContext db)
+    public AuthService(
+        IHttpContextAccessor httpContextAccessor,
+        PoolManagerContext db,
+        CompanySubscriptionService subscriptionService)
     {
         _httpContextAccessor = httpContextAccessor;
         _db = db;
+        _subscriptionService = subscriptionService;
     }
 
     public async Task<LoginAttemptResult> LoginAsync(string username, string password)
@@ -45,6 +50,18 @@ public class AuthService
         {
             user.Password = PasswordHasher.ToMd5HexUnicode(password);
             await _db.SaveChangesAsync();
+        }
+
+        if (user.IsSuperAdmin)
+        {
+            await SignInAsSuperAdminAsync(user);
+            return LoginAttemptResult.Succeeded(new LoginResult
+            {
+                RoleName = AdminClaims.SuperAdminRoleName,
+                DisplayName = BuildDisplayName(user),
+                RedirectUrl = "/Home/Index",
+                RequiresCompanySelection = false
+            });
         }
 
         var companyLinks = await GetActiveCompanyLinksAsync(user.Id);
@@ -82,12 +99,13 @@ public class AuthService
 
         var roleName = selectedLink?.Role?.RoleName ?? selected?.RoleName ?? "Member";
         var displayName = BuildDisplayName(user);
+        var redirectUrl = await ResolveRedirectUrlAsync(user.Id, roleName, selected?.CompanyId);
 
         return LoginAttemptResult.Succeeded(new LoginResult
         {
             RoleName = roleName,
             DisplayName = displayName,
-            RedirectUrl = "/Home/Index",
+            RedirectUrl = redirectUrl,
             RequiresCompanySelection = false
         });
     }
@@ -126,6 +144,7 @@ public class AuthService
         var link = await _db.UserCompanies
             .Include(uc => uc.Role)
             .Where(uc => uc.UserId == user.Id && uc.CompanyId == companyId && uc.IsActive)
+            .OrderByDescending(uc => uc.Role != null && AdminClaims.IsAdminRole(uc.Role.RoleName))
             .FirstOrDefaultAsync();
 
         if (link is null)
@@ -145,17 +164,37 @@ public class AuthService
 
         httpContext.Session.Remove(PendingLoginUserIdKey);
 
+        var roleName = link.Role?.RoleName ?? "Member";
         return new LoginResult
         {
-            RoleName = link.Role?.RoleName ?? "Member",
+            RoleName = roleName,
             DisplayName = BuildDisplayName(user),
-            RedirectUrl = "/Home/Index",
+            RedirectUrl = await ResolveRedirectUrlAsync(user.Id, roleName, companyId),
             RequiresCompanySelection = false
         };
     }
 
-    private async Task<List<LoginCompanyOptionDto>> GetActiveCompanyLinksAsync(int userId) =>
-        await (
+    private async Task<string> ResolveRedirectUrlAsync(int userId, string roleName, int? companyId)
+    {
+        if (companyId is null or <= 0)
+            return "/Home/Index";
+
+        if (AdminClaims.IsAdminRole(roleName))
+        {
+            if (!await _subscriptionService.HasActiveMembershipAsync(companyId.Value))
+                return "/Subscription/Index";
+            return "/Home/Index";
+        }
+
+        if (!await _subscriptionService.HasActiveMembershipAsync(companyId.Value))
+            return "/Subscription/StaffExpired";
+
+        return "/Home/Index";
+    }
+
+    private async Task<List<LoginCompanyOptionDto>> GetActiveCompanyLinksAsync(int userId)
+    {
+        var rows = await (
             from uc in _db.UserCompanies
             join c in _db.Companies on uc.CompanyId equals c.Id into companyGroup
             from c in companyGroup.DefaultIfEmpty()
@@ -173,6 +212,77 @@ public class AuthService
                 RoleFarsiName = r != null ? r.FarsiName : null
             })
             .ToListAsync();
+
+        return rows
+            .GroupBy(x => x.CompanyId)
+            .Select(g => g.OrderByDescending(x => AdminClaims.IsAdminRole(x.RoleName)).First())
+            .OrderBy(x => x.CompanyName)
+            .ToList();
+    }
+
+    public async Task<List<LoginCompanyOptionDto>> GetSwitchableCompaniesAsync(int userId) =>
+        await GetActiveCompanyLinksAsync(userId);
+
+    public async Task<LoginResult?> SwitchCompanyAsync(int userId, int companyId)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.IsActive != false);
+        if (user is null)
+            return null;
+
+        var link = await _db.UserCompanies
+            .Include(uc => uc.Role)
+            .Where(uc => uc.UserId == userId && uc.CompanyId == companyId && uc.IsActive)
+            .OrderByDescending(uc => uc.Role != null && AdminClaims.IsAdminRole(uc.Role.RoleName))
+            .FirstOrDefaultAsync();
+
+        if (link is null)
+            return null;
+
+        var company = await _db.Companies.FindAsync(companyId);
+        if (company is not null && company.IsActive == false)
+            return null;
+
+        await SignInAsync(user, new LoginCompanyOptionDto
+        {
+            CompanyId = companyId,
+            CompanyName = company?.CompanyName ?? $"شرکت {companyId}",
+            RoleName = link.Role?.RoleName,
+            RoleFarsiName = link.Role?.FarsiName
+        }, link);
+
+        var roleName = link.Role?.RoleName ?? "Member";
+        return new LoginResult
+        {
+            RoleName = roleName,
+            DisplayName = BuildDisplayName(user),
+            RedirectUrl = await ResolveRedirectUrlAsync(user.Id, roleName, companyId),
+            RequiresCompanySelection = false
+        };
+    }
+
+    private async Task SignInAsSuperAdminAsync(User user)
+    {
+        var httpContext = _httpContextAccessor.HttpContext;
+        if (httpContext is null)
+            return;
+
+        var displayName = BuildDisplayName(user);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.Username),
+            new("UserId", user.Id.ToString()),
+            new("UserRole", AdminClaims.SuperAdminRoleName),
+            new(ClaimsPrincipalExtensions.UserRoleFarsiClaimType, "سوپر ادمین"),
+            new("DisplayName", displayName),
+        };
+
+        var identity = new ClaimsIdentity(claims, "CustomAuth");
+        await httpContext.SignInAsync("CustomAuth", new ClaimsPrincipal(identity), new AuthenticationProperties
+        {
+            IsPersistent = false
+        });
+    }
 
     private async Task SignInAsync(User user, LoginCompanyOptionDto? companyOption, UserCompany? link = null)
     {
@@ -208,10 +318,22 @@ public class AuthService
         {
             claims.Add(new Claim("CompanyId", link.CompanyId.ToString()));
             claims.Add(new Claim("RoleId", link.RoleId.ToString()));
+            var companyName = companyOption?.CompanyName;
+            if (string.IsNullOrWhiteSpace(companyName))
+            {
+                var company = await _db.Companies.AsNoTracking()
+                    .Where(c => c.Id == link.CompanyId)
+                    .Select(c => c.CompanyName)
+                    .FirstOrDefaultAsync();
+                companyName = company ?? $"شرکت {link.CompanyId}";
+            }
+            claims.Add(new Claim(ClaimsPrincipalExtensions.CompanyNameClaimType, companyName));
         }
         else if (companyOption is not null)
         {
             claims.Add(new Claim("CompanyId", companyOption.CompanyId.ToString()));
+            claims.Add(new Claim(ClaimsPrincipalExtensions.CompanyNameClaimType,
+                companyOption.CompanyName ?? $"شرکت {companyOption.CompanyId}"));
         }
 
         var identity = new ClaimsIdentity(claims, "CustomAuth");
