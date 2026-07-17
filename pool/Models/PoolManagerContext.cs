@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
+using pool.Helper;
 
 namespace pool.Models;
 
@@ -39,6 +40,10 @@ public partial class PoolManagerContext : DbContext
 
     public virtual DbSet<Role> Roles { get; set; }
 
+    public virtual DbSet<Permission> Permissions { get; set; }
+
+    public virtual DbSet<RolePermission> RolePermissions { get; set; }
+
     public virtual DbSet<TypeService> TypeServices { get; set; }
 
     public virtual DbSet<Unit> Units { get; set; }
@@ -48,8 +53,6 @@ public partial class PoolManagerContext : DbContext
     public virtual DbSet<UserCompany> UserCompanies { get; set; }
 
     public virtual DbSet<UserCompanyService> UserCompanyServices { get; set; }
-
-    public virtual DbSet<UserOridinaryCompany> UserOridinaryCompanies { get; set; }
 
     public virtual DbSet<UserSession> UserSessions { get; set; }
 
@@ -111,7 +114,7 @@ public partial class PoolManagerContext : DbContext
         {
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(getdate())");
-            entity.Property(e => e.Status).HasDefaultValue("Pending");
+            entity.Property(e => e.Status).HasDefaultValue(ChatSyncJobStatus.Pending);
             entity.HasIndex(e => new { e.JobType, e.EntityId, e.Status })
                 .HasDatabaseName("IX_ChatSyncJob_JobType_Entity_Status");
             entity.HasIndex(e => new { e.Status, e.NextAttemptAt })
@@ -227,7 +230,7 @@ public partial class PoolManagerContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__UserComp__3214EC076795F75A");
 
-            entity.Property(e => e.PaymentStatus).HasDefaultValue("Paid");
+            entity.Property(e => e.PaymentStatus).HasDefaultValue(EnrollmentPaymentStatus.Paid);
             entity.Property(e => e.PurchaseDate).HasDefaultValueSql("(getdate())");
 
             entity.HasOne(d => d.CompanyService).WithMany(p => p.UserCompanyServices)
@@ -278,21 +281,6 @@ public partial class PoolManagerContext : DbContext
 
             entity.HasOne(d => d.MarkedByUser).WithMany()
                 .OnDelete(DeleteBehavior.ClientSetNull);
-        });
-
-        modelBuilder.Entity<UserOridinaryCompany>(entity =>
-        {
-            entity.Property(e => e.IsActive).HasDefaultValue(true);
-
-            entity.HasOne(d => d.Chart).WithMany(p => p.UserOridinaryCompanies).HasConstraintName("FK_UserOridinaryCompany_Chart");
-
-            entity.HasOne(d => d.Company).WithMany(p => p.UserOridinaryCompanies)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_UserOridinaryCompany_Company");
-
-            entity.HasOne(d => d.User).WithMany(p => p.UserOridinaryCompanies)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_UserOridinaryCompany_Users");
         });
 
         modelBuilder.Entity<SubscriptionCatalogItem>(entity =>

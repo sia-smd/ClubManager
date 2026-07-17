@@ -65,7 +65,7 @@ public static class ClubAdminProvisioner
         await InitialDatabaseSeeder.EnsureSystemRolesAndSuperAdminAsync(db, logger);
 
         var adminRoleId = await db.Roles
-            .Where(r => r.RoleName == "Admin")
+            .Where(r => r.RoleName == RoleNames.Admin)
             .Select(r => r.Id)
             .FirstAsync();
 
@@ -94,7 +94,7 @@ public static class ClubAdminProvisioner
             var unit = new Unit
             {
                 Id = unitId,
-                UnitName = "واحد اصلی",
+                UnitName = UnitDefaults.PrimaryUnitName,
                 CompanyId = companyId,
                 IsActive = true
             };

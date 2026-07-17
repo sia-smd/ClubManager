@@ -24,7 +24,7 @@ public class SubscriptionController : BaseController
         _userService = userService;
     }
 
-    [Authorize(Policy = "AdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscription)]
     [HttpGet]
     public async Task<IActionResult> Index([FromServices] CompanySubscriptionService subscriptionService)
     {
@@ -41,11 +41,11 @@ public class SubscriptionController : BaseController
     [HttpGet]
     public IActionResult StaffExpired() => View();
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpGet]
     public IActionResult Catalog() => View();
 
-    [Authorize(Policy = "AdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscription)]
     [HttpPost]
     public Task<IActionResult> Status([FromBody] ApiResult<object>? input = null) =>
         TryApiAsync<CompanySubscriptionStatusDto>(async () =>
@@ -55,7 +55,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<CompanySubscriptionStatusDto>.Create(status, title: "موفق");
         });
 
-    [Authorize(Policy = "AdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscription)]
     [HttpPost]
     public Task<IActionResult> PurchaseItem([FromBody] ApiResult<SubscriptionPurchaseRequestDto>? input) =>
         TryApiAsync<SubscriptionPurchaseResultDto>(async () =>
@@ -72,7 +72,7 @@ public class SubscriptionController : BaseController
                 : ApiFailedResult<SubscriptionPurchaseResultDto>.Create(result.Message);
         });
 
-    [Authorize(Policy = "AdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscription)]
     [HttpPost]
     public Task<IActionResult> PurchasePackage([FromBody] ApiResult<SubscriptionPurchaseRequestDto>? input) =>
         TryApiAsync<SubscriptionPurchaseResultDto>(async () =>
@@ -89,7 +89,7 @@ public class SubscriptionController : BaseController
                 : ApiFailedResult<SubscriptionPurchaseResultDto>.Create(result.Message);
         });
 
-    [Authorize(Policy = "AdminOnly")]
+    [RequirePermission(AppPermissions.SendSms)]
     [HttpPost]
     public Task<IActionResult> SmsRecipients([FromBody] ApiResult<object>? input = null) =>
         TryApiAsync<List<SmsRecipientDto>>(async () =>
@@ -99,7 +99,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<List<SmsRecipientDto>>.Create(list, title: "موفق");
         });
 
-    [Authorize(Policy = "AdminOnly")]
+    [RequirePermission(AppPermissions.SendSms)]
     [HttpPost]
     public Task<IActionResult> SendSms([FromBody] ApiResult<SendSmsRequestDto>? input) =>
         TryApiAsync<SendSmsResultDto>(async () =>
@@ -121,7 +121,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<SendSmsResultDto>.Create(result, title: "موفق", message: result.Message);
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> BasePricing([FromBody] ApiResult<object>? input = null) =>
         TryApiAsync<SubscriptionBasePricingDto>(async () =>
@@ -130,7 +130,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<SubscriptionBasePricingDto>.Create(pricing, title: "موفق");
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> SaveBasePricing([FromBody] ApiResult<SubscriptionBasePricingSaveDto>? input) =>
         TryApiAsync<SubscriptionBasePricingDto>(async () =>
@@ -143,7 +143,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<SubscriptionBasePricingDto>.Create(saved, title: "موفق", message: "قیمت‌های پایه ذخیره شد");
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> CatalogList([FromBody] ApiResult<object>? input = null) =>
         TryApiAsync<List<SubscriptionCatalogItemDto>>(async () =>
@@ -152,7 +152,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<List<SubscriptionCatalogItemDto>>.Create(list, title: "موفق");
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> SaveCatalogItem([FromBody] ApiResult<SubscriptionCatalogItemSaveDto>? input) =>
         TryApiAsync<SubscriptionCatalogItemDto>(async () =>
@@ -165,7 +165,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<SubscriptionCatalogItemDto>.Create(saved, title: "موفق", message: "ذخیره شد");
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> DeleteCatalogItem([FromBody] ApiResult<IdRequestDto>? input) =>
         TryApiAsync<object>(async () =>
@@ -178,7 +178,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "حذف شد");
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> SetCatalogItemActive([FromBody] ApiResult<SetActiveDto>? input) =>
         TryApiAsync<object>(async () =>
@@ -191,7 +191,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> PackageList([FromBody] ApiResult<object>? input = null) =>
         TryApiAsync<List<SubscriptionPackageDto>>(async () =>
@@ -200,7 +200,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<List<SubscriptionPackageDto>>.Create(list, title: "موفق");
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> SavePackage([FromBody] ApiResult<SubscriptionPackageSaveDto>? input) =>
         TryApiAsync<SubscriptionPackageDto>(async () =>
@@ -213,7 +213,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<SubscriptionPackageDto>.Create(saved, title: "موفق", message: "ذخیره شد");
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> DeletePackage([FromBody] ApiResult<IdRequestDto>? input) =>
         TryApiAsync<object>(async () =>
@@ -226,7 +226,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "حذف شد");
         });
 
-    [Authorize(Policy = "SuperAdminOnly")]
+    [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]
     [HttpPost]
     public Task<IActionResult> SetPackageActive([FromBody] ApiResult<SetActiveDto>? input) =>
         TryApiAsync<object>(async () =>

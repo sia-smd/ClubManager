@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "StaffOnly")]
+[RequirePermission(AppPermissions.RegisterIncome)]
 public class CreditController : BaseController
 {
     private readonly CreditService _service;
@@ -66,19 +66,11 @@ public class CreditController : BaseController
 
             var companyId = this.RequireCompanyId();
             var userId = this.RequireUserId();
-
-            try
-            {
-                var creditId = await _service.CreateBuffetPurchaseAsync(dto, companyId, userId);
-                return ApiSuccessResult<object>.Create(
-                    new { id = creditId },
-                    title: "موفق",
-                    message: "خرید بوفه با موفقیت ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            var creditId = await _service.CreateBuffetPurchaseAsync(dto, companyId, userId);
+            return ApiSuccessResult<object>.Create(
+                new { id = creditId },
+                title: "موفق",
+                message: "خرید بوفه با موفقیت ثبت شد");
         });
 
     [HttpPost]
@@ -109,15 +101,8 @@ public class CreditController : BaseController
                 return ApiFailedResult<CustomerLookupResultDto>.Create("شماره موبایل الزامی است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var result = await _memberService.LookupByMobileAsync(mobile, companyId);
-                return ApiSuccessResult<CustomerLookupResultDto>.Create(result, title: "موفق");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<CustomerLookupResultDto>.Create(ex.Message);
-            }
+            var result = await _memberService.LookupByMobileAsync(mobile, companyId);
+            return ApiSuccessResult<CustomerLookupResultDto>.Create(result, title: "موفق");
         });
 
     [HttpPost]
@@ -136,19 +121,11 @@ public class CreditController : BaseController
 
             var companyId = this.RequireCompanyId();
             var userId = this.RequireUserId();
-
-            try
-            {
-                var ids = await _service.CreateAsync(dto, companyId, userId);
-                var count = ids.Count;
-                var message = count > 1
-                    ? $"{count} رکورد با موفقیت ثبت شد"
-                    : "تراکنش با موفقیت ثبت شد";
-                return ApiSuccessResult<object>.Create(new { ids, count }, title: "موفق", message: message);
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            var ids = await _service.CreateAsync(dto, companyId, userId);
+            var count = ids.Count;
+            var message = count > 1
+                ? $"{count} رکورد با موفقیت ثبت شد"
+                : "تراکنش با موفقیت ثبت شد";
+            return ApiSuccessResult<object>.Create(new { ids, count }, title: "موفق", message: message);
         });
 }

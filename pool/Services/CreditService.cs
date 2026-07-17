@@ -94,7 +94,7 @@ public class CreditService
                 Id = c.Id,
                 PaidDate = c.PaidDate.HasValue ? c.PaidDate.Value.ToString("yyyy-MM-dd") : null,
                 ServiceName = c.HaveDetail
-                    ? "بوفه"
+                    ? BuffetLabels.DisplayName
                     : c.CompanyService!.ServiceName,
                 TypeServiceName = c.Type != null ? c.Type.TypeServiceName : null,
                 BankName = c.Bank != null ? c.Bank.BankName : null,
@@ -159,7 +159,7 @@ public class CreditService
             ?? throw new InvalidOperationException("روش پرداخت معتبر نیست");
 
         var buffetType = await _db.TypeServices
-            .Where(x => x.TypeServiceName != null && x.TypeServiceName.Contains("بوفه"))
+            .Where(x => x.TypeServiceName != null && x.TypeServiceName.Contains(BuffetLabels.TypeNameMarker))
             .OrderBy(x => x.Id)
             .FirstOrDefaultAsync()
             ?? await _db.TypeServices.OrderBy(x => x.Id).FirstOrDefaultAsync()
@@ -197,7 +197,7 @@ public class CreditService
         }
 
         var paidDate = ParsePaidDate(dto.PaidDate ?? "");
-        var description = "فروش بوفه: " + string.Join("، ", detailPlans.Select(p => $"{p.Item.ItemName} ×{p.Quantity}"));
+        var description = BuffetLabels.SaleDescriptionPrefix + string.Join("، ", detailPlans.Select(p => $"{p.Item.ItemName} ×{p.Quantity}"));
 
         await using var tx = await _db.Database.BeginTransactionAsync();
         try
@@ -214,7 +214,9 @@ public class CreditService
                 CreateDate = DateTime.Now,
                 TypeId = buffetType.Id,
                 TransactionNumber = dto.TransactionNumber?.Trim(),
-                Description = description.Length > 200 ? description[..200] : description
+                Description = description.Length > CreditConstraints.MaxDescriptionLength
+                    ? description[..CreditConstraints.MaxDescriptionLength]
+                    : description
             };
 
             _db.Credits.Add(credit);
@@ -321,7 +323,7 @@ public class CreditService
 
                     var endDate = service.DurationDays > 0
                         ? startDate.AddDays(service.DurationDays.Value)
-                        : lastSessionDate.AddDays(7);
+                        : lastSessionDate.AddDays(EnrollmentDefaults.SessionEndPadDays);
 
                     enrollment = new UserCompanyService
                     {
@@ -335,8 +337,8 @@ public class CreditService
                         Discount = (int)discountPerRecord,
                         FinalPrice = saleUnit,
                         PurchaseDate = DateTime.Now,
-                        StatusId = 1,
-                        PaymentStatus = "Paid",
+                        StatusId = EnrollmentStatus.Active,
+                        PaymentStatus = EnrollmentPaymentStatus.Paid,
                         ByuserId = byUserId
                     };
                     _db.UserCompanyServices.Add(enrollment);
@@ -364,8 +366,8 @@ public class CreditService
                         Discount = (int)discountPerRecord,
                         FinalPrice = saleUnit,
                         PurchaseDate = DateTime.Now,
-                        StatusId = 1,
-                        PaymentStatus = "Paid",
+                        StatusId = EnrollmentStatus.Active,
+                        PaymentStatus = EnrollmentPaymentStatus.Paid,
                         ByuserId = byUserId
                     };
                     _db.UserCompanyServices.Add(enrollment);
@@ -450,7 +452,7 @@ public class CreditService
             CreditId = credit.Id,
             HaveBuffetLines = credit.HaveDetail && credit.CreditDetails.Count > 0,
             ServiceName = credit.HaveDetail
-                ? "بوفه"
+                ? BuffetLabels.DisplayName
                 : credit.CompanyService?.ServiceName,
             TypeServiceName = credit.Type?.TypeServiceName,
             BankName = credit.Bank?.BankName,
@@ -510,75 +512,5 @@ public class CreditService
         }
 
         return DateOnly.FromDateTime(DateTime.Today);
-    }
-
-    /// <summary>
-    /// فاکتورهای عضویت باشگاه که قبل از پشتیبانی ثبت‌نام ساخته شده‌اند را به UserCompanyService وصل می‌کند.
-    /// </summary>
-    public async Task<int> BackfillOrphanOpenAccessEnrollmentsAsync(int companyId, int? companyServiceId = null)
-    {
-        var servicesQuery = _db.CompanyServices
-            .Where(s => s.CompanyId == companyId
-                        && (s.Session ?? 0) == 0
-                        && (s.DurationDays ?? 0) > 0);
-
-        if (companyServiceId is int sid)
-            servicesQuery = servicesQuery.Where(s => s.Id == sid);
-
-        var services = await servicesQuery.ToListAsync();
-        if (services.Count == 0)
-            return 0;
-
-        var serviceById = services.ToDictionary(s => s.Id);
-        var serviceIds = services.Select(s => s.Id).ToList();
-
-        var orphanCredits = await _db.Credits
-            .Where(c => c.CompanyServiceId != null
-                        && serviceIds.Contains(c.CompanyServiceId.Value)
-                        && c.UserCompanyServiceId == null
-                        && c.CustomerUserId != null)
-            .ToListAsync();
-
-        var created = 0;
-        foreach (var credit in orphanCredits)
-        {
-            if (!credit.CompanyServiceId.HasValue
-                || !serviceById.TryGetValue(credit.CompanyServiceId.Value, out var service))
-                continue;
-
-            var durationDays = service.DurationDays ?? 0;
-            if (durationDays <= 0)
-                continue;
-
-            var startDate = credit.PaidDate ?? DateOnly.FromDateTime(credit.CreateDate ?? DateTime.Now);
-            var endDate = startDate.AddDays(durationDays);
-            var discount = credit.Discount is > 0 and <= int.MaxValue ? (int)credit.Discount : 0;
-
-            var enrollment = new UserCompanyService
-            {
-                UserId = credit.CustomerUserId,
-                CompanyServiceId = service.Id,
-                SessionsBuy = 0,
-                SessionsLeft = 0,
-                StartDate = startDate.ToDateTime(TimeOnly.MinValue),
-                EndDate = endDate.ToDateTime(TimeOnly.MaxValue),
-                Price = credit.PriceAmount ?? 0,
-                Discount = discount,
-                FinalPrice = credit.FinalPrice ?? 0,
-                PurchaseDate = credit.CreateDate ?? DateTime.Now,
-                StatusId = 1,
-                PaymentStatus = "Paid",
-                ByuserId = credit.ByUserId
-            };
-
-            _db.UserCompanyServices.Add(enrollment);
-            await _db.SaveChangesAsync();
-
-            credit.UserCompanyServiceId = enrollment.Id;
-            await _db.SaveChangesAsync();
-            created++;
-        }
-
-        return created;
     }
 }

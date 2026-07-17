@@ -66,13 +66,13 @@ public class CompanyAdminService
                     uc.CompanyId == c.Id &&
                     uc.IsActive &&
                     uc.Role != null &&
-                    uc.Role.RoleName == "Admin"),
+                    uc.Role.RoleName == RoleNames.Admin),
                 AdminMobile = _db.UserCompanies
                     .Where(uc =>
                         uc.CompanyId == c.Id &&
                         uc.IsActive &&
                         uc.Role != null &&
-                        uc.Role.RoleName == "Admin")
+                        uc.Role.RoleName == RoleNames.Admin)
                     .Select(uc => uc.User.Mobile)
                     .FirstOrDefault(),
                 AdminName = _db.UserCompanies
@@ -80,7 +80,7 @@ public class CompanyAdminService
                         uc.CompanyId == c.Id &&
                         uc.IsActive &&
                         uc.Role != null &&
-                        uc.Role.RoleName == "Admin")
+                        uc.Role.RoleName == RoleNames.Admin)
                     .Select(uc => ((uc.User.FirstName ?? "") + " " + (uc.User.LastName ?? "")).Trim())
                     .FirstOrDefault()
             })
@@ -129,7 +129,7 @@ public class CompanyAdminService
             _db.Units.Add(new Unit
             {
                 Id = unitId,
-                UnitName = "واحد اصلی",
+                UnitName = UnitDefaults.PrimaryUnitName,
                 CompanyId = entity.Id,
                 IsActive = true
             });
@@ -138,10 +138,14 @@ public class CompanyAdminService
                 ? dto.DailyDeductionRate
                 : _subscriptionOptions.DefaultDailyDeductionRate;
 
+            // ۳۰ روز عضویت رایگان هنگام ساخت باشگاه توسط سوپر ادمین
+            const int initialMembershipDays = SubscriptionDefaults.InitialFreeMembershipDays;
+            var initialMembership = dailyRate * initialMembershipDays;
+
             _db.CompanySubscriptions.Add(new CompanySubscription
             {
                 CompanyId = entity.Id,
-                MembershipBalance = 0,
+                MembershipBalance = initialMembership,
                 DailyDeductionRate = dailyRate,
                 SmsBalance = 0,
                 HasChat = false,

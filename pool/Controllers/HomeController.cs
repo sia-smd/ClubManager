@@ -20,7 +20,7 @@ public class HomeController : BaseController
     public IActionResult Index() =>
         TryView(() =>
         {
-            var role = User.GetUserRole() ?? "Member";
+            var role = User.GetUserRole() ?? RoleNames.Member;
             var roleFarsi = User.GetUserRoleFarsi();
             var displayName = User.GetDisplayName() ?? "کاربر";
 
@@ -29,7 +29,7 @@ public class HomeController : BaseController
             ViewData["DisplayName"] = displayName;
             ViewData["IsAdmin"] = AdminClaims.IsAdmin(User);
             ViewData["IsSuperAdmin"] = AdminClaims.IsSuperAdmin(User);
-            ViewData["IsOrdinaryMember"] = RoleAccessHelper.IsOrdinaryMember(User);
+            ViewData["IsOrdinaryMember"] = User.IsMemberOnly();
             ViewData["HasChat"] = _subscription.HasChat;
 
             if (AdminClaims.IsSuperAdmin(User))
@@ -38,18 +38,18 @@ public class HomeController : BaseController
             if (AdminClaims.IsAdmin(User))
                 return View("IndexAdmin");
 
-            if (RoleAccessHelper.IsOrdinaryMember(User))
+            if (User.IsMemberOnly())
                 return View("IndexMember");
 
             return View("IndexStaff");
         });
 
     [HttpGet]
-    [Authorize(Policy = "StaffOnly")]
+    [RequirePermission(AppPermissions.ViewStaffReports)]
     public IActionResult Reports() =>
         TryView(() =>
         {
-            ViewData["RoleName"] = User.GetUserRole() ?? "Member";
+            ViewData["RoleName"] = User.GetUserRole() ?? RoleNames.Member;
             ViewData["RoleFarsiName"] = User.GetUserRoleFarsi();
             return View();
         });
@@ -62,7 +62,7 @@ public class HomeController : BaseController
     public Task<IActionResult> DashboardInfo() =>
         TryApiAsync(() =>
         {
-            var role = User.GetUserRole() ?? "Member";
+            var role = User.GetUserRole() ?? RoleNames.Member;
             var displayName = User.GetDisplayName() ?? "کاربر";
 
             var data = new

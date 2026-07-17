@@ -59,9 +59,6 @@ public partial class Company
     public virtual ICollection<DiscountSite> DiscountSites { get; set; } = new List<DiscountSite>();
 
     [InverseProperty("Company")]
-    public virtual ICollection<UserOridinaryCompany> UserOridinaryCompanies { get; set; } = new List<UserOridinaryCompany>();
-
-    [InverseProperty("Company")]
     public virtual ICollection<UserCompany> UserCompanies { get; set; } = new List<UserCompany>();
 
     [InverseProperty(nameof(CompanySubscription.Company))]

@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ManageUsers)]
 public class UserController : BaseController
 {
     private readonly UserService _service;
@@ -84,41 +84,34 @@ public class UserController : BaseController
 
             var companyId = this.RequireCompanyId();
 
-            try
+            var lookup = await _service.LookupForClubAsync(dto.NationalId, dto.Mobile, companyId);
+            if (lookup.Found)
             {
-                var lookup = await _service.LookupForClubAsync(dto.NationalId, dto.Mobile, companyId);
-                if (lookup.Found)
-                {
-                    dto.FirstName = lookup.FirstName ?? dto.FirstName;
-                    dto.LastName = lookup.LastName ?? dto.LastName;
-                    dto.NationalId = lookup.NationalId ?? dto.NationalId ?? dto.Mobile;
-                    dto.Mobile = lookup.Mobile ?? dto.Mobile;
-                }
-                else
-                {
-                    if (string.IsNullOrWhiteSpace(dto.FirstName) || string.IsNullOrWhiteSpace(dto.LastName))
-                        return ApiFailedResult<UserCreateResultDto>.Create("نام و نام خانوادگی الزامی است");
-
-                    if (string.IsNullOrWhiteSpace(dto.NationalId))
-                        return ApiFailedResult<UserCreateResultDto>.Create("کد ملی الزامی است");
-
-                    if (string.IsNullOrWhiteSpace(dto.Password))
-                        return ApiFailedResult<UserCreateResultDto>.Create("رمز عبور الزامی است");
-                }
-
-                var created = await _service.CreateAsync(dto, companyId);
-                var message = created.AlreadyInCompany
-                    ? "این کاربر قبلاً در این شرکت عضو است"
-                    : created.NationalIdAlreadyInSystem
-                        ? "کاربر به شرکت اضافه شد"
-                        : "کاربر با موفقیت ثبت شد";
-
-                return ApiSuccessResult<UserCreateResultDto>.Create(created, title: "موفق", message: message);
+                dto.FirstName = lookup.FirstName ?? dto.FirstName;
+                dto.LastName = lookup.LastName ?? dto.LastName;
+                dto.NationalId = lookup.NationalId ?? dto.NationalId ?? dto.Mobile;
+                dto.Mobile = lookup.Mobile ?? dto.Mobile;
             }
-            catch (Exception ex)
+            else
             {
-                return ApiFailedResult<UserCreateResultDto>.Create(ex.Message);
+                if (string.IsNullOrWhiteSpace(dto.FirstName) || string.IsNullOrWhiteSpace(dto.LastName))
+                    return ApiFailedResult<UserCreateResultDto>.Create("نام و نام خانوادگی الزامی است");
+
+                if (string.IsNullOrWhiteSpace(dto.NationalId))
+                    return ApiFailedResult<UserCreateResultDto>.Create("کد ملی الزامی است");
+
+                if (string.IsNullOrWhiteSpace(dto.Password))
+                    return ApiFailedResult<UserCreateResultDto>.Create("رمز عبور الزامی است");
             }
+
+            var created = await _service.CreateAsync(dto, companyId);
+            var message = created.AlreadyInCompany
+                ? "این کاربر قبلاً در این شرکت عضو است"
+                : created.NationalIdAlreadyInSystem
+                    ? "کاربر به شرکت اضافه شد"
+                    : "کاربر با موفقیت ثبت شد";
+
+            return ApiSuccessResult<UserCreateResultDto>.Create(created, title: "موفق", message: message);
         });
 
     [HttpPost]
@@ -142,15 +135,9 @@ public class UserController : BaseController
                 return ApiFailedResult<UserListItemDto>.Create("انتخاب نقش الزامی است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var updated = await _service.UpdateAsync(dto, companyId);
-                return ApiSuccessResult<UserListItemDto>.Create(updated, title: "موفق", message: "کاربر ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<UserListItemDto>.Create(ex.Message);
-            }
+
+            var updated = await _service.UpdateAsync(dto, companyId);
+            return ApiSuccessResult<UserListItemDto>.Create(updated, title: "موفق", message: "کاربر ویرایش شد");
         });
 
     [HttpPost]
@@ -162,15 +149,9 @@ public class UserController : BaseController
                 return ApiFailedResult<object>.Create("کاربر نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                await _service.DeleteAsync(userId, companyId);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "کاربر حذف شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+
+            await _service.DeleteAsync(userId, companyId);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "کاربر حذف شد");
         });
 
     [HttpPost]
@@ -182,14 +163,8 @@ public class UserController : BaseController
                 return ApiFailedResult<object>.Create("کاربر نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                await _service.SetActiveAsync(dto.Id, companyId, dto.IsActive);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+
+            await _service.SetActiveAsync(dto.Id, companyId, dto.IsActive);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
         });
 }

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
+using pool.Helper;
 
 namespace pool.Models;
 
@@ -20,7 +21,7 @@ public class ChatSyncJob
 
     [StringLength(20)]
     [Unicode(false)]
-    public string Status { get; set; } = "Pending";
+    public string Status { get; set; } = ChatSyncJobStatus.Pending;
 
     public int AttemptCount { get; set; }
 

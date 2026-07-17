@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ManageDefinitions)]
 public class BuffetItemController : BaseController
 {
     private readonly BuffetItemService _service;
@@ -39,15 +39,8 @@ public class BuffetItemController : BaseController
 
             var companyId = this.RequireCompanyId();
 
-            try
-            {
-                var created = await _service.CreateAsync(dto, companyId);
-                return ApiSuccessResult<BuffetItemDto>.Create(created, title: "موفق", message: "ماده بوفه ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<BuffetItemDto>.Create(ex.Message);
-            }
+            var created = await _service.CreateAsync(dto, companyId);
+            return ApiSuccessResult<BuffetItemDto>.Create(created, title: "موفق", message: "ماده بوفه ثبت شد");
         });
 
     [HttpPost]
@@ -60,14 +53,7 @@ public class BuffetItemController : BaseController
 
             var companyId = this.RequireCompanyId();
 
-            try
-            {
-                var updated = await _service.UpdateAsync(dto, companyId);
-                return ApiSuccessResult<BuffetItemDto>.Create(updated, title: "موفق", message: "ماده بوفه ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<BuffetItemDto>.Create(ex.Message);
-            }
+            var updated = await _service.UpdateAsync(dto, companyId);
+            return ApiSuccessResult<BuffetItemDto>.Create(updated, title: "موفق", message: "ماده بوفه ویرایش شد");
         });
 }

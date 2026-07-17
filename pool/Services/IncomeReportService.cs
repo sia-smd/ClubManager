@@ -34,7 +34,7 @@ public class IncomeReportService
             .GroupBy(c => new
             {
                 ServiceName = c.HaveDetail
-                    ? "بوفه"
+                    ? BuffetLabels.DisplayName
                     : (c.CompanyService != null ? c.CompanyService.ServiceName : "نامشخص"),
                 TypeServiceName = c.Type != null ? c.Type.TypeServiceName : null,
                 BankName = c.Bank != null ? c.Bank.BankName : null,
@@ -71,7 +71,7 @@ public class IncomeReportService
                 Id = c.Id,
                 PaidDate = c.PaidDate.HasValue ? c.PaidDate.Value.ToString("yyyy-MM-dd") : null,
                 ServiceName = c.HaveDetail
-                    ? "بوفه"
+                    ? BuffetLabels.DisplayName
                     : (c.CompanyService != null ? c.CompanyService.ServiceName : "نامشخص"),
                 TypeServiceName = c.Type != null ? c.Type.TypeServiceName : null,
                 BankName = c.Bank != null ? c.Bank.BankName : null,

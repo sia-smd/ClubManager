@@ -1,3 +1,5 @@
+using pool.Helper;
+
 namespace pool.Models.Dtos.Chat;
 
 public class ChatSessionRequestDto
@@ -32,7 +34,7 @@ public class ChatAuthResponseDto
     public string Username { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string? AvatarUrl { get; set; }
-    public string SiteRole { get; set; } = "Member";
+    public string SiteRole { get; set; } = RoleNames.Member;
     public bool CanCreateGroup { get; set; }
     public bool CanCreateChannel { get; set; }
 }
@@ -48,7 +50,7 @@ public class ChatUserAccessDto
 {
     public Guid UserId { get; set; }
     public string Username { get; set; } = "";
-    public string SiteRole { get; set; } = "Member";
+    public string SiteRole { get; set; } = RoleNames.Member;
     public bool CanCreateGroup { get; set; }
     public bool CanCreateChannel { get; set; }
 }

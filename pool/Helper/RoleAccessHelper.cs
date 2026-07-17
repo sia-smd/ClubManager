@@ -25,12 +25,7 @@ public static class RoleAccessHelper
             return false;
 
         var normalized = TeacherRoleHelper.NormalizeRoleName(roleName);
-        return normalized is "member" or "عضو";
+        return normalized == TeacherRoleHelper.NormalizeRoleName(RoleNames.Member)
+               || normalized == "عضو";
     }
-
-    /// <summary>Coach, staff, or admin — anyone who is not an ordinary member or super admin.</summary>
-    public static bool IsClubStaff(ClaimsPrincipal? user) =>
-        user?.Identity?.IsAuthenticated == true
-        && !AdminClaims.IsSuperAdmin(user)
-        && !IsOrdinaryMember(user);
 }

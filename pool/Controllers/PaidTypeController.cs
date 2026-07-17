@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ManageDefinitions)]
 public class PaidTypeController : BaseController
 {
     private readonly PaidTypeService _service;
@@ -39,15 +39,8 @@ public class PaidTypeController : BaseController
 
             var companyId = this.RequireCompanyId();
 
-            try
-            {
-                var created = await _service.CreateAsync(dto, companyId);
-                return ApiSuccessResult<PaidTypeDto>.Create(created, title: "موفق", message: "روش پرداخت ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<PaidTypeDto>.Create(ex.Message);
-            }
+            var created = await _service.CreateAsync(dto, companyId);
+            return ApiSuccessResult<PaidTypeDto>.Create(created, title: "موفق", message: "روش پرداخت ثبت شد");
         });
 
     [HttpPost]
@@ -60,15 +53,8 @@ public class PaidTypeController : BaseController
 
             var companyId = this.RequireCompanyId();
 
-            try
-            {
-                var updated = await _service.UpdateAsync(dto, companyId);
-                return ApiSuccessResult<PaidTypeDto>.Create(updated, title: "موفق", message: "روش پرداخت ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<PaidTypeDto>.Create(ex.Message);
-            }
+            var updated = await _service.UpdateAsync(dto, companyId);
+            return ApiSuccessResult<PaidTypeDto>.Create(updated, title: "موفق", message: "روش پرداخت ویرایش شد");
         });
 
     [HttpPost]
@@ -80,14 +66,7 @@ public class PaidTypeController : BaseController
                 return ApiFailedResult<object>.Create("روش پرداخت نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                await _service.DeleteAsync(id, companyId);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "روش پرداخت حذف شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            await _service.DeleteAsync(id, companyId);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "روش پرداخت حذف شد");
         });
 }

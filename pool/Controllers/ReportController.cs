@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ViewIncomeReports)]
 public class ReportController : BaseController
 {
     private readonly IncomeReportService _service;

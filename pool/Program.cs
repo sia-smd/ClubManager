@@ -28,6 +28,7 @@ builder.Services.AddSession(options =>
 });
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<PermissionService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<BankService>();
 builder.Services.AddScoped<PaidTypeService>();
@@ -62,7 +63,7 @@ builder.Services.AddDbContext<PoolManagerContext>(options =>
         connectionString,
         sql => sql.CommandTimeout(120)));
 
-// 👇 اضافه کردن Cookie Authentication
+// 👇 Cookie Authentication
 builder.Services.AddAuthentication("CustomAuth")
     .AddCookie("CustomAuth", options =>
     {
@@ -72,28 +73,13 @@ builder.Services.AddAuthentication("CustomAuth")
         options.ExpireTimeSpan = TimeSpan.FromHours(12);
     });
 
-// 👇 اضافه کردن Authorization + Policy مخصوص Admin
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
 builder.Services.AddAuthorization(options =>
 {
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
-
-    options.AddPolicy("AdminOnly", policy =>
-        policy.RequireAssertion(ctx => AdminClaims.IsAdmin(ctx.User)));
-
-    options.AddPolicy("SuperAdminOnly", policy =>
-        policy.RequireAssertion(ctx => AdminClaims.IsSuperAdmin(ctx.User)));
-
-    options.AddPolicy("ClubOnly", policy =>
-        policy.RequireAssertion(ctx =>
-            ctx.User.Identity?.IsAuthenticated == true &&
-            !AdminClaims.IsSuperAdmin(ctx.User)));
-
-    options.AddPolicy("StaffOnly", policy =>
-        policy.RequireAssertion(ctx => RoleAccessHelper.IsClubStaff(ctx.User)));
 });
-
 builder.Services.AddControllersWithViews()
     .AddJsonOptions(options =>
     {
@@ -121,11 +107,9 @@ using (var scope = app.Services.CreateScope())
         await InitialDatabaseSeeder.SeedIfEmptyAsync(db, schemaLogger);
 
     await InitialDatabaseSeeder.EnsureSystemRolesAndSuperAdminAsync(db, schemaLogger);
+    await PermissionSeeder.EnsureSeededAsync(db, schemaLogger);
     await SuperAdminGuard.RemoveInvalidUserCompanyLinksAsync(db, schemaLogger);
     await SubscriptionCatalogSeeder.SeedIfEmptyAsync(db, schemaLogger);
-
-    var memberService = scope.ServiceProvider.GetRequiredService<MemberService>();
-    await memberService.BackfillUserCompanyFromOrdinaryAsync(schemaLogger);
 }
 
 if (args.Contains("--update-database", StringComparer.OrdinalIgnoreCase))

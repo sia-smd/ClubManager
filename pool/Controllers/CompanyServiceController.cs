@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ManagePackages)]
 public class CompanyServiceController : BaseController
 {
     private readonly CompanyServiceService _service;
@@ -43,15 +43,8 @@ public class CompanyServiceController : BaseController
 
             var companyId = this.RequireCompanyId();
             var byUserId = this.RequireUserId();
-            try
-            {
-                var created = await _service.CreateAsync(dto, companyId, byUserId);
-                return ApiSuccessResult<CompanyServiceDto>.Create(created, title: "موفق", message: "پکیج ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<CompanyServiceDto>.Create(ex.Message);
-            }
+            var created = await _service.CreateAsync(dto, companyId, byUserId);
+            return ApiSuccessResult<CompanyServiceDto>.Create(created, title: "موفق", message: "پکیج ثبت شد");
         });
 
     [HttpPost]
@@ -63,15 +56,8 @@ public class CompanyServiceController : BaseController
                 return ApiFailedResult<object>.Create("شناسه نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                await _service.DeleteAsync(id, companyId);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "پکیج غیرفعال شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            await _service.DeleteAsync(id, companyId);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "پکیج غیرفعال شد");
         });
 
     [HttpPost]
@@ -83,15 +69,8 @@ public class CompanyServiceController : BaseController
                 return ApiFailedResult<object>.Create("شناسه نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                await _service.SetActiveAsync(dto.Id, companyId, dto.IsActive);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            await _service.SetActiveAsync(dto.Id, companyId, dto.IsActive);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
         });
 
     [HttpPost]
@@ -104,15 +83,8 @@ public class CompanyServiceController : BaseController
 
             var companyId = this.RequireCompanyId();
             var byUserId = this.RequireUserId();
-            try
-            {
-                var updated = await _service.UpdateAsync(dto, companyId, byUserId);
-                return ApiSuccessResult<CompanyServiceDto>.Create(updated, title: "موفق", message: "پکیج ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<CompanyServiceDto>.Create(ex.Message);
-            }
+            var updated = await _service.UpdateAsync(dto, companyId, byUserId);
+            return ApiSuccessResult<CompanyServiceDto>.Create(updated, title: "موفق", message: "پکیج ویرایش شد");
         });
 
     [HttpPost]
@@ -137,15 +109,8 @@ public class CompanyServiceController : BaseController
                 return ApiFailedResult<ClassScheduleDto>.Create("اطلاعات نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var saved = await _scheduleService.SaveAsync(dto, companyId);
-                return ApiSuccessResult<ClassScheduleDto>.Create(saved, title: "موفق", message: "برنامه کلاس ذخیره شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<ClassScheduleDto>.Create(ex.Message);
-            }
+            var saved = await _scheduleService.SaveAsync(dto, companyId);
+            return ApiSuccessResult<ClassScheduleDto>.Create(saved, title: "موفق", message: "برنامه کلاس ذخیره شد");
         });
 
     [HttpPost]
@@ -166,15 +131,8 @@ public class CompanyServiceController : BaseController
                 return ApiFailedResult<List<ClassTeacherItemDto>>.Create("شناسه نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var list = await _scheduleService.GetTeachersAsync(id, companyId);
-                return ApiSuccessResult<List<ClassTeacherItemDto>>.Create(list, title: "موفق");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<List<ClassTeacherItemDto>>.Create(ex.Message);
-            }
+            var list = await _scheduleService.GetTeachersAsync(id, companyId);
+            return ApiSuccessResult<List<ClassTeacherItemDto>>.Create(list, title: "موفق");
         });
 
     [HttpPost]
@@ -187,15 +145,8 @@ public class CompanyServiceController : BaseController
 
             var companyId = this.RequireCompanyId();
             var byUserId = this.RequireUserId();
-            try
-            {
-                var item = await _scheduleService.AddTeacherAsync(dto, companyId, byUserId);
-                return ApiSuccessResult<ClassTeacherItemDto>.Create(item, title: "موفق", message: "استاد اضافه شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<ClassTeacherItemDto>.Create(ex.Message);
-            }
+            var item = await _scheduleService.AddTeacherAsync(dto, companyId, byUserId);
+            return ApiSuccessResult<ClassTeacherItemDto>.Create(item, title: "موفق", message: "استاد اضافه شد");
         });
 
     [HttpPost]
@@ -208,14 +159,7 @@ public class CompanyServiceController : BaseController
 
             var companyId = this.RequireCompanyId();
             var byUserId = this.RequireUserId();
-            try
-            {
-                var item = await _scheduleService.RemoveTeacherAsync(dto, companyId, byUserId);
-                return ApiSuccessResult<ClassTeacherItemDto>.Create(item, title: "موفق", message: "استاد حذف شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<ClassTeacherItemDto>.Create(ex.Message);
-            }
+            var item = await _scheduleService.RemoveTeacherAsync(dto, companyId, byUserId);
+            return ApiSuccessResult<ClassTeacherItemDto>.Create(item, title: "موفق", message: "استاد حذف شد");
         });
 }

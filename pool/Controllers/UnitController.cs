@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ManageUnits)]
 public class UnitController : BaseController
 {
     private readonly UnitService _service;
@@ -38,15 +38,8 @@ public class UnitController : BaseController
                 return ApiFailedResult<UnitListItemDto>.Create("نام واحد الزامی است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var created = await _service.CreateAsync(dto, companyId);
-                return ApiSuccessResult<UnitListItemDto>.Create(created, title: "موفق", message: "واحد ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<UnitListItemDto>.Create(ex.Message);
-            }
+            var created = await _service.CreateAsync(dto, companyId);
+            return ApiSuccessResult<UnitListItemDto>.Create(created, title: "موفق", message: "واحد ثبت شد");
         });
 
     [HttpPost]
@@ -58,15 +51,8 @@ public class UnitController : BaseController
                 return ApiFailedResult<UnitListItemDto>.Create("اطلاعات نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var updated = await _service.UpdateAsync(dto, companyId);
-                return ApiSuccessResult<UnitListItemDto>.Create(updated, title: "موفق", message: "واحد ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<UnitListItemDto>.Create(ex.Message);
-            }
+            var updated = await _service.UpdateAsync(dto, companyId);
+            return ApiSuccessResult<UnitListItemDto>.Create(updated, title: "موفق", message: "واحد ویرایش شد");
         });
 
     [HttpPost]
@@ -78,14 +64,7 @@ public class UnitController : BaseController
                 return ApiFailedResult<object>.Create("واحد نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                await _service.DeleteAsync(id, companyId);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "واحد حذف شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            await _service.DeleteAsync(id, companyId);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "واحد حذف شد");
         });
 }

@@ -53,7 +53,7 @@ public class MembershipGateMiddleware
             return;
         }
 
-        if (AdminClaims.IsAdmin(context.User))
+        if (context.User.HasPermission(AppPermissions.ManageSubscription))
             context.Response.Redirect("/Subscription/Index");
         else
             context.Response.Redirect("/Subscription/StaffExpired");

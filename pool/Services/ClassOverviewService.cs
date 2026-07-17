@@ -8,18 +8,14 @@ namespace pool.Services;
 public class ClassOverviewService
 {
     private readonly PoolManagerContext _db;
-    private readonly CreditService _creditService;
 
-    public ClassOverviewService(PoolManagerContext db, CreditService creditService)
+    public ClassOverviewService(PoolManagerContext db)
     {
         _db = db;
-        _creditService = creditService;
     }
 
     public async Task<List<ClassOverviewDto>> GetClassesAsync(int companyId)
     {
-        await _creditService.BackfillOrphanOpenAccessEnrollmentsAsync(companyId);
-
         var services = await _db.CompanyServices
             .AsNoTracking()
             .Include(s => s.ClassSchedule)!.ThenInclude(cs => cs.Days)
@@ -40,8 +36,6 @@ public class ClassOverviewService
         if (!exists)
             throw new InvalidOperationException("کلاس یافت نشد");
 
-        await _creditService.BackfillOrphanOpenAccessEnrollmentsAsync(companyId, companyServiceId);
-
         var enrollments = await _db.UserCompanyServices
             .AsNoTracking()
             .Include(e => e.User)
@@ -51,9 +45,10 @@ public class ClassOverviewService
             .ToListAsync();
 
         enrollments = enrollments
-            .OrderBy(e => e.StatusId == 3 ? 2
-                : PackageTypeHelper.IsEnrollmentActive(e, e.CompanyService) ? 0 : 1)
-            .ThenByDescending(e => e.StatusId == 3 ? e.EndDate : (e.PurchaseDate ?? e.StartDate))
+            .OrderBy(e => EnrollmentStatus.ListSortRank(e, e.CompanyService))
+            .ThenByDescending(e => EnrollmentStatus.IsRemoved(e.StatusId)
+                ? e.EndDate
+                : (e.PurchaseDate ?? e.StartDate))
             .ThenByDescending(e => e.Id)
             .ToList();
 
@@ -119,12 +114,12 @@ public class ClassOverviewService
                                       && e.CompanyService.CompanyId == companyId)
             ?? throw new InvalidOperationException("ثبت‌نام یافت نشد");
 
-        if (enrollment.StatusId == 3)
+        if (EnrollmentStatus.IsRemoved(enrollment.StatusId))
             throw new InvalidOperationException("این شاگرد قبلاً از کلاس حذف شده است");
 
-        enrollment.StatusId = 3;
+        enrollment.StatusId = EnrollmentStatus.Removed;
         enrollment.SessionsLeft = 0;
-        enrollment.PaymentStatus = "Cancelled";
+        enrollment.PaymentStatus = EnrollmentPaymentStatus.Cancelled;
         enrollment.EndDate = DateTime.Now;
 
         await _db.SaveChangesAsync();
@@ -167,7 +162,7 @@ public class ClassOverviewService
             PackageDurationDays = service.DurationDays ?? 0,
             PackagePrice = service.Price,
             ActiveStudents = enrollments.Count(e => PackageTypeHelper.IsEnrollmentActive(e, service)),
-            RemovedStudents = enrollments.Count(e => e.StatusId == 3),
+            RemovedStudents = enrollments.Count(e => EnrollmentStatus.IsRemoved(e.StatusId)),
             TotalStudents = enrollments.Count,
             IsActive = service.IsActive == true,
             IsOpenAccess = isOpenAccess
@@ -192,12 +187,7 @@ public class ClassOverviewService
             IsOpenAccess = isOpenAccess,
             MembershipStart = FormatDate(DateOnly.FromDateTime(enrollment.StartDate)),
             MembershipEnd = FormatDate(DateOnly.FromDateTime(enrollment.EndDate)),
-            Status = enrollment.StatusId switch
-            {
-                3 => "حذف‌شده",
-                _ when isActive => "فعال",
-                _ => "پایان‌یافته"
-            },
+            Status = EnrollmentStatus.ToFarsiDisplay(enrollment.StatusId, isActive),
             FinalPrice = credit?.FinalPrice ?? enrollment.FinalPrice,
             Discount = credit?.Discount ?? enrollment.Discount,
             PaidDate = FormatDate(credit?.PaidDate),
@@ -205,8 +195,8 @@ public class ClassOverviewService
             CreditId = credit?.Id,
             PaidTypeName = credit?.PaidType?.PaidTypeName,
             BankName = credit?.Bank?.BankName,
-            IsRemoved = enrollment.StatusId == 3,
-            RemovedAt = enrollment.StatusId == 3
+            IsRemoved = EnrollmentStatus.IsRemoved(enrollment.StatusId),
+            RemovedAt = EnrollmentStatus.IsRemoved(enrollment.StatusId)
                 ? enrollment.EndDate.ToString("yyyy-MM-ddTHH:mm:ss")
                 : null
         };

@@ -12,7 +12,7 @@ public static class PackageTypeHelper
 
     public static bool IsEnrollmentActive(UserCompanyService enrollment, CompanyService service)
     {
-        if (enrollment.StatusId != 1)
+        if (enrollment.StatusId != EnrollmentStatus.Active)
             return false;
 
         if (IsSessionBased(service))

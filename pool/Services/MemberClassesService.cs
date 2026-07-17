@@ -33,8 +33,7 @@ public class MemberClassesService
             .ToListAsync();
 
         enrollments = enrollments
-            .OrderBy(e => e.StatusId == 3 ? 2
-                : PackageTypeHelper.IsEnrollmentActive(e, e.CompanyService) ? 0 : 1)
+            .OrderBy(e => EnrollmentStatus.ListSortRank(e, e.CompanyService))
             .ThenByDescending(e => e.PurchaseDate ?? e.StartDate)
             .ThenByDescending(e => e.Id)
             .ToList();
@@ -107,12 +106,7 @@ public class MemberClassesService
             IsOpenAccess = isOpenAccess,
             MembershipStart = enrollment.StartDate.ToString("yyyy-MM-dd"),
             MembershipEnd = enrollment.EndDate.ToString("yyyy-MM-dd"),
-            Status = enrollment.StatusId switch
-            {
-                3 => "حذف‌شده",
-                _ when isActive => "فعال",
-                _ => "پایان‌یافته"
-            },
+            Status = EnrollmentStatus.ToFarsiDisplay(enrollment.StatusId, isActive),
             FinalPrice = credit?.FinalPrice ?? enrollment.FinalPrice,
             PaidDate = credit?.PaidDate?.ToString("yyyy-MM-dd"),
             PaidTypeName = credit?.PaidType?.PaidTypeName,

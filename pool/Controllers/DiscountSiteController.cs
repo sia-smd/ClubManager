@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ManageDefinitions)]
 public class DiscountSiteController : BaseController
 {
     private readonly DiscountSiteService _service;
@@ -38,15 +38,8 @@ public class DiscountSiteController : BaseController
                 return ApiFailedResult<DiscountSiteDto>.Create("نام سایت الزامی است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var created = await _service.CreateAsync(dto, companyId);
-                return ApiSuccessResult<DiscountSiteDto>.Create(created, title: "موفق", message: "سایت تخفیفی ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<DiscountSiteDto>.Create(ex.Message);
-            }
+            var created = await _service.CreateAsync(dto, companyId);
+            return ApiSuccessResult<DiscountSiteDto>.Create(created, title: "موفق", message: "سایت تخفیفی ثبت شد");
         });
 
     [HttpPost]
@@ -58,14 +51,7 @@ public class DiscountSiteController : BaseController
                 return ApiFailedResult<DiscountSiteDto>.Create("اطلاعات نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var updated = await _service.UpdateAsync(dto, companyId);
-                return ApiSuccessResult<DiscountSiteDto>.Create(updated, title: "موفق", message: "سایت تخفیفی ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<DiscountSiteDto>.Create(ex.Message);
-            }
+            var updated = await _service.UpdateAsync(dto, companyId);
+            return ApiSuccessResult<DiscountSiteDto>.Create(updated, title: "موفق", message: "سایت تخفیفی ویرایش شد");
         });
 }

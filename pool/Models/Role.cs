@@ -21,4 +21,7 @@ public partial class Role
 
     [InverseProperty("Role")]
     public virtual ICollection<UserCompany> UserCompanies { get; set; } = new List<UserCompany>();
+
+    [InverseProperty(nameof(RolePermission.Role))]
+    public virtual ICollection<RolePermission> RolePermissions { get; set; } = new List<RolePermission>();
 }

@@ -540,6 +540,87 @@ public static class DatabaseSchemaInitializer
             WHERE NOT EXISTS (
                 SELECT 1 FROM dbo.CompanySubscription cs WHERE cs.CompanyId = c.Id
             );
+            """),
+        ("UserOridinaryCompany.MigrateToUserCompany", """
+            IF OBJECT_ID(N'dbo.UserOridinaryCompany', N'U') IS NOT NULL
+               AND OBJECT_ID(N'dbo.UserCompany', N'U') IS NOT NULL
+            BEGIN
+                DECLARE @MemberRoleId INT =
+                    (SELECT TOP 1 Id FROM dbo.Roles WHERE RoleName = N'Member' AND (IsActive IS NULL OR IsActive = 1) ORDER BY Id);
+
+                IF @MemberRoleId IS NOT NULL
+                BEGIN
+                    INSERT INTO dbo.UserCompany (UserId, CompanyId, UnitId, RoleId, IsActive, CreateDate)
+                    SELECT
+                        o.UserId,
+                        o.CompanyId,
+                        u.Id,
+                        @MemberRoleId,
+                        1,
+                        GETDATE()
+                    FROM dbo.UserOridinaryCompany o
+                    CROSS APPLY (
+                        SELECT TOP 1 un.Id
+                        FROM dbo.Units un
+                        WHERE un.CompanyId = o.CompanyId
+                          AND (un.IsActive IS NULL OR un.IsActive = 1)
+                        ORDER BY un.Id
+                    ) u
+                    WHERE o.IsActive = 1
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM dbo.UserCompany uc
+                          WHERE uc.UserId = o.UserId AND uc.CompanyId = o.CompanyId
+                      )
+                      AND NOT EXISTS (
+                          SELECT 1 FROM dbo.Users usr WHERE usr.Id = o.UserId AND usr.IsSuperAdmin = 1
+                      );
+                END
+            END
+            """),
+        ("UserOridinaryCompany.Drop", """
+            IF OBJECT_ID(N'dbo.UserOridinaryCompany', N'U') IS NOT NULL
+            BEGIN
+                DECLARE @fk NVARCHAR(256);
+                DECLARE fk_cursor CURSOR LOCAL FAST_FORWARD FOR
+                    SELECT name FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.UserOridinaryCompany');
+                OPEN fk_cursor;
+                FETCH NEXT FROM fk_cursor INTO @fk;
+                WHILE @@FETCH_STATUS = 0
+                BEGIN
+                    EXEC(N'ALTER TABLE dbo.UserOridinaryCompany DROP CONSTRAINT [' + @fk + N']');
+                    FETCH NEXT FROM fk_cursor INTO @fk;
+                END
+                CLOSE fk_cursor;
+                DEALLOCATE fk_cursor;
+
+                DROP TABLE dbo.UserOridinaryCompany;
+            END
+            """),
+        ("Permission.Create", """
+            IF OBJECT_ID(N'dbo.Permission', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.Permission (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    Code NVARCHAR(100) NOT NULL,
+                    Title NVARCHAR(150) NULL,
+                    IsActive BIT NOT NULL CONSTRAINT DF_Permission_IsActive DEFAULT (1),
+                    CONSTRAINT UQ_Permission_Code UNIQUE (Code)
+                );
+            END
+            """),
+        ("RolePermission.Create", """
+            IF OBJECT_ID(N'dbo.RolePermission', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.RolePermission (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    RoleId INT NOT NULL,
+                    PermissionId INT NOT NULL,
+                    CONSTRAINT UQ_RolePermission_Role_Permission UNIQUE (RoleId, PermissionId),
+                    CONSTRAINT FK_RolePermission_Role FOREIGN KEY (RoleId) REFERENCES dbo.Roles(Id),
+                    CONSTRAINT FK_RolePermission_Permission FOREIGN KEY (PermissionId) REFERENCES dbo.Permission(Id)
+                );
+            END
             """)
     ];
 

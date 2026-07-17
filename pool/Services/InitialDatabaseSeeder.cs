@@ -54,13 +54,13 @@ public static class InitialDatabaseSeeder
             logger?.LogInformation("SuperAdmin role created with id={RoleId}", nextRoleId);
         }
 
-        if (!await db.Roles.AnyAsync(r => r.RoleName == "Admin"))
+        if (!await db.Roles.AnyAsync(r => r.RoleName == RoleNames.Admin))
         {
             var nextRoleId = (await db.Roles.MaxAsync(r => (int?)r.Id) ?? 0) + 1;
             db.Roles.Add(new Role
             {
                 Id = nextRoleId,
-                RoleName = "Admin",
+                RoleName = RoleNames.Admin,
                 FarsiName = "مدیر",
                 IsActive = true
             });
@@ -69,7 +69,7 @@ public static class InitialDatabaseSeeder
         }
 
         var adminRoleId = await db.Roles
-            .Where(r => r.RoleName == "Admin")
+            .Where(r => r.RoleName == RoleNames.Admin)
             .Select(r => r.Id)
             .FirstAsync();
 
@@ -94,7 +94,7 @@ public static class InitialDatabaseSeeder
             var unit = new Unit
             {
                 Id = unitId,
-                UnitName = "واحد اصلی",
+                UnitName = UnitDefaults.PrimaryUnitName,
                 CompanyId = companyId,
                 IsActive = true
             };
@@ -114,7 +114,7 @@ public static class InitialDatabaseSeeder
             companyId,
             unitId,
             logger,
-            "Admin");
+            RoleNames.Admin);
     }
 
     private static async Task EnsureLinkedUserAsync(
@@ -181,7 +181,8 @@ public static class InitialDatabaseSeeder
             IF OBJECT_ID(N'dbo.Credit', N'U') IS NOT NULL DELETE FROM dbo.Credit;
             IF OBJECT_ID(N'dbo.UserCompanyServices', N'U') IS NOT NULL DELETE FROM dbo.UserCompanyServices;
             IF OBJECT_ID(N'dbo.UserCompany', N'U') IS NOT NULL DELETE FROM dbo.UserCompany;
-            IF OBJECT_ID(N'dbo.UserOridinaryCompany', N'U') IS NOT NULL DELETE FROM dbo.UserOridinaryCompany;
+            IF OBJECT_ID(N'dbo.RolePermission', N'U') IS NOT NULL DELETE FROM dbo.RolePermission;
+            IF OBJECT_ID(N'dbo.Permission', N'U') IS NOT NULL DELETE FROM dbo.Permission;
             IF OBJECT_ID(N'dbo.BuffetItems', N'U') IS NOT NULL DELETE FROM dbo.BuffetItems;
             IF OBJECT_ID(N'dbo.CompanyServices', N'U') IS NOT NULL DELETE FROM dbo.CompanyServices;
             IF OBJECT_ID(N'dbo.Bank', N'U') IS NOT NULL DELETE FROM dbo.Bank;
@@ -234,10 +235,10 @@ public static class InitialDatabaseSeeder
 
         var roles = new[]
         {
-            new Role { Id = 1, RoleName = "Admin", FarsiName = "مدیر", IsActive = true },
-            new Role { Id = 2, RoleName = "Member", FarsiName = "عضو", IsActive = true },
-            new Role { Id = 3, RoleName = "Coach", FarsiName = "مربی", IsActive = true },
-            new Role { Id = 4, RoleName = "Staff", FarsiName = "پرسنل", IsActive = true },
+            new Role { Id = 1, RoleName = RoleNames.Admin, FarsiName = "مدیر", IsActive = true },
+            new Role { Id = 2, RoleName = RoleNames.Member, FarsiName = "عضو", IsActive = true },
+            new Role { Id = 3, RoleName = RoleNames.Coach, FarsiName = "مربی", IsActive = true },
+            new Role { Id = 4, RoleName = RoleNames.Staff, FarsiName = "پرسنل", IsActive = true },
             new Role { Id = superAdminRoleId, RoleName = AdminClaims.SuperAdminRoleName, FarsiName = "سوپر ادمین", IsActive = true }
         };
         db.Roles.AddRange(roles);
@@ -245,7 +246,7 @@ public static class InitialDatabaseSeeder
         db.Units.Add(new Unit
         {
             Id = unitId,
-            UnitName = "واحد اصلی",
+            UnitName = UnitDefaults.PrimaryUnitName,
             CompanyId = companyId,
             IsActive = true
         });

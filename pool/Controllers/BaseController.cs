@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using pool.Helper;
 using pool.Models;
 
 namespace pool.Controllers;
@@ -19,6 +21,16 @@ public abstract class BaseController : Controller
         try
         {
             return ApiJson(await action());
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Business/validation errors — safe to show the user
+            return ApiFailed<T>(ex.Message);
+        }
+        catch (DbUpdateException ex)
+        {
+            LogException(ex);
+            return ApiFailed<T>(DbExceptionHelper.GetSaveErrorMessage(ex));
         }
         catch (Exception ex)
         {

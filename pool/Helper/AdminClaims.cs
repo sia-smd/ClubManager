@@ -8,7 +8,7 @@ public static class AdminClaims
 
     private static readonly string[] AdminRoleNames =
     {
-        "Admin",
+        RoleNames.Admin,
         "admin",
         "مدیر",
         "مدير"

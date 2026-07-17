@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using pool.Helper;
 using pool.Models;
 using pool.Models.Dtos.Admin;
 
@@ -120,14 +121,14 @@ public class CompanyServiceService
         entity.IsActive = false;
 
         var openChatJobs = await _db.ChatSyncJobs
-            .Where(j => j.JobType == "PackageGroup" && j.EntityId == id && j.Status != "Completed")
+            .Where(j => j.JobType == ChatSyncJobTypes.PackageGroup && j.EntityId == id && j.Status != ChatSyncJobStatus.Completed)
             .ToListAsync();
         if (openChatJobs.Count > 0)
         {
             var now = DateTime.Now;
             foreach (var job in openChatJobs)
             {
-                job.Status = "Completed";
+                job.Status = ChatSyncJobStatus.Completed;
                 job.CompletedAt = now;
                 job.NextAttemptAt = null;
                 job.LastError = null;
@@ -166,8 +167,8 @@ public class CompanyServiceService
         {
             CompanyServiceId = companyServiceId,
             DaysOfWeek = dto.DaysOfWeek ?? [],
-            StartTime = dto.ClassStartTime ?? "08:00",
-            EndTime = dto.ClassEndTime ?? "09:30"
+            StartTime = dto.ClassStartTime ?? ClassScheduleDefaults.StartTimeText,
+            EndTime = dto.ClassEndTime ?? ClassScheduleDefaults.EndTimeText
         }, companyId);
 
         if (dto.Teachers is { Count: > 0 })

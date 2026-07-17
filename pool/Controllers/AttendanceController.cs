@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "StaffOnly")]
+[RequirePermission(AppPermissions.ManageAttendance)]
 public class AttendanceController : BaseController
 {
     private readonly AttendanceService _service;
@@ -44,15 +44,8 @@ public class AttendanceController : BaseController
                 date = DateParseHelper.ParseToDateOnly(dto.Date);
             }
 
-            try
-            {
-                var list = await _service.GetStudentsAsync(dto.ClassScheduleId, companyId, date);
-                return ApiSuccessResult<List<AttendanceStudentDto>>.Create(list, title: "موفق");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<List<AttendanceStudentDto>>.Create(ex.Message);
-            }
+            var list = await _service.GetStudentsAsync(dto.ClassScheduleId, companyId, date);
+            return ApiSuccessResult<List<AttendanceStudentDto>>.Create(list, title: "موفق");
         });
 
     [HttpPost]
@@ -65,14 +58,7 @@ public class AttendanceController : BaseController
 
             var companyId = this.RequireCompanyId();
             var userId = this.RequireUserId();
-            try
-            {
-                await _service.MarkAttendanceAsync(dto, companyId, userId);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "حضور ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            await _service.MarkAttendanceAsync(dto, companyId, userId);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "حضور ثبت شد");
         });
 }

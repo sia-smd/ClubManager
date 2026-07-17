@@ -27,7 +27,4 @@ public partial class Chart
     public int? TotalSpend { get; set; }
 
     public bool? IsActive { get; set; }
-
-    [InverseProperty("Chart")]
-    public virtual ICollection<UserOridinaryCompany> UserOridinaryCompanies { get; set; } = new List<UserOridinaryCompany>();
 }

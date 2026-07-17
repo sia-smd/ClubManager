@@ -35,7 +35,7 @@ public class AttendanceService
         {
             var enrolled = await _db.UserCompanyServices
                 .CountAsync(x => x.CompanyServiceId == cls.CompanyServiceId
-                                 && x.StatusId == 1
+                                 && EnrollmentStatus.IsActiveRecord(x.StatusId)
                                  && (x.SessionsLeft ?? 0) > 0);
 
             var isOpen = AttendanceWindowHelper.IsOpen(targetDate, cls.StartTime, cls.EndTime, now);
@@ -83,7 +83,7 @@ public class AttendanceService
             .Include(x => x.User)
             .Include(x => x.UserSessions)
             .Where(x => x.CompanyServiceId == schedule.CompanyServiceId
-                        && x.StatusId != 3
+                        && !EnrollmentStatus.IsRemoved(x.StatusId)
                         && x.UserSessions.Any(s => s.ScheduledDate == targetDate))
             .OrderBy(x => x.User!.FirstName)
             .ToListAsync();
@@ -149,8 +149,8 @@ public class AttendanceService
         if (session.IsAttended)
             throw new InvalidOperationException("این جلسه قبلاً ثبت شده است");
 
-        var start = session.StartTime ?? TimeSpan.FromHours(8);
-        var end = session.EndTime ?? TimeSpan.FromHours(9).Add(TimeSpan.FromMinutes(30));
+        var start = session.StartTime ?? ClassScheduleDefaults.StartTime;
+        var end = session.EndTime ?? ClassScheduleDefaults.EndTime;
         var sessionDate = session.ScheduledDate ?? DateOnly.FromDateTime(DateTime.Today);
 
         if (!AttendanceWindowHelper.IsOpen(sessionDate, start, end))
@@ -162,7 +162,7 @@ public class AttendanceService
 
         enrollment.SessionsLeft = Math.Max(0, (enrollment.SessionsLeft ?? 0) - 1);
         if (enrollment.SessionsLeft == 0)
-            enrollment.StatusId = 2;
+            enrollment.StatusId = EnrollmentStatus.Completed;
 
         await _db.SaveChangesAsync();
     }

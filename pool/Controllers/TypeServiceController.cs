@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using pool.Helper;
 using pool.Models;
 using pool.Models.Dtos.Admin;
 using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ManageDefinitions)]
 public class TypeServiceController : BaseController
 {
     private readonly TypeServiceService _service;
@@ -35,15 +36,8 @@ public class TypeServiceController : BaseController
             if (dto is null || string.IsNullOrWhiteSpace(dto.TypeServiceName))
                 return ApiFailedResult<TypeServiceDto>.Create("نام مدل پکیج الزامی است");
 
-            try
-            {
-                var created = await _service.CreateAsync(dto);
-                return ApiSuccessResult<TypeServiceDto>.Create(created, title: "موفق", message: "مدل پکیج ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<TypeServiceDto>.Create(ex.Message);
-            }
+            var created = await _service.CreateAsync(dto);
+            return ApiSuccessResult<TypeServiceDto>.Create(created, title: "موفق", message: "مدل پکیج ثبت شد");
         });
 
     [HttpPost]
@@ -53,14 +47,8 @@ public class TypeServiceController : BaseController
             var dto = input?.Data;
             if (dto is null || dto.Id <= 0 || string.IsNullOrWhiteSpace(dto.TypeServiceName))
                 return ApiFailedResult<TypeServiceDto>.Create("اطلاعات نامعتبر است");
-            try
-            {
-                var updated = await _service.UpdateAsync(dto);
-                return ApiSuccessResult<TypeServiceDto>.Create(updated, title: "موفق", message: "مدل پکیج ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<TypeServiceDto>.Create(ex.Message);
-            }
+
+            var updated = await _service.UpdateAsync(dto);
+            return ApiSuccessResult<TypeServiceDto>.Create(updated, title: "موفق", message: "مدل پکیج ویرایش شد");
         });
 }

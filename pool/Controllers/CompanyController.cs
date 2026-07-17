@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using pool.Configuration;
 using pool.Helper;
@@ -10,7 +9,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "SuperAdminOnly")]
+[RequirePermission(AppPermissions.ManageClubs)]
 public class CompanyController : BaseController
 {
     private readonly CompanyAdminService _service;
@@ -52,18 +51,8 @@ public class CompanyController : BaseController
                 return ApiFailedResult<CompanyListItemDto>.Create("رمز عبور مدیر باشگاه الزامی است");
 
             var createdByUserId = this.RequireUserId();
-            try
-            {
-                var created = await _service.CreateAsync(dto, createdByUserId);
-                return ApiSuccessResult<CompanyListItemDto>.Create(created, title: "موفق", message: "باشگاه و مدیر آن با موفقیت ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                var message = ex is DbUpdateException dbEx
-                    ? DbExceptionHelper.GetSaveErrorMessage(dbEx)
-                    : ex.Message;
-                return ApiFailedResult<CompanyListItemDto>.Create(message);
-            }
+            var created = await _service.CreateAsync(dto, createdByUserId);
+            return ApiSuccessResult<CompanyListItemDto>.Create(created, title: "موفق", message: "باشگاه و مدیر آن با موفقیت ثبت شد");
         });
 
     [HttpPost]
@@ -74,15 +63,8 @@ public class CompanyController : BaseController
             if (dto is null || dto.Id <= 0 || string.IsNullOrWhiteSpace(dto.CompanyName))
                 return ApiFailedResult<CompanyListItemDto>.Create("اطلاعات نامعتبر است");
 
-            try
-            {
-                var updated = await _service.UpdateAsync(dto);
-                return ApiSuccessResult<CompanyListItemDto>.Create(updated, title: "موفق", message: "باشگاه ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<CompanyListItemDto>.Create(ex.Message);
-            }
+            var updated = await _service.UpdateAsync(dto);
+            return ApiSuccessResult<CompanyListItemDto>.Create(updated, title: "موفق", message: "باشگاه ویرایش شد");
         });
 
     [HttpPost]
@@ -93,14 +75,7 @@ public class CompanyController : BaseController
             if (id <= 0)
                 return ApiFailedResult<object>.Create("شناسه نامعتبر است");
 
-            try
-            {
-                await _service.DeleteAsync(id);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "باشگاه غیرفعال شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            await _service.DeleteAsync(id);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "باشگاه غیرفعال شد");
         });
 }

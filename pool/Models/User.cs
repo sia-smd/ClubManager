@@ -59,9 +59,6 @@ public partial class User
     [InverseProperty("User")]
     public virtual ICollection<UserCompanyService> UserCompanyServices { get; set; } = new List<UserCompanyService>();
 
-    [InverseProperty("User")]
-    public virtual ICollection<UserOridinaryCompany> UserOridinaryCompanies { get; set; } = new List<UserOridinaryCompany>();
-
     [InverseProperty(nameof(Credit.CustomerUser))]
     public virtual ICollection<Credit> CustomerCredits { get; set; } = new List<Credit>();
 }

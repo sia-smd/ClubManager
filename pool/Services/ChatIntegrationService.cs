@@ -10,9 +10,6 @@ namespace pool.Services;
 
 public class ChatIntegrationService
 {
-    private const string CompanyChannelJobType = "CompanyChannel";
-    private const string PackageGroupJobType = "PackageGroup";
-
     private readonly PoolManagerContext _db;
     private readonly ChatApiClient _chatApi;
     private readonly ChatOptions _options;
@@ -141,7 +138,7 @@ public class ChatIntegrationService
 
         var now = DateTime.Now;
         var jobs = await _db.ChatSyncJobs
-            .Where(j => (j.Status == "Pending" || j.Status == "Retrying")
+            .Where(j => (j.Status == ChatSyncJobStatus.Pending || j.Status == ChatSyncJobStatus.Retrying)
                 && (j.NextAttemptAt == null || j.NextAttemptAt <= now))
             .OrderBy(j => j.NextAttemptAt ?? j.CreatedAt)
             .Take(20)
@@ -155,10 +152,10 @@ public class ChatIntegrationService
             {
                 switch (job.JobType)
                 {
-                    case CompanyChannelJobType:
+                    case ChatSyncJobTypes.CompanyChannel:
                         if (!await CompanyHasChatSubscriptionAsync(job.EntityId, ct))
                         {
-                            await MarkChatSyncJobCompletedAsync(CompanyChannelJobType, job.EntityId, ct);
+                            await MarkChatSyncJobCompletedAsync(ChatSyncJobTypes.CompanyChannel, job.EntityId, ct);
                             break;
                         }
 
@@ -166,21 +163,21 @@ public class ChatIntegrationService
                         if (await CompanyHasChannelAsync(job.EntityId, ct))
                             await SyncCompanyChannelMembersAsync(job.EntityId, ct);
                         break;
-                    case PackageGroupJobType:
+                    case ChatSyncJobTypes.PackageGroup:
                         var packageCompanyId = await _db.CompanyServices.AsNoTracking()
                             .Where(p => p.Id == job.EntityId)
                             .Select(p => (int?)p.CompanyId)
                             .FirstOrDefaultAsync(ct);
                         if (packageCompanyId is not int pcid || !await CompanyHasChatSubscriptionAsync(pcid, ct))
                         {
-                            await MarkChatSyncJobCompletedAsync(PackageGroupJobType, job.EntityId, ct);
+                            await MarkChatSyncJobCompletedAsync(ChatSyncJobTypes.PackageGroup, job.EntityId, ct);
                             break;
                         }
 
                         await EnsurePackageGroupInternalAsync(job.EntityId, null, null, ct);
                         break;
                     default:
-                        job.Status = "Failed";
+                        job.Status = ChatSyncJobStatus.Failed;
                         job.LastError = $"Unknown chat sync job type: {job.JobType}";
                         job.UpdatedAt = now;
                         await _db.SaveChangesAsync(ct);
@@ -238,7 +235,7 @@ public class ChatIntegrationService
             if (string.IsNullOrWhiteSpace(company.ChatChannelId))
             {
                 await EnqueueChatSyncRetryAsync(
-                    CompanyChannelJobType,
+                    ChatSyncJobTypes.CompanyChannel,
                     company.Id,
                     company.Id,
                     "ChatChannelId is empty; enqueue missing channel sync.",
@@ -256,7 +253,7 @@ public class ChatIntegrationService
                 if (string.IsNullOrWhiteSpace(package.ChatGroupId))
                 {
                     await EnqueueChatSyncRetryAsync(
-                        PackageGroupJobType,
+                        ChatSyncJobTypes.PackageGroup,
                         package.Id,
                         package.CompanyId,
                         "ChatGroupId is empty; enqueue missing group sync.",
@@ -385,7 +382,7 @@ public class ChatIntegrationService
         if (adminUser is null)
         {
             ChatDiagnostics.Error(_logger, $"EnsureCompanyChannel → no admin user for company {companyId}");
-            await EnqueueChatSyncRetryAsync(CompanyChannelJobType, companyId, companyId, "No admin user found for company.", ct);
+            await EnqueueChatSyncRetryAsync(ChatSyncJobTypes.CompanyChannel, companyId, companyId, "No admin user found for company.", ct);
             return;
         }
 
@@ -395,7 +392,7 @@ public class ChatIntegrationService
         if (adminAuth is null)
         {
             ChatDiagnostics.Error(_logger, $"EnsureCompanyChannel → chat login failed for admin poolUserId={adminUser.Id}");
-            await EnqueueChatSyncRetryAsync(CompanyChannelJobType, companyId, companyId, $"Chat login failed for admin user {adminUser.Id}.", ct);
+            await EnqueueChatSyncRetryAsync(ChatSyncJobTypes.CompanyChannel, companyId, companyId, $"Chat login failed for admin user {adminUser.Id}.", ct);
             return;
         }
 
@@ -413,13 +410,13 @@ public class ChatIntegrationService
         if (channelId is null)
         {
             ChatDiagnostics.Error(_logger, $"EnsureCompanyChannel → API returned null for company {companyId} \"{channelName}\"");
-            await EnqueueChatSyncRetryAsync(CompanyChannelJobType, companyId, companyId, $"Channel creation returned null for company {companyId}.", ct);
+            await EnqueueChatSyncRetryAsync(ChatSyncJobTypes.CompanyChannel, companyId, companyId, $"Channel creation returned null for company {companyId}.", ct);
             return;
         }
 
         company.ChatChannelId = channelId.Value.ToString();
         await _db.SaveChangesAsync(ct);
-        await MarkChatSyncJobCompletedAsync(CompanyChannelJobType, companyId, ct);
+        await MarkChatSyncJobCompletedAsync(ChatSyncJobTypes.CompanyChannel, companyId, ct);
 
         ChatDiagnostics.Info(_logger, $"EnsureCompanyChannel → OK channelId={channelId} saved for company {companyId}");
         await SyncCompanyChannelMembersAsync(companyId, ct);
@@ -435,17 +432,12 @@ public class ChatIntegrationService
             return 0;
         }
 
-        var staffIds = await _db.UserCompanies
+        var allUserIds = await _db.UserCompanies
             .Where(x => x.CompanyId == companyId && x.IsActive)
             .Select(x => x.UserId)
+            .Distinct()
             .ToListAsync(ct);
 
-        var memberIds = await _db.UserOridinaryCompanies
-            .Where(x => x.CompanyId == companyId && x.IsActive)
-            .Select(x => x.UserId)
-            .ToListAsync(ct);
-
-        var allUserIds = staffIds.Concat(memberIds).Distinct().ToList();
         ChatDiagnostics.Info(_logger, $"SyncCompanyChannelMembers → company {companyId}, users={allUserIds.Count}");
 
         var synced = 0;
@@ -507,7 +499,7 @@ public class ChatIntegrationService
         if (package is null)
         {
             ChatDiagnostics.Warn(_logger, $"EnsurePackageGroup → package {companyServiceId} not found");
-            await EnqueueChatSyncRetryAsync(PackageGroupJobType, companyServiceId, null, "Package not found.", ct);
+            await EnqueueChatSyncRetryAsync(ChatSyncJobTypes.PackageGroup, companyServiceId, null, "Package not found.", ct);
             return new PackageGroupSyncResult(false, 0, 0);
         }
 
@@ -523,7 +515,7 @@ public class ChatIntegrationService
         if (!string.IsNullOrWhiteSpace(package.ChatGroupId) && Guid.TryParse(package.ChatGroupId, out groupId))
         {
             ChatDiagnostics.Info(_logger, $"EnsurePackageGroup → package {companyServiceId} already has group {groupId}");
-            await MarkChatSyncJobCompletedAsync(PackageGroupJobType, companyServiceId, ct);
+            await MarkChatSyncJobCompletedAsync(ChatSyncJobTypes.PackageGroup, companyServiceId, ct);
         }
         else
         {
@@ -531,7 +523,7 @@ public class ChatIntegrationService
             if (creatorAuth is null)
             {
                 ChatDiagnostics.Error(_logger, $"EnsurePackageGroup → chat login failed for package {companyServiceId}");
-                await EnqueueChatSyncRetryAsync(PackageGroupJobType, companyServiceId, package.CompanyId, $"Chat login failed for company {package.CompanyId}.", ct);
+                await EnqueueChatSyncRetryAsync(ChatSyncJobTypes.PackageGroup, companyServiceId, package.CompanyId, $"Chat login failed for company {package.CompanyId}.", ct);
                 return new PackageGroupSyncResult(false, 0, 0);
             }
 
@@ -548,13 +540,13 @@ public class ChatIntegrationService
             if (newGroupId is null)
             {
                 ChatDiagnostics.Error(_logger, $"EnsurePackageGroup → API returned null for package {companyServiceId}");
-                await EnqueueChatSyncRetryAsync(PackageGroupJobType, companyServiceId, package.CompanyId, $"Group creation returned null for package {companyServiceId}.", ct);
+                await EnqueueChatSyncRetryAsync(ChatSyncJobTypes.PackageGroup, companyServiceId, package.CompanyId, $"Group creation returned null for package {companyServiceId}.", ct);
                 return new PackageGroupSyncResult(false, 0, 0);
             }
 
             package.ChatGroupId = newGroupId.Value.ToString();
             await _db.SaveChangesAsync(ct);
-            await MarkChatSyncJobCompletedAsync(PackageGroupJobType, companyServiceId, ct);
+            await MarkChatSyncJobCompletedAsync(ChatSyncJobTypes.PackageGroup, companyServiceId, ct);
             groupId = newGroupId.Value;
             groupCreated = true;
             ChatDiagnostics.Info(_logger, $"EnsurePackageGroup → OK groupId={groupId} saved for package {companyServiceId}");
@@ -595,7 +587,7 @@ public class ChatIntegrationService
         }
 
         var enrolledUserIds = await _db.UserCompanyServices
-            .Where(e => e.CompanyServiceId == package.Id && e.UserId != null && e.StatusId != 3)
+            .Where(e => e.CompanyServiceId == package.Id && e.UserId != null && !EnrollmentStatus.IsRemoved(e.StatusId))
             .Select(e => e.UserId!.Value)
             .Distinct()
             .ToListAsync(ct);
@@ -739,32 +731,32 @@ public class ChatIntegrationService
         CancellationToken ct)
     {
         var adminRoleIds = await _db.Roles
-            .Where(r => r.RoleName == "Admin")
+            .Where(r => r.RoleName == RoleNames.Admin)
             .Select(r => r.Id)
             .ToListAsync(ct);
 
         if (adminRoleIds.Count == 0)
-            adminRoleIds = [1];
+            adminRoleIds = [RoleIds.LegacyAdminFallback];
 
         var isCompanyAdmin = await _db.UserCompanies
             .AnyAsync(uc => uc.UserId == userId && uc.IsActive && adminRoleIds.Contains(uc.RoleId), ct);
 
         if (isCompanyAdmin)
-            return ("Admin", true, true);
+            return (RoleNames.Admin, true, true);
 
         var isSuperAdmin = await _db.Users
             .AnyAsync(uc => uc.Id == userId && uc.IsSuperAdmin, ct);
 
         if (isSuperAdmin)
-            return ("Admin", true, true);
+            return (RoleNames.Admin, true, true);
 
         var isStaff = await _db.UserCompanies
             .AnyAsync(uc => uc.UserId == userId && uc.IsActive, ct);
 
         if (isStaff)
-            return ("Member", false, false);
+            return (RoleNames.Member, false, false);
 
-        return ("Member", false, false);
+        return (RoleNames.Member, false, false);
     }
 
     private async Task<Guid?> GetChatUserIdAsync(int userId, CancellationToken ct)
@@ -816,12 +808,12 @@ public class ChatIntegrationService
     private async Task<User?> GetCompanyAdminUserAsync(int companyId, CancellationToken ct)
     {
         var adminRoleIds = await _db.Roles
-            .Where(r => r.RoleName == "Admin")
+            .Where(r => r.RoleName == RoleNames.Admin)
             .Select(r => r.Id)
             .ToListAsync(ct);
 
         if (adminRoleIds.Count == 0)
-            adminRoleIds = [1];
+            adminRoleIds = [RoleIds.LegacyAdminFallback];
 
         var link = await _db.UserCompanies
             .Include(uc => uc.User)
@@ -867,7 +859,7 @@ public class ChatIntegrationService
         CancellationToken ct)
     {
         var job = await _db.ChatSyncJobs
-            .Where(j => j.JobType == jobType && j.EntityId == entityId && j.Status != "Completed")
+            .Where(j => j.JobType == jobType && j.EntityId == entityId && j.Status != ChatSyncJobStatus.Completed)
             .OrderByDescending(j => j.Id)
             .FirstOrDefaultAsync(ct);
 
@@ -879,11 +871,11 @@ public class ChatIntegrationService
                 JobType = jobType,
                 EntityId = entityId,
                 CompanyId = companyId,
-                Status = "Pending",
+                Status = ChatSyncJobStatus.Pending,
                 AttemptCount = 0,
                 CreatedAt = now,
                 UpdatedAt = now,
-                NextAttemptAt = now.AddMinutes(1),
+                NextAttemptAt = now.AddMinutes(ChatSyncRetryDefaults.InitialDelayMinutes),
                 LastError = TrimError(error)
             };
             _db.ChatSyncJobs.Add(job);
@@ -891,9 +883,9 @@ public class ChatIntegrationService
         else
         {
             job.CompanyId ??= companyId;
-            job.Status = "Retrying";
+            job.Status = ChatSyncJobStatus.Retrying;
             job.UpdatedAt = now;
-            job.NextAttemptAt = now.AddMinutes(Math.Min(Math.Max(job.AttemptCount, 1), 10));
+            job.NextAttemptAt = now.AddMinutes(Math.Min(Math.Max(job.AttemptCount, 1), ChatSyncRetryDefaults.MaxBackoffMinutes));
             job.LastError = TrimError(error);
         }
 
@@ -905,7 +897,7 @@ public class ChatIntegrationService
     private async Task MarkChatSyncJobCompletedAsync(string jobType, int entityId, CancellationToken ct)
     {
         var openJobs = await _db.ChatSyncJobs
-            .Where(j => j.JobType == jobType && j.EntityId == entityId && j.Status != "Completed")
+            .Where(j => j.JobType == jobType && j.EntityId == entityId && j.Status != ChatSyncJobStatus.Completed)
             .ToListAsync(ct);
 
         if (openJobs.Count == 0)
@@ -914,7 +906,7 @@ public class ChatIntegrationService
         var now = DateTime.Now;
         foreach (var job in openJobs)
         {
-            job.Status = "Completed";
+            job.Status = ChatSyncJobStatus.Completed;
             job.CompletedAt = now;
             job.NextAttemptAt = null;
             job.LastError = null;
@@ -926,7 +918,7 @@ public class ChatIntegrationService
 
     private async Task MarkJobRunningAsync(ChatSyncJob job, CancellationToken ct)
     {
-        job.Status = "Running";
+        job.Status = ChatSyncJobStatus.Running;
         job.AttemptCount += 1;
         job.LastAttemptAt = DateTime.Now;
         job.UpdatedAt = DateTime.Now;
@@ -938,7 +930,9 @@ public class ChatIntegrationService
         if (string.IsNullOrWhiteSpace(error))
             return "Unknown chat sync failure.";
 
-        return error.Length <= 1000 ? error : error[..1000];
+        return error.Length <= ChatSyncRetryDefaults.MaxErrorLength
+            ? error
+            : error[..ChatSyncRetryDefaults.MaxErrorLength];
     }
 
     private static string BuildChatUsername(int userId) => $"pool-{userId}";

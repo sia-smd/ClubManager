@@ -11,7 +11,7 @@ public static class SessionScheduleHelper
         if (classDays.Count == 0)
         {
             return Enumerable.Range(0, sessionCount)
-                .Select(i => startDate.AddDays(i * 7))
+                .Select(i => startDate.AddDays(i * SessionScheduleDefaults.DaysBetweenSessionsWithoutSchedule))
                 .ToList();
         }
 
@@ -20,7 +20,7 @@ public static class SessionScheduleHelper
         var date = startDate;
         var guard = 0;
 
-        while (dates.Count < sessionCount && guard < 400)
+        while (dates.Count < sessionCount && guard < SessionScheduleDefaults.MaxDateScanDays)
         {
             if (daySet.Contains(date.DayOfWeek))
                 dates.Add(date);

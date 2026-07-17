@@ -72,7 +72,7 @@ public class ChatController : BaseController
     }
 
     [HttpPost]
-    [Authorize(Policy = "AdminOnly")]
+    [RequirePermission(AppPermissions.ProvisionChat)]
     public async Task<IActionResult> BackfillCompanyChat(CancellationToken ct)
     {
         if (!_chat.IsEnabled)
@@ -84,7 +84,7 @@ public class ChatController : BaseController
     }
 
     [HttpPost]
-    [Authorize(Policy = "AdminOnly")]
+    [RequirePermission(AppPermissions.ProvisionChat)]
     public async Task<IActionResult> SyncExistingCompanyChannels(CancellationToken ct)
     {
         if (!_chat.IsEnabled)

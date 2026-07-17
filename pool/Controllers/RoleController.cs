@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ManageRoles)]
 public class RoleController : BaseController
 {
     private readonly RoleService _service;
@@ -37,15 +37,8 @@ public class RoleController : BaseController
             if (dto is null)
                 return ApiFailedResult<RoleListItemDto>.Create("اطلاعات نامعتبر است");
 
-            try
-            {
-                var created = await _service.CreateAsync(dto);
-                return ApiSuccessResult<RoleListItemDto>.Create(created, title: "موفق", message: "نقش ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<RoleListItemDto>.Create(ex.Message);
-            }
+            var created = await _service.CreateAsync(dto);
+            return ApiSuccessResult<RoleListItemDto>.Create(created, title: "موفق", message: "نقش ثبت شد");
         });
 
     [HttpPost]
@@ -57,15 +50,8 @@ public class RoleController : BaseController
                 return ApiFailedResult<RoleListItemDto>.Create("اطلاعات نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var updated = await _service.UpdateAsync(dto, companyId);
-                return ApiSuccessResult<RoleListItemDto>.Create(updated, title: "موفق", message: "نقش ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<RoleListItemDto>.Create(ex.Message);
-            }
+            var updated = await _service.UpdateAsync(dto, companyId);
+            return ApiSuccessResult<RoleListItemDto>.Create(updated, title: "موفق", message: "نقش ویرایش شد");
         });
 
     [HttpPost]
@@ -76,15 +62,8 @@ public class RoleController : BaseController
             if (id <= 0)
                 return ApiFailedResult<object>.Create("نقش نامعتبر است");
 
-            try
-            {
-                await _service.DeleteAsync(id);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "نقش حذف شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            await _service.DeleteAsync(id);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "نقش حذف شد");
         });
 
     [HttpPost]
@@ -95,14 +74,7 @@ public class RoleController : BaseController
             if (dto is null || dto.Id <= 0)
                 return ApiFailedResult<object>.Create("نقش نامعتبر است");
 
-            try
-            {
-                await _service.SetActiveAsync(dto.Id, dto.IsActive);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            await _service.SetActiveAsync(dto.Id, dto.IsActive);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
         });
 }

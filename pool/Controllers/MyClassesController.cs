@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "ClubOnly")]
+[RequirePermission(AppPermissions.ViewOwnClasses)]
 public class MyClassesController : BaseController
 {
     private readonly MemberClassesService _service;
@@ -41,15 +41,8 @@ public class MyClassesController : BaseController
             var companyId = this.RequireCompanyId();
             var userId = this.RequireUserId();
 
-            try
-            {
-                var detail = await _service.GetMyEnrollmentDetailAsync(
-                    userId, dto.UserCompanyServiceId, companyId);
-                return ApiSuccessResult<ClassStudentDetailDto>.Create(detail, title: "موفق");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<ClassStudentDetailDto>.Create(ex.Message);
-            }
+            var detail = await _service.GetMyEnrollmentDetailAsync(
+                userId, dto.UserCompanyServiceId, companyId);
+            return ApiSuccessResult<ClassStudentDetailDto>.Create(detail, title: "موفق");
         });
 }

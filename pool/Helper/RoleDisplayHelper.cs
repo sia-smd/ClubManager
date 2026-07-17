@@ -9,13 +9,13 @@ public static class RoleDisplayHelper
 
         return (roleName ?? "").Trim().ToLowerInvariant() switch
         {
-            "admin" => "مدیر",
-            "coach" => "مربی",
+            var r when string.Equals(r, RoleNames.Admin, StringComparison.OrdinalIgnoreCase) => "مدیر",
+            var r when string.Equals(r, RoleNames.Coach, StringComparison.OrdinalIgnoreCase) => "مربی",
             "teacher" => "استاد",
             "trainer" => "مربی",
-            "member" => "عضو",
-            "staff" => "پرسنل",
-            "superadmin" => "سوپر ادمین",
+            var r when string.Equals(r, RoleNames.Member, StringComparison.OrdinalIgnoreCase) => "عضو",
+            var r when string.Equals(r, RoleNames.Staff, StringComparison.OrdinalIgnoreCase) => "پرسنل",
+            var r when string.Equals(r, AdminClaims.SuperAdminRoleName, StringComparison.OrdinalIgnoreCase) => "سوپر ادمین",
             _ => string.IsNullOrWhiteSpace(roleName) ? "کاربر" : roleName.Trim()
         };
     }

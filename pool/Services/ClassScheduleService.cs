@@ -292,7 +292,7 @@ public class ClassScheduleService
 
     private async Task<int> CountSessionsMarkedAsync(int companyServiceId, ClassTeacher teacher)
     {
-        var end = teacher.EndDate ?? DateOnly.FromDateTime(DateTime.Today.AddYears(1));
+        var end = teacher.EndDate ?? DateOnly.FromDateTime(DateTime.Today.AddYears(TeacherAssignmentDefaults.OpenEndedHorizonYears));
         return await _db.UserSessions
             .AsNoTracking()
             .Where(s => s.MarkedByUserId == teacher.UserId
@@ -341,7 +341,7 @@ public class ClassScheduleService
         var sessions = await _db.UserSessions
             .Where(s => !s.IsAttended
                         && s.UserCompanyService.CompanyServiceId == companyServiceId
-                        && s.UserCompanyService.StatusId != 3)
+                        && !EnrollmentStatus.IsRemoved(s.UserCompanyService.StatusId))
             .ToListAsync();
 
         foreach (var session in sessions)

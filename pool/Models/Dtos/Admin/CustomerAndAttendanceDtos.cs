@@ -1,3 +1,5 @@
+using pool.Helper;
+
 namespace pool.Models.Dtos.Admin;
 
 public class CustomerLookupRequestDto
@@ -73,8 +75,8 @@ public class ClassScheduleSaveDto
 {
     public int CompanyServiceId { get; set; }
     public List<int> DaysOfWeek { get; set; } = [];
-    public string StartTime { get; set; } = "08:00";
-    public string EndTime { get; set; } = "09:30";
+    public string StartTime { get; set; } = ClassScheduleDefaults.StartTimeText;
+    public string EndTime { get; set; } = ClassScheduleDefaults.EndTimeText;
 }
 
 public class StaffOptionDto

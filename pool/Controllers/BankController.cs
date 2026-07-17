@@ -7,7 +7,7 @@ using pool.Services;
 
 namespace pool.Controllers;
 
-[Authorize(Policy = "AdminOnly")]
+[RequirePermission(AppPermissions.ManageDefinitions)]
 public class BankController : BaseController
 {
     private readonly BankService _service;
@@ -38,15 +38,8 @@ public class BankController : BaseController
                 return ApiFailedResult<BankDto>.Create("نام بانک الزامی است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var created = await _service.CreateAsync(dto, companyId);
-                return ApiSuccessResult<BankDto>.Create(created, title: "موفق", message: "بانک ثبت شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<BankDto>.Create(ex.Message);
-            }
+            var created = await _service.CreateAsync(dto, companyId);
+            return ApiSuccessResult<BankDto>.Create(created, title: "موفق", message: "بانک ثبت شد");
         });
 
     [HttpPost]
@@ -58,15 +51,8 @@ public class BankController : BaseController
                 return ApiFailedResult<BankDto>.Create("اطلاعات نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                var updated = await _service.UpdateAsync(dto, companyId);
-                return ApiSuccessResult<BankDto>.Create(updated, title: "موفق", message: "بانک ویرایش شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<BankDto>.Create(ex.Message);
-            }
+            var updated = await _service.UpdateAsync(dto, companyId);
+            return ApiSuccessResult<BankDto>.Create(updated, title: "موفق", message: "بانک ویرایش شد");
         });
 
     [HttpPost]
@@ -78,14 +64,7 @@ public class BankController : BaseController
                 return ApiFailedResult<object>.Create("بانک نامعتبر است");
 
             var companyId = this.RequireCompanyId();
-            try
-            {
-                await _service.DeleteAsync(id, companyId);
-                return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "بانک حذف شد");
-            }
-            catch (Exception ex)
-            {
-                return ApiFailedResult<object>.Create(ex.Message);
-            }
+            await _service.DeleteAsync(id, companyId);
+            return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "بانک حذف شد");
         });
 }

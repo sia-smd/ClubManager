@@ -14,15 +14,18 @@ public class AuthService
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly PoolManagerContext _db;
     private readonly CompanySubscriptionService _subscriptionService;
+    private readonly PermissionService _permissionService;
 
     public AuthService(
         IHttpContextAccessor httpContextAccessor,
         PoolManagerContext db,
-        CompanySubscriptionService subscriptionService)
+        CompanySubscriptionService subscriptionService,
+        PermissionService permissionService)
     {
         _httpContextAccessor = httpContextAccessor;
         _db = db;
         _subscriptionService = subscriptionService;
+        _permissionService = permissionService;
     }
 
     public async Task<LoginAttemptResult> LoginAsync(string username, string password)
@@ -97,7 +100,7 @@ public class AuthService
 
         await SignInAsync(user, selected, selectedLink);
 
-        var roleName = selectedLink?.Role?.RoleName ?? selected?.RoleName ?? "Member";
+        var roleName = selectedLink?.Role?.RoleName ?? selected?.RoleName ?? RoleNames.Member;
         var displayName = BuildDisplayName(user);
         var redirectUrl = await ResolveRedirectUrlAsync(user.Id, roleName, selected?.CompanyId);
 
@@ -167,7 +170,7 @@ public class AuthService
 
         httpContext.Session.Remove(PendingLoginUserIdKey);
 
-        var roleName = link.Role?.RoleName ?? "Member";
+        var roleName = link.Role?.RoleName ?? RoleNames.Member;
         return new LoginResult
         {
             RoleName = roleName,
@@ -256,7 +259,7 @@ public class AuthService
             RoleFarsiName = link.Role?.FarsiName
         }, link);
 
-        var roleName = link.Role?.RoleName ?? "Member";
+        var roleName = link.Role?.RoleName ?? RoleNames.Member;
         return new LoginResult
         {
             RoleName = roleName,
@@ -283,6 +286,9 @@ public class AuthService
             new("DisplayName", displayName),
         };
 
+        foreach (var code in await _permissionService.GetPermissionCodesForRoleAsync(null, AdminClaims.SuperAdminRoleName))
+            claims.Add(new Claim(AppPermissions.ClaimType, code));
+
         var identity = new ClaimsIdentity(claims, "CustomAuth");
         await httpContext.SignInAsync("CustomAuth", new ClaimsPrincipal(identity), new AuthenticationProperties
         {
@@ -306,7 +312,7 @@ public class AuthService
                     uc.IsActive);
         }
 
-        var roleName = link?.Role?.RoleName ?? companyOption?.RoleName ?? "Member";
+        var roleName = link?.Role?.RoleName ?? companyOption?.RoleName ?? RoleNames.Member;
         var roleFarsiName = link?.Role?.FarsiName ?? companyOption?.RoleFarsiName;
         var displayName = BuildDisplayName(user);
 
@@ -341,6 +347,9 @@ public class AuthService
             claims.Add(new Claim(ClaimsPrincipalExtensions.CompanyNameClaimType,
                 companyOption.CompanyName ?? $"شرکت {companyOption.CompanyId}"));
         }
+
+        foreach (var code in await _permissionService.GetPermissionCodesForRoleAsync(link?.RoleId, roleName))
+            claims.Add(new Claim(AppPermissions.ClaimType, code));
 
         var identity = new ClaimsIdentity(claims, "CustomAuth");
         var principal = new ClaimsPrincipal(identity);
