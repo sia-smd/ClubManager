@@ -12,9 +12,22 @@
         return PoolApi.formatMoney(v);
     }
 
-    function statusBadge(status) {
+    function statusBadge(status, isDebtor, debtAmount) {
+        const parts = [];
+        if (isDebtor) {
+            parts.push(`<span class="badge bg-danger">بدهکار ${money(debtAmount)}</span>`);
+        }
         const cls = status === "فعال" ? "success" : status === "پایان‌یافته" ? "secondary" : "danger";
-        return `<span class="badge bg-${cls}">${PoolApi.escapeHtml(status || "")}</span>`;
+        parts.push(`<span class="badge bg-${cls}">${PoolApi.escapeHtml(status || "")}</span>`);
+        return parts.join(" ");
+    }
+
+    function moneyCell(row) {
+        let html = money(row.finalPrice);
+        if (row.isDebtor) {
+            html += `<div class="small text-danger">بدهی: ${money(row.debtAmount)}</div>`;
+        }
+        return html;
     }
 
     function sessionsCell(row) {
@@ -41,9 +54,9 @@
                     }
                 },
                 { key: "teachers", title: "مربی", render: (r) => PoolApi.escapeHtml(r.teachers || "—") },
-                { key: "status", title: "وضعیت", render: (r) => statusBadge(r.status) },
+                { key: "status", title: "وضعیت", render: (r) => statusBadge(r.status, r.isDebtor, r.debtAmount) },
                 { key: "sessions", title: "جلسات / عضویت", render: sessionsCell },
-                { key: "finalPrice", title: "مبلغ", render: (r) => money(r.finalPrice) },
+                { key: "finalPrice", title: "مبلغ", render: moneyCell },
                 { key: "paidDate", title: "تاریخ پرداخت", render: (r) => PoolApi.formatDate(r.paidDate) || "—" },
                 {
                     key: "actions",
@@ -85,7 +98,7 @@
         const sessions = data.sessions || [];
         const isOpenAccess = s.isOpenAccess;
 
-        let html = `<div class="mb-3"><h6 class="fw-bold">${PoolApi.escapeHtml(meta.name || "")}</h6>${statusBadge(s.status || "")}</div>`;
+        let html = `<div class="mb-3"><h6 class="fw-bold">${PoolApi.escapeHtml(meta.name || "")}</h6>${statusBadge(s.status || "", s.isDebtor, s.debtAmount)}</div>`;
         html += infoRow("زمان‌بندی", PoolApi.escapeHtml(meta.schedule || "—"));
         html += infoRow("مربی", PoolApi.escapeHtml(meta.teachers || "—"));
 
@@ -101,13 +114,20 @@
 
         if (p) {
             html += `<hr><h6 class="fw-semibold mt-3">اطلاعات پرداخت</h6>`;
-            html += infoRow("مبلغ", money(p.finalPrice));
+            html += infoRow("مبلغ دوره", money(p.finalPrice));
+            html += infoRow("مبلغ پرداختی", money(p.paidAmount));
+            if (p.isDebtor) {
+                html += infoRow("بدهی شما", `<span class="text-danger fw-semibold">${money(p.debtAmount)}</span>`);
+            }
             html += infoRow("تاریخ پرداخت", PoolApi.formatDate(p.paidDate));
             html += infoRow("روش پرداخت", PoolApi.escapeHtml(p.paidTypeName || "—"));
             html += infoRow("بانک", PoolApi.escapeHtml(p.bankName || "—"));
         } else if (s.finalPrice) {
             html += `<hr><h6 class="fw-semibold mt-3">اطلاعات پرداخت</h6>`;
             html += infoRow("مبلغ ثبت‌نام", money(s.finalPrice));
+            if (s.isDebtor) {
+                html += infoRow("بدهی شما", `<span class="text-danger fw-semibold">${money(s.debtAmount)}</span>`);
+            }
         }
 
         const sessionTitle = isOpenAccess ? "سوابق ورود و حضور" : "لیست جلسات و حضور";

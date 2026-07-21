@@ -16,6 +16,8 @@
     const discountSiteSelect = document.getElementById("discountSiteId");
     const salePriceInput = document.getElementById("salePrice");
     const originalPriceHint = document.getElementById("originalPriceHint");
+    const paidAmountInput = document.getElementById("paidAmount");
+    const paidAmountHint = document.getElementById("paidAmountHint");
 
     const customerMobile = document.getElementById("customerMobile");
     const customerFirstName = document.getElementById("customerFirstName");
@@ -35,6 +37,30 @@
 
     function setSalePriceValue(amount) {
         salePriceInput.value = amount > 0 ? PoolApi.formatMoney(amount, { forInput: true }) : "";
+        setPaidAmountValue(amount);
+        updatePaidAmountHint();
+    }
+
+    function setPaidAmountValue(amount) {
+        if (!paidAmountInput) return;
+        paidAmountInput.value = amount > 0 ? PoolApi.formatMoney(amount, { forInput: true }) : "";
+    }
+
+    function updatePaidAmountHint() {
+        if (!paidAmountHint) return;
+        const period = PoolApi.parseMoney(salePriceInput.value);
+        const paid = PoolApi.parseMoney(paidAmountInput?.value);
+        if (period > 0 && paid >= 0 && paid < period) {
+            const debt = period - paid;
+            paidAmountHint.textContent = `بدهکار می‌شود: ${PoolApi.formatMoney(debt)} ریال`;
+            paidAmountHint.classList.add("text-danger");
+        } else if (period > 0 && paid > period) {
+            paidAmountHint.textContent = `بیشتر از مبلغ دوره پرداخت می‌شود`;
+            paidAmountHint.classList.remove("text-danger");
+        } else {
+            paidAmountHint.textContent = period > 0 ? "در صورت پرداخت کمتر از قیمت دوره، شاگرد بدهکار می‌شود" : "";
+            paidAmountHint.classList.remove("text-danger");
+        }
     }
 
     function fillSelect(select, items, valueKey, labelKey, includeEmptyFirst) {
@@ -166,6 +192,9 @@
     }
 
     PoolApi.bindMoneyInput(salePriceInput);
+    PoolApi.bindMoneyInput(paidAmountInput);
+    salePriceInput?.addEventListener("input", updatePaidAmountHint);
+    paidAmountInput?.addEventListener("input", updatePaidAmountHint);
 
     async function loadOptions() {
         try {
@@ -233,6 +262,7 @@
             transactionNumber: document.getElementById("transactionNumber").value.trim() || null,
             quantity: parseInt(document.getElementById("quantity").value, 10) || 1,
             salePricePerUnit: PoolApi.parseMoney(salePriceInput.value),
+            paidAmount: PoolApi.parseMoney(paidAmountInput?.value),
             customerMobile: mobile,
             customerFirstName: customerFirstName.value.trim(),
             customerLastName: customerLastName.value.trim(),

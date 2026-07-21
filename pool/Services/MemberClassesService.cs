@@ -50,7 +50,19 @@ public class MemberClassesService
             .GroupBy(c => c.UserCompanyServiceId!.Value)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.Id).First());
 
-        return enrollments.Select(e => MapEnrollment(e, creditByEnrollment.GetValueOrDefault(e.Id))).ToList();
+        var paymentBalanceByEnrollment = await _db.UserPayments
+            .AsNoTracking()
+            .Where(p => enrollmentIds.Contains(p.UserCompanyServiceId))
+            .GroupBy(p => p.UserCompanyServiceId)
+            .Select(g => new { EnrollmentId = g.Key, Balance = g.Sum(x => x.Amount) })
+            .ToDictionaryAsync(x => x.EnrollmentId, x => x.Balance);
+
+        return enrollments
+            .Select(e => MapEnrollment(
+                e,
+                creditByEnrollment.GetValueOrDefault(e.Id),
+                paymentBalanceByEnrollment.GetValueOrDefault(e.Id)))
+            .ToList();
     }
 
     public async Task<ClassStudentDetailDto> GetMyEnrollmentDetailAsync(
@@ -67,12 +79,19 @@ public class MemberClassesService
         return await _classOverview.GetStudentDetailAsync(userCompanyServiceId, companyId);
     }
 
-    private static MyClassEnrollmentDto MapEnrollment(UserCompanyService enrollment, Credit? credit)
+    private static MyClassEnrollmentDto MapEnrollment(
+        UserCompanyService enrollment,
+        Credit? credit,
+        long paymentBalance)
     {
         var service = enrollment.CompanyService;
         var isOpenAccess = PackageTypeHelper.IsOpenAccess(service);
         var isActive = PackageTypeHelper.IsEnrollmentActive(enrollment, service);
         var attended = enrollment.UserSessions.Count(s => s.IsAttended);
+        var periodPrice = enrollment.FinalPrice;
+        var debtAmount = paymentBalance < 0 ? -paymentBalance : 0L;
+        var paidAmount = periodPrice + paymentBalance;
+        if (paidAmount < 0) paidAmount = 0;
 
         var schedule = service.ClassSchedule;
         var dayNames = schedule?.Days
@@ -107,7 +126,10 @@ public class MemberClassesService
             MembershipStart = enrollment.StartDate.ToString("yyyy-MM-dd"),
             MembershipEnd = enrollment.EndDate.ToString("yyyy-MM-dd"),
             Status = EnrollmentStatus.ToFarsiDisplay(enrollment.StatusId, isActive),
-            FinalPrice = credit?.FinalPrice ?? enrollment.FinalPrice,
+            FinalPrice = periodPrice,
+            PaidAmount = paidAmount,
+            DebtAmount = debtAmount,
+            IsDebtor = debtAmount > 0,
             PaidDate = credit?.PaidDate?.ToString("yyyy-MM-dd"),
             PaidTypeName = credit?.PaidType?.PaidTypeName,
             PurchaseDate = enrollment.PurchaseDate?.ToString("yyyy-MM-dd")

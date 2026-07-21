@@ -268,6 +268,11 @@ public class CreditService
         var discountPerRecord = originalUnit - saleUnit;
         if (discountPerRecord < 0) discountPerRecord = 0;
 
+        // مبلغ پرداختی الان؛ اگر ارسال نشود = پرداخت کامل قیمت دوره
+        var paidAmount = dto.PaidAmount ?? saleUnit;
+        if (paidAmount < 0)
+            throw new InvalidOperationException("مبلغ پرداختی نمی‌تواند منفی باشد");
+
         var paidDate = ParsePaidDate(dto.PaidDate);
         var maxSessions = service.Session ?? 0;
         var sessionCount = dto.SessionsCount ?? maxSessions;
@@ -376,6 +381,19 @@ public class CreditService
                     enrolledForChat.Add((service.Id, customerId));
                 }
 
+                if (enrollment is not null)
+                {
+                    // Amount = پرداختی − مبلغ دوره ؛ اگر کمتر پرداخته شده منفی = بدهی
+                    _db.UserPayments.Add(new UserPayment
+                    {
+                        UserId = customerId,
+                        UserCompanyServiceId = enrollment.Id,
+                        Amount = paidAmount - saleUnit,
+                        CreateDate = DateTime.Now
+                    });
+                    await _db.SaveChangesAsync();
+                }
+
                 var credit = new Credit
                 {
                     ByUserId = byUserId,
@@ -383,7 +401,7 @@ public class CreditService
                     UserCompanyServiceId = enrollment?.Id,
                     PriceAmount = originalUnit,
                     Discount = discountPerRecord,
-                    FinalPrice = saleUnit,
+                    FinalPrice = paidAmount,
                     BankId = dto.BankId,
                     TransactionNumber = dto.TransactionNumber?.Trim(),
                     PaidTypeId = dto.PaidTypeId,

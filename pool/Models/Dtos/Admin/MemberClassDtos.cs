@@ -14,6 +14,9 @@ public class MyClassEnrollmentDto
     public bool IsOpenAccess { get; set; }
     public string Status { get; set; } = string.Empty;
     public long FinalPrice { get; set; }
+    public long PaidAmount { get; set; }
+    public long DebtAmount { get; set; }
+    public bool IsDebtor { get; set; }
     public string? PaidDate { get; set; }
     public string? PurchaseDate { get; set; }
     public string? PaidTypeName { get; set; }

@@ -31,6 +31,11 @@ public class ClassStudentOverviewDto
     public string Status { get; set; } = string.Empty;
     public long FinalPrice { get; set; }
     public long? Discount { get; set; }
+    /// <summary>مبلغی که تا الان برای این دوره پرداخت شده.</summary>
+    public long PaidAmount { get; set; }
+    /// <summary>بدهی باقی‌مانده این دوره (ریال). صفر یعنی بدهکار نیست.</summary>
+    public long DebtAmount { get; set; }
+    public bool IsDebtor { get; set; }
     public string? PaidDate { get; set; }
     public string? PurchaseDate { get; set; }
     public long? CreditId { get; set; }
@@ -82,6 +87,9 @@ public class PaymentDetailDto
     public long FinalPrice { get; set; }
     public long? PriceAmount { get; set; }
     public long? Discount { get; set; }
+    public long PaidAmount { get; set; }
+    public long DebtAmount { get; set; }
+    public bool IsDebtor { get; set; }
     public string? PaidDate { get; set; }
     public string? PaidTypeName { get; set; }
     public string? BankName { get; set; }

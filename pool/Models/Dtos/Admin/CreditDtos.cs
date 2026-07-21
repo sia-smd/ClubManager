@@ -26,6 +26,8 @@ public class CreditCreateDto
     public string? TransactionNumber { get; set; }
     public int Quantity { get; set; } = 1;
     public long SalePricePerUnit { get; set; }
+    /// <summary>مبلغی که مشتری الان پرداخت می‌کند. null = پرداخت کامل قیمت دوره. صفر = کل مبلغ بدهی.</summary>
+    public long? PaidAmount { get; set; }
     public int? CustomerUserId { get; set; }
     public string? CustomerMobile { get; set; }
     public string? CustomerFirstName { get; set; }

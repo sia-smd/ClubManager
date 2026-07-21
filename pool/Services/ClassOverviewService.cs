@@ -64,7 +64,19 @@ public class ClassOverviewService
             .GroupBy(c => c.UserCompanyServiceId!.Value)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.Id).First());
 
-        return enrollments.Select(e => MapStudent(e, creditByEnrollment.GetValueOrDefault(e.Id))).ToList();
+        var paymentBalanceByEnrollment = await _db.UserPayments
+            .AsNoTracking()
+            .Where(p => enrollmentIds.Contains(p.UserCompanyServiceId))
+            .GroupBy(p => p.UserCompanyServiceId)
+            .Select(g => new { EnrollmentId = g.Key, Balance = g.Sum(x => x.Amount) })
+            .ToDictionaryAsync(x => x.EnrollmentId, x => x.Balance);
+
+        return enrollments
+            .Select(e => MapStudent(
+                e,
+                creditByEnrollment.GetValueOrDefault(e.Id),
+                paymentBalanceByEnrollment.GetValueOrDefault(e.Id)))
+            .ToList();
     }
 
     public async Task<ClassStudentDetailDto> GetStudentDetailAsync(int userCompanyServiceId, int companyId)
@@ -87,6 +99,11 @@ public class ClassOverviewService
             .OrderByDescending(c => c.Id)
             .FirstOrDefaultAsync();
 
+        var paymentBalance = await _db.UserPayments
+            .AsNoTracking()
+            .Where(p => p.UserCompanyServiceId == userCompanyServiceId)
+            .SumAsync(p => (long?)p.Amount) ?? 0L;
+
         User? registeredBy = null;
         if (credit?.ByUserId is int byUserId)
         {
@@ -96,8 +113,8 @@ public class ClassOverviewService
 
         return new ClassStudentDetailDto
         {
-            Student = MapStudent(enrollment, credit),
-            Payment = credit is null ? null : MapPayment(credit, registeredBy),
+            Student = MapStudent(enrollment, credit, paymentBalance),
+            Payment = MapPayment(enrollment, credit, registeredBy, paymentBalance),
             Sessions = enrollment.UserSessions
                 .OrderBy(s => s.SessionNumber)
                 .Select(MapSession)
@@ -169,12 +186,20 @@ public class ClassOverviewService
         };
     }
 
-    private static ClassStudentOverviewDto MapStudent(UserCompanyService enrollment, Credit? credit)
+    private static ClassStudentOverviewDto MapStudent(
+        UserCompanyService enrollment,
+        Credit? credit,
+        long paymentBalance)
     {
         var service = enrollment.CompanyService;
         var isOpenAccess = PackageTypeHelper.IsOpenAccess(service);
         var isActive = PackageTypeHelper.IsEnrollmentActive(enrollment, service);
         var attended = enrollment.UserSessions.Count(s => s.IsAttended);
+        var periodPrice = enrollment.FinalPrice;
+        var debtAmount = paymentBalance < 0 ? -paymentBalance : 0L;
+        var paidAmount = periodPrice + paymentBalance;
+        if (paidAmount < 0) paidAmount = 0;
+
         return new ClassStudentOverviewDto
         {
             UserCompanyServiceId = enrollment.Id,
@@ -188,8 +213,11 @@ public class ClassOverviewService
             MembershipStart = FormatDate(DateOnly.FromDateTime(enrollment.StartDate)),
             MembershipEnd = FormatDate(DateOnly.FromDateTime(enrollment.EndDate)),
             Status = EnrollmentStatus.ToFarsiDisplay(enrollment.StatusId, isActive),
-            FinalPrice = credit?.FinalPrice ?? enrollment.FinalPrice,
+            FinalPrice = periodPrice,
             Discount = credit?.Discount ?? enrollment.Discount,
+            PaidAmount = paidAmount,
+            DebtAmount = debtAmount,
+            IsDebtor = debtAmount > 0,
             PaidDate = FormatDate(credit?.PaidDate),
             PurchaseDate = enrollment.PurchaseDate?.ToString("yyyy-MM-dd"),
             CreditId = credit?.Id,
@@ -202,21 +230,39 @@ public class ClassOverviewService
         };
     }
 
-    private static PaymentDetailDto MapPayment(Credit credit, User? registeredBy) => new()
+    private static PaymentDetailDto? MapPayment(
+        UserCompanyService enrollment,
+        Credit? credit,
+        User? registeredBy,
+        long paymentBalance)
     {
-        CreditId = credit.Id,
-        FinalPrice = credit.FinalPrice ?? 0,
-        PriceAmount = credit.PriceAmount,
-        Discount = credit.Discount,
-        PaidDate = FormatDate(credit.PaidDate),
-        PaidTypeName = credit.PaidType?.PaidTypeName,
-        BankName = credit.Bank?.BankName,
-        TransactionNumber = credit.TransactionNumber,
-        DiscountSiteName = credit.DiscountSite?.SiteName,
-        RegisteredByName = registeredBy is null
-            ? null
-            : ((registeredBy.FirstName ?? "") + " " + (registeredBy.LastName ?? "")).Trim()
-    };
+        var periodPrice = enrollment.FinalPrice;
+        var debtAmount = paymentBalance < 0 ? -paymentBalance : 0L;
+        var paidAmount = periodPrice + paymentBalance;
+        if (paidAmount < 0) paidAmount = 0;
+
+        if (credit is null && paymentBalance == 0 && periodPrice == 0)
+            return null;
+
+        return new PaymentDetailDto
+        {
+            CreditId = credit?.Id ?? 0,
+            FinalPrice = periodPrice,
+            PriceAmount = credit?.PriceAmount ?? enrollment.Price,
+            Discount = credit?.Discount ?? enrollment.Discount,
+            PaidAmount = paidAmount,
+            DebtAmount = debtAmount,
+            IsDebtor = debtAmount > 0,
+            PaidDate = FormatDate(credit?.PaidDate),
+            PaidTypeName = credit?.PaidType?.PaidTypeName,
+            BankName = credit?.Bank?.BankName,
+            TransactionNumber = credit?.TransactionNumber,
+            DiscountSiteName = credit?.DiscountSite?.SiteName,
+            RegisteredByName = registeredBy is null
+                ? null
+                : ((registeredBy.FirstName ?? "") + " " + (registeredBy.LastName ?? "")).Trim()
+        };
+    }
 
     private static SessionAttendanceDto MapSession(UserSession session) => new()
     {

@@ -309,10 +309,26 @@
         if (removed) {
             return '<span class="badge bg-light text-danger border">حذف‌شده</span>';
         }
-        if (s.status === "فعال") {
-            return '<span class="badge bg-success">فعال</span>';
+        const parts = [];
+        if (s.isDebtor) {
+            parts.push(`<span class="badge bg-danger">بدهکار ${money(s.debtAmount)}</span>`);
         }
-        return '<span class="badge bg-secondary">پایان‌یافته</span>';
+        if (s.status === "فعال") {
+            parts.push('<span class="badge bg-success">فعال</span>');
+        } else {
+            parts.push('<span class="badge bg-secondary">پایان‌یافته</span>');
+        }
+        return parts.join(" ");
+    }
+
+    function studentMoneyCell(s) {
+        let html = `${money(s.finalPrice)} ریال`;
+        if (s.isDebtor) {
+            html += `<div class="small text-danger">بدهی: ${money(s.debtAmount)} ریال</div>`;
+        } else if (s.paidAmount != null && s.paidAmount !== s.finalPrice) {
+            html += `<div class="small text-muted">پرداختی: ${money(s.paidAmount)} ریال</div>`;
+        }
+        return html;
     }
 
     function studentSessionsCell(s, removed) {
@@ -360,7 +376,7 @@
                     </div>
                     <div class="student-overview-kv">
                         <span>مبلغ</span>
-                        <span>${money(s.finalPrice)} ریال</span>
+                        <span>${studentMoneyCell(s)}</span>
                     </div>
                     <div class="student-overview-kv">
                         <span>تاریخ پرداخت</span>
@@ -408,7 +424,7 @@
                                 <td dir="ltr">${PoolApi.escapeHtml(s.mobile || "—")}</td>
                                 <td>${studentSessionsCell(s, removed)}</td>
                                 <td>${s.attendedSessions}</td>
-                                <td>${money(s.finalPrice)}</td>
+                                <td>${studentMoneyCell(s)}</td>
                                 <td>${PoolApi.formatDate(s.paidDate)}</td>
                                 <td>${removed ? PoolApi.formatDate(s.removedAt) : "—"}</td>
                                 <td>${studentStatusBadge(s, removed)}</td>
@@ -495,20 +511,28 @@
 
             const paymentEl = document.getElementById("paymentInfo");
             if (payment) {
-                paymentEl.innerHTML = [
-                    infoRow("مبلغ نهایی", `${money(payment.finalPrice)} ریال`),
+                const rows = [
+                    infoRow("مبلغ دوره", `${money(payment.finalPrice)} ریال`),
+                    infoRow("مبلغ پرداختی", `${money(payment.paidAmount)} ریال`),
                     infoRow("قیمت اصلی", `${money(payment.priceAmount)} ریال`),
-                    infoRow("تخفیف", `${money(payment.discount)} ریال`),
+                    infoRow("تخفیف", `${money(payment.discount)} ریال`)
+                ];
+                if (payment.isDebtor) {
+                    rows.push(infoRow("بدهی", `<span class="text-danger fw-semibold">${money(payment.debtAmount)} ریال</span>`));
+                }
+                rows.push(
                     infoRow("روش پرداخت", PoolApi.escapeHtml(payment.paidTypeName || "—")),
                     infoRow("بانک", PoolApi.escapeHtml(payment.bankName || "—")),
                     infoRow("شماره تراکنش", PoolApi.escapeHtml(payment.transactionNumber || "—")),
                     infoRow("سایت تخفیف", PoolApi.escapeHtml(payment.discountSiteName || "—")),
                     infoRow("تاریخ پرداخت", PoolApi.formatDate(payment.paidDate)),
                     infoRow("ثبت توسط", PoolApi.escapeHtml(payment.registeredByName || "—"))
-                ].join("");
+                );
+                paymentEl.innerHTML = rows.join("");
             } else {
                 paymentEl.innerHTML = `<div class="text-muted small">اطلاعات پرداخت یافت نشد</div>
-                    <div class="mt-2">${infoRow("مبلغ ثبت‌نام", `${money(student.finalPrice)} ریال`)}</div>`;
+                    <div class="mt-2">${infoRow("مبلغ ثبت‌نام", `${money(student.finalPrice)} ریال`)}</div>
+                    ${student.isDebtor ? `<div class="mt-2">${infoRow("بدهی", `<span class="text-danger fw-semibold">${money(student.debtAmount)} ریال</span>`)}</div>` : ""}`;
             }
 
             const isOpenAccess = student.isOpenAccess;
