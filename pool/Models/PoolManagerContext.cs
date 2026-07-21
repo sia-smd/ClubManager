@@ -54,6 +54,8 @@ public partial class PoolManagerContext : DbContext
 
     public virtual DbSet<UserCompanyService> UserCompanyServices { get; set; }
 
+    public virtual DbSet<UserPayment> UserPayments { get; set; }
+
     public virtual DbSet<UserSession> UserSessions { get; set; }
 
     public virtual DbSet<ClassSchedule> ClassSchedules { get; set; }
@@ -238,6 +240,23 @@ public partial class PoolManagerContext : DbContext
                 .HasConstraintName("FK_UserCompanyServices_CompanyServices");
 
             entity.HasOne(d => d.User).WithMany(p => p.UserCompanyServices).HasConstraintName("FK_UserCompanyServices_Users");
+        });
+
+        modelBuilder.Entity<UserPayment>(entity =>
+        {
+            entity.Property(e => e.CreateDate).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.Total).HasDefaultValue(0L);
+
+            entity.HasIndex(e => e.UserId).HasDatabaseName("IX_UserPayment_UserId");
+            entity.HasIndex(e => e.UserCompanyServiceId).HasDatabaseName("IX_UserPayment_UserCompanyServiceId");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserPayments)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserPayment_Users");
+
+            entity.HasOne(d => d.UserCompanyService).WithMany(p => p.UserPayments)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserPayment_UserCompanyService");
         });
 
         modelBuilder.Entity<ClassSchedule>(entity =>

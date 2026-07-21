@@ -621,6 +621,55 @@ public static class DatabaseSchemaInitializer
                     CONSTRAINT FK_RolePermission_Permission FOREIGN KEY (PermissionId) REFERENCES dbo.Permission(Id)
                 );
             END
+            """),
+        ("UserPayment.Create", """
+            IF OBJECT_ID(N'dbo.UserPayment', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.UserPayment (
+                    Id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    UserId INT NOT NULL,
+                    UserCompanyServiceId INT NOT NULL,
+                    Amount BIGINT NOT NULL,
+                    Total BIGINT NOT NULL CONSTRAINT DF_UserPayment_Total DEFAULT (0),
+                    CreateDate SMALLDATETIME NOT NULL CONSTRAINT DF_UserPayment_CreateDate DEFAULT (GETDATE()),
+                    CONSTRAINT FK_UserPayment_Users FOREIGN KEY (UserId) REFERENCES dbo.Users(Id),
+                    CONSTRAINT FK_UserPayment_UserCompanyService FOREIGN KEY (UserCompanyServiceId)
+                        REFERENCES dbo.UserCompanyServices(Id)
+                );
+                CREATE INDEX IX_UserPayment_UserId ON dbo.UserPayment(UserId);
+                CREATE INDEX IX_UserPayment_UserCompanyServiceId ON dbo.UserPayment(UserCompanyServiceId);
+            END
+            """),
+        ("UserPayment.DropTrigger_RecalcTotal", """
+            IF OBJECT_ID(N'dbo.TR_UserPayment_RecalcTotal', N'TR') IS NOT NULL
+                DROP TRIGGER dbo.TR_UserPayment_RecalcTotal;
+            """),
+        ("UserPayment.CreateTrigger_RecalcTotal", """
+            CREATE TRIGGER dbo.TR_UserPayment_RecalcTotal
+            ON dbo.UserPayment
+            AFTER INSERT, UPDATE, DELETE
+            AS
+            BEGIN
+                SET NOCOUNT ON;
+
+                IF TRIGGER_NESTLEVEL() > 1
+                    RETURN;
+
+                ;WITH AffectedUsers AS (
+                    SELECT UserId FROM inserted
+                    UNION
+                    SELECT UserId FROM deleted
+                )
+                UPDATE up
+                SET Total = ISNULL(sums.SumAmount, 0)
+                FROM dbo.UserPayment up
+                INNER JOIN AffectedUsers au ON au.UserId = up.UserId
+                OUTER APPLY (
+                    SELECT SUM(Amount) AS SumAmount
+                    FROM dbo.UserPayment
+                    WHERE UserId = up.UserId
+                ) sums;
+            END
             """)
     ];
 

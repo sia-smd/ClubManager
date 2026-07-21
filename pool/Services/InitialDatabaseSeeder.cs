@@ -179,6 +179,7 @@ public static class InitialDatabaseSeeder
             IF OBJECT_ID(N'dbo.ClassSchedule', N'U') IS NOT NULL DELETE FROM dbo.ClassSchedule;
             IF OBJECT_ID(N'dbo.CreditDetail', N'U') IS NOT NULL DELETE FROM dbo.CreditDetail;
             IF OBJECT_ID(N'dbo.Credit', N'U') IS NOT NULL DELETE FROM dbo.Credit;
+            IF OBJECT_ID(N'dbo.UserPayment', N'U') IS NOT NULL DELETE FROM dbo.UserPayment;
             IF OBJECT_ID(N'dbo.UserCompanyServices', N'U') IS NOT NULL DELETE FROM dbo.UserCompanyServices;
             IF OBJECT_ID(N'dbo.UserCompany', N'U') IS NOT NULL DELETE FROM dbo.UserCompany;
             IF OBJECT_ID(N'dbo.RolePermission', N'U') IS NOT NULL DELETE FROM dbo.RolePermission;

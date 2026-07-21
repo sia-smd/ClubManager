@@ -61,4 +61,7 @@ public partial class User
 
     [InverseProperty(nameof(Credit.CustomerUser))]
     public virtual ICollection<Credit> CustomerCredits { get; set; } = new List<Credit>();
+
+    [InverseProperty(nameof(UserPayment.User))]
+    public virtual ICollection<UserPayment> UserPayments { get; set; } = new List<UserPayment>();
 }

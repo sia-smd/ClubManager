@@ -52,4 +52,7 @@ public partial class UserCompanyService
 
     [InverseProperty(nameof(UserSession.UserCompanyService))]
     public virtual ICollection<UserSession> UserSessions { get; set; } = new List<UserSession>();
+
+    [InverseProperty(nameof(UserPayment.UserCompanyService))]
+    public virtual ICollection<UserPayment> UserPayments { get; set; } = new List<UserPayment>();
 }
