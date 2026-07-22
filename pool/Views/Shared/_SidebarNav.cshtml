@@ -43,6 +43,11 @@
                 <i class="bi bi-mortarboard"></i>
                 <span>کلاس‌های من</span>
             </a>
+            <a class="sidebar-link @(IsActive("MyDebtPayments", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "MyDebtPayments")">
+                <i class="bi bi-receipt"></i>
+                <span>پرداخت‌های من</span>
+            </a>
         }
         @if (canUseChat)
         {
@@ -72,6 +77,11 @@
                href="@Url.Action("MyToday", "Credit")">
                 <i class="bi bi-journal-check"></i>
                 <span>ثبت درآمد</span>
+            </a>
+            <a class="sidebar-link @(IsActive("DebtPayment", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "DebtPayment")">
+                <i class="bi bi-shield-check"></i>
+                <span>تأیید پرداخت بدهی</span>
             </a>
         }
 

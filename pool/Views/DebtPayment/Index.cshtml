@@ -1,0 +1,68 @@
+@{
+    ViewData["Title"] = "تأیید پرداخت بدهی";
+}
+
+<div class="panel-card my-classes-hero mb-3">
+    <div class="panel-card-icon text-primary"><i class="bi bi-shield-check" aria-hidden="true"></i></div>
+    <div>
+        <h2 class="h5 mb-1">تأیید پرداخت بدهی</h2>
+        <p class="text-muted small mb-0">درخواست‌های پرداخت بدهی اعضا را بررسی و تأیید یا رد کنید</p>
+    </div>
+</div>
+
+<div class="admin-card shadow-sm mb-3 debt-payment-filters-card">
+  <button class="btn btn-link text-decoration-none w-100 d-lg-none debt-filter-toggle"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#debtFilterPanel"
+          aria-expanded="false">
+    <i class="bi bi-funnel"></i> فیلتر و جستجو
+    <span id="debtFilterSummary" class="small text-muted ms-1"></span>
+  </button>
+
+  <div id="debtFilterPanel" class="collapse d-lg-block">
+    <div class="p-3 pt-lg-3 pt-0">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-lg-3">
+          <label class="form-label small text-muted mb-1" for="debtFilterSearch">نام یا موبایل</label>
+          <input type="search" class="form-control form-control-sm" id="debtFilterSearch"
+                 placeholder="مثلاً علی یا 0912..." autocomplete="off" />
+        </div>
+        <div class="col-6 col-lg-2">
+          <label class="form-label small text-muted mb-1" for="debtFilterStatus">وضعیت</label>
+          <select id="debtFilterStatus" class="form-select form-select-sm">
+            <option value="Pending" selected>در انتظار تأیید</option>
+            <option value="Approved">تأیید شده</option>
+            <option value="Rejected">رد شده</option>
+            <option value="All">همه</option>
+          </select>
+        </div>
+        <div class="col-6 col-lg-3">
+          <label class="form-label small text-muted mb-1" for="debtFilterClass">کلاس</label>
+          <select id="debtFilterClass" class="form-select form-select-sm">
+            <option value="">همه کلاس‌ها</option>
+          </select>
+        </div>
+        <div class="col-12 col-lg-4 d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-sm btn-primary" id="debtFilterApply">
+            <i class="bi bi-search"></i> اعمال فیلتر
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="debtFilterClear">
+            پاک کردن
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary" id="debtFilterReload">
+            <i class="bi bi-arrow-clockwise"></i> بروزرسانی
+          </button>
+        </div>
+      </div>
+      <div id="debtResultCount" class="small text-muted mt-2 mb-0"></div>
+    </div>
+  </div>
+</div>
+
+<div id="debtPaymentList"></div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/debt-payment.js" asp-append-version="true"></script>
+}

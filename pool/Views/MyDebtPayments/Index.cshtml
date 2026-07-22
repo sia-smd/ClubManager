@@ -1,0 +1,18 @@
+@{
+    ViewData["Title"] = "پرداخت‌های من";
+}
+
+<div class="panel-card my-classes-hero mb-3">
+    <div class="panel-card-icon text-primary"><i class="bi bi-receipt" aria-hidden="true"></i></div>
+    <div>
+        <h2 class="h5 mb-1">پرداخت‌های من</h2>
+        <p class="text-muted small mb-0">همه درخواست‌های پرداخت بدهی و رسیدهای بارگذاری‌شده</p>
+    </div>
+</div>
+
+<div id="myDebtPaymentsList"></div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/my-debt-payments.js" asp-append-version="true"></script>
+}

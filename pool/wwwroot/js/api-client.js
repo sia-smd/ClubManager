@@ -11,6 +11,17 @@ window.PoolApi = (function () {
         return await res.json();
     }
 
+    async function postForm(url, formData) {
+        const res = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            },
+            body: formData
+        });
+        return await res.json();
+    }
+
     function isSuccess(result) {
         return result && result.type === "success";
     }
@@ -207,6 +218,7 @@ window.PoolApi = (function () {
 
     return {
         post,
+        postForm,
         isSuccess,
         getMessage,
         showAlert,

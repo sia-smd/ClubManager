@@ -33,6 +33,10 @@ public partial class Credit
     [StringLength(200)]
     public string? Description { get; set; }
 
+    /// <summary>مسیر نسبی عکس رسید پرداخت (مثلاً برای تسویه بدهی توسط عضو).</summary>
+    [StringLength(260)]
+    public string? ReceiptImagePath { get; set; }
+
     public DateOnly? PaidDate { get; set; }
 
     public bool HaveDetail { get; set; }

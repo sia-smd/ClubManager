@@ -2,14 +2,16 @@
     ViewData["Title"] = "کلاس‌های من";
 }
 
-<div class="admin-card shadow-sm">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <div>
-            <h2 class="h5 mb-1"><i class="bi bi-mortarboard text-primary"></i> کلاس‌های من</h2>
-            <p class="text-muted small mb-0">ثبت‌نام‌ها، پرداخت‌ها و وضعیت حضور شما</p>
-        </div>
+<div class="panel-card my-classes-hero mb-3">
+    <div class="panel-card-icon text-primary"><i class="bi bi-mortarboard" aria-hidden="true"></i></div>
+    <div>
+        <h2 class="h5 mb-1">کلاس‌های من</h2>
+        <p class="text-muted small mb-0">ثبت‌نام‌ها، پرداخت‌ها و وضعیت حضور شما</p>
     </div>
-    <div id="myClassesTable"></div>
+</div>
+
+<div class="admin-card shadow-sm my-classes-list-card">
+    <div id="myClassesList"></div>
 </div>
 
 <div class="modal fade" id="myClassDetailModal" tabindex="-1" aria-hidden="true">
@@ -24,8 +26,51 @@
     </div>
 </div>
 
+<div class="modal fade" id="payDebtModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="payDebtForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">پرداخت بدهی</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="payDebtAlert" class="alert alert-danger d-none" role="alert"></div>
+                    <input type="hidden" id="payDebtEnrollmentId" />
+                    <div class="mb-3">
+                        <div class="text-muted small">کلاس</div>
+                        <div id="payDebtServiceName" class="fw-semibold"></div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="text-muted small">بدهی فعلی</div>
+                        <div id="payDebtCurrent" class="text-danger fw-semibold"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="payDebtAmount">مبلغ پرداختی (ریال)</label>
+                        <input type="text" class="form-control" id="payDebtAmount" inputmode="numeric" autocomplete="off" required />
+                        <div class="form-text">پس از ثبت، درخواست شما توسط باشگاه بررسی و تأیید می‌شود؛ تا قبل از تأیید، بدهی کم نمی‌شود.</div>
+                    </div>
+                    <div class="mb-0">
+                        <input type="file"
+                               id="payDebtReceipt"
+                               accept="image/jpeg,image/png,image/webp"
+                               required
+                               data-pool-file-title="عکس رسید"
+                               data-pool-file-hint="برای انتخاب عکس اینجا بزنید یا فایل را بکشید و رها کنید · JPG، PNG یا WEBP · حداکثر ۵ مگابایت" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-success" id="payDebtSubmit">
+                        <i class="bi bi-check2-circle"></i> ثبت پرداخت
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script src="~/js/api-client.js" asp-append-version="true"></script>
-    <script src="~/js/pool-table.js" asp-append-version="true"></script>
     <script src="~/js/my-classes.js" asp-append-version="true"></script>
 }

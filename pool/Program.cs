@@ -43,6 +43,7 @@ builder.Services.AddScoped<ClassScheduleService>();
 builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<ClassOverviewService>();
 builder.Services.AddScoped<MemberClassesService>();
+builder.Services.AddScoped<DebtPaymentService>();
 builder.Services.AddScoped<IncomeReportService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<RoleService>();

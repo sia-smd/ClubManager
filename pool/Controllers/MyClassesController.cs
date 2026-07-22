@@ -11,10 +11,12 @@ namespace pool.Controllers;
 public class MyClassesController : BaseController
 {
     private readonly MemberClassesService _service;
+    private readonly IWebHostEnvironment _env;
 
-    public MyClassesController(MemberClassesService service)
+    public MyClassesController(MemberClassesService service, IWebHostEnvironment env)
     {
         _service = service;
+        _env = env;
     }
 
     [HttpGet]
@@ -44,5 +46,28 @@ public class MyClassesController : BaseController
             var detail = await _service.GetMyEnrollmentDetailAsync(
                 userId, dto.UserCompanyServiceId, companyId);
             return ApiSuccessResult<ClassStudentDetailDto>.Create(detail, title: "موفق");
+        });
+
+    [HttpPost]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public Task<IActionResult> PayDebt(
+        [FromForm] int userCompanyServiceId,
+        [FromForm] long amount,
+        [FromForm] IFormFile? receipt) =>
+        TryApiAsync<PayDebtResultDto>(async () =>
+        {
+            if (userCompanyServiceId <= 0)
+                return ApiFailedResult<PayDebtResultDto>.Create("شناسه کلاس نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            var userId = this.RequireUserId();
+
+            var result = await _service.PayDebtAsync(
+                userId, companyId, userCompanyServiceId, amount, receipt!, _env);
+
+            return ApiSuccessResult<PayDebtResultDto>.Create(
+                result,
+                title: "ثبت شد",
+                message: "درخواست پرداخت بدهی ثبت شد و پس از تأیید باشگاه در حساب شما اعمال می‌شود.");
         });
 }

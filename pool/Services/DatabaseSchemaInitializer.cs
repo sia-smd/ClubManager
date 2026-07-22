@@ -640,6 +640,45 @@ public static class DatabaseSchemaInitializer
                 CREATE INDEX IX_UserPayment_UserCompanyServiceId ON dbo.UserPayment(UserCompanyServiceId);
             END
             """),
+        ("Credit.ReceiptImagePath", """
+            IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Credit') AND name = 'ReceiptImagePath')
+                ALTER TABLE dbo.Credit ADD ReceiptImagePath NVARCHAR(260) NULL;
+            """),
+        ("DebtPaymentRequest.Create", """
+            IF OBJECT_ID(N'dbo.DebtPaymentRequest', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.DebtPaymentRequest (
+                    Id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    CompanyId INT NOT NULL,
+                    UserId INT NOT NULL,
+                    UserCompanyServiceId INT NOT NULL,
+                    Amount BIGINT NOT NULL,
+                    DebtAtSubmit BIGINT NOT NULL CONSTRAINT DF_DebtPaymentRequest_DebtAtSubmit DEFAULT (0),
+                    ReceiptImagePath NVARCHAR(260) NOT NULL,
+                    Status NVARCHAR(20) NOT NULL CONSTRAINT DF_DebtPaymentRequest_Status DEFAULT (N'Pending'),
+                    CreateDate SMALLDATETIME NOT NULL CONSTRAINT DF_DebtPaymentRequest_CreateDate DEFAULT (GETDATE()),
+                    ReviewedByUserId INT NULL,
+                    ReviewedAt SMALLDATETIME NULL,
+                    ReviewNote NVARCHAR(300) NULL,
+                    CreditId BIGINT NULL,
+                    CONSTRAINT FK_DebtPaymentRequest_Company FOREIGN KEY (CompanyId) REFERENCES dbo.Company(Id),
+                    CONSTRAINT FK_DebtPaymentRequest_User FOREIGN KEY (UserId) REFERENCES dbo.Users(Id),
+                    CONSTRAINT FK_DebtPaymentRequest_UserCompanyService FOREIGN KEY (UserCompanyServiceId)
+                        REFERENCES dbo.UserCompanyServices(Id),
+                    CONSTRAINT FK_DebtPaymentRequest_ReviewedByUser FOREIGN KEY (ReviewedByUserId) REFERENCES dbo.Users(Id),
+                    CONSTRAINT FK_DebtPaymentRequest_Credit FOREIGN KEY (CreditId) REFERENCES dbo.Credit(Id)
+                );
+                CREATE INDEX IX_DebtPaymentRequest_CompanyId ON dbo.DebtPaymentRequest(CompanyId);
+                CREATE INDEX IX_DebtPaymentRequest_Status ON dbo.DebtPaymentRequest(Status);
+                CREATE INDEX IX_DebtPaymentRequest_UserCompanyServiceId ON dbo.DebtPaymentRequest(UserCompanyServiceId);
+            END
+            """),
+        ("DebtPaymentRequest.DebtAtSubmit", """
+            IF OBJECT_ID(N'dbo.DebtPaymentRequest', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.DebtPaymentRequest') AND name = 'DebtAtSubmit')
+                ALTER TABLE dbo.DebtPaymentRequest ADD DebtAtSubmit BIGINT NOT NULL
+                    CONSTRAINT DF_DebtPaymentRequest_DebtAtSubmit DEFAULT (0);
+            """),
         ("UserPayment.DropTrigger_RecalcTotal", """
             IF OBJECT_ID(N'dbo.TR_UserPayment_RecalcTotal', N'TR') IS NOT NULL
                 DROP TRIGGER dbo.TR_UserPayment_RecalcTotal;

@@ -56,6 +56,8 @@ public partial class PoolManagerContext : DbContext
 
     public virtual DbSet<UserPayment> UserPayments { get; set; }
 
+    public virtual DbSet<DebtPaymentRequest> DebtPaymentRequests { get; set; }
+
     public virtual DbSet<UserSession> UserSessions { get; set; }
 
     public virtual DbSet<ClassSchedule> ClassSchedules { get; set; }
@@ -244,6 +246,9 @@ public partial class PoolManagerContext : DbContext
 
         modelBuilder.Entity<UserPayment>(entity =>
         {
+            // SQL Server rejects INSERT/UPDATE ... OUTPUT when the table has triggers.
+            entity.ToTable(tb => tb.HasTrigger("TR_UserPayment_RecalcTotal"));
+
             entity.Property(e => e.CreateDate).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.Total).HasDefaultValue(0L);
 
@@ -257,6 +262,36 @@ public partial class PoolManagerContext : DbContext
             entity.HasOne(d => d.UserCompanyService).WithMany(p => p.UserPayments)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_UserPayment_UserCompanyService");
+        });
+
+        modelBuilder.Entity<DebtPaymentRequest>(entity =>
+        {
+            entity.Property(e => e.Status).HasDefaultValue(DebtPaymentRequestStatus.Pending);
+            entity.Property(e => e.CreateDate).HasDefaultValueSql("(getdate())");
+
+            entity.HasIndex(e => e.CompanyId).HasDatabaseName("IX_DebtPaymentRequest_CompanyId");
+            entity.HasIndex(e => e.Status).HasDatabaseName("IX_DebtPaymentRequest_Status");
+            entity.HasIndex(e => e.UserCompanyServiceId).HasDatabaseName("IX_DebtPaymentRequest_UserCompanyServiceId");
+
+            entity.HasOne(d => d.Company).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DebtPaymentRequest_Company");
+
+            entity.HasOne(d => d.User).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DebtPaymentRequest_User");
+
+            entity.HasOne(d => d.UserCompanyService).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DebtPaymentRequest_UserCompanyService");
+
+            entity.HasOne(d => d.ReviewedByUser).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DebtPaymentRequest_ReviewedByUser");
+
+            entity.HasOne(d => d.Credit).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_DebtPaymentRequest_Credit");
         });
 
         modelBuilder.Entity<ClassSchedule>(entity =>
