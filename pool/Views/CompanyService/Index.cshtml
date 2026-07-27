@@ -35,7 +35,17 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="durationDays">تعداد روز استفاده</label>
-                            <input type="number" class="form-control" id="durationDays" min="0" placeholder="اختیاری" />
+                            <input type="number" class="form-control" id="durationDays" min="1" required placeholder="مثلاً ۳۰" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="packageStartDisplay">تاریخ شروع</label>
+                            <input type="text" class="form-control" id="packageStartDisplay" autocomplete="off" required />
+                            <input type="hidden" id="packageStartDate" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="packageEndDisplay">تاریخ پایان</label>
+                            <input type="text" class="form-control" id="packageEndDisplay" autocomplete="off" required />
+                            <input type="hidden" id="packageEndDate" />
                         </div>
                         <div class="col-12" id="classScheduleSection" style="display:none">
                             <hr />

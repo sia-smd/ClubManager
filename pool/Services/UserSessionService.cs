@@ -31,6 +31,41 @@ public class UserSessionService
         if (dates.Count == 0)
             throw new InvalidOperationException("امکان ساخت جلسات با تاریخ شروع و روزهای انتخاب‌شده وجود ندارد");
 
+        await AddSessionsAsync(userCompanyServiceId, dates, schedule);
+    }
+
+    /// <summary>
+    /// جلسات را دقیقاً برای روزهای برگزاری پکیج در بازه شروع تا پایان می‌سازد (حتی تاریخ‌های گذشته).
+    /// </summary>
+    public async Task<int> GenerateSessionsInPackageRangeAsync(
+        int userCompanyServiceId,
+        int companyServiceId,
+        DateOnly packageStart,
+        DateOnly packageEnd)
+    {
+        if (packageEnd < packageStart)
+            throw new InvalidOperationException("بازه تاریخ پکیج نامعتبر است");
+
+        var schedule = await _scheduleService.GetScheduleEntityAsync(companyServiceId);
+        var classDays = schedule?.Days.Select(d => (DayOfWeek)d.DayOfWeek).ToList()
+                        ?? [];
+
+        if (classDays.Count == 0)
+            throw new InvalidOperationException("برای این پکیج روزهای برگزاری کلاس تعریف نشده است");
+
+        var dates = SessionScheduleHelper.BuildSessionDatesInRange(packageStart, packageEnd, classDays);
+        if (dates.Count == 0)
+            throw new InvalidOperationException("در بازه پکیج هیچ جلسهٔ منطبق با روزهای برگزاری یافت نشد");
+
+        await AddSessionsAsync(userCompanyServiceId, dates, schedule);
+        return dates.Count;
+    }
+
+    private async Task AddSessionsAsync(
+        int userCompanyServiceId,
+        List<DateOnly> dates,
+        ClassSchedule? schedule)
+    {
         var sessions = dates.Select((date, index) => new UserSession
         {
             UserCompanyServiceId = userCompanyServiceId,

@@ -341,7 +341,7 @@ public class ClassScheduleService
         var sessions = await _db.UserSessions
             .Where(s => !s.IsAttended
                         && s.UserCompanyService.CompanyServiceId == companyServiceId
-                        && !EnrollmentStatus.IsRemoved(s.UserCompanyService.StatusId))
+                        && s.UserCompanyService.StatusId != EnrollmentStatus.Removed)
             .ToListAsync();
 
         foreach (var session in sessions)

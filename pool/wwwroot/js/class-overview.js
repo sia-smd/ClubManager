@@ -305,130 +305,133 @@
         }
     }
 
-    function studentStatusBadge(s, removed) {
+    function studentDisplayName(s) {
+        const name = (s.fullName || "").trim();
+        if (name) return name;
+        return "بدون نام";
+    }
+
+    function studentPhone(s) {
+        return (s.mobile || "").trim() || "—";
+    }
+
+    function studentStatusBadge(s, removed, compact) {
         if (removed) {
-            return '<span class="badge bg-light text-danger border">حذف‌شده</span>';
+            return '<span class="co-chip is-removed">حذف</span>';
         }
         const parts = [];
         if (s.isDebtor) {
-            parts.push(`<span class="badge bg-danger">بدهکار ${money(s.debtAmount)}</span>`);
+            parts.push('<span class="co-chip is-debt">بدهی</span>');
         }
         if (s.status === "فعال") {
-            parts.push('<span class="badge bg-success">فعال</span>');
-        } else {
-            parts.push('<span class="badge bg-secondary">پایان‌یافته</span>');
+            parts.push('<span class="co-chip is-active">فعال</span>');
+        } else if (!compact) {
+            parts.push('<span class="co-chip is-done">پایان</span>');
         }
-        return parts.join(" ");
+        return parts.join("");
     }
 
-    function studentMoneyCell(s) {
-        let html = `${money(s.finalPrice)} ریال`;
+    function studentMoneyText(s) {
         if (s.isDebtor) {
-            html += `<div class="small text-danger">بدهی: ${money(s.debtAmount)} ریال</div>`;
-        } else if (s.paidAmount != null && s.paidAmount !== s.finalPrice) {
-            html += `<div class="small text-muted">پرداختی: ${money(s.paidAmount)} ریال</div>`;
+            return `${money(s.finalPrice)} · بدهی ${money(s.debtAmount)}`;
         }
-        return html;
+        return money(s.finalPrice);
     }
 
-    function studentSessionsCell(s, removed) {
+    function studentSessionsCell(s, removed, short) {
         if (s.isOpenAccess) {
+            if (short) {
+                return PoolApi.formatDate(s.membershipEnd) || "—";
+            }
             return `${PoolApi.formatDate(s.membershipStart)} – ${PoolApi.formatDate(s.membershipEnd)}`;
         }
         if (removed) {
-            return `${s.attendedSessions} / ${s.sessionsBuy}`;
+            return `${s.attendedSessions}/${s.sessionsBuy}`;
         }
-        return `${s.sessionsLeft} / ${s.sessionsBuy}`;
+        return `${s.sessionsLeft}/${s.sessionsBuy}`;
     }
 
     function studentActionButtons(s, removed) {
-        const attrs = `data-id="${s.userCompanyServiceId}" data-name="${PoolApi.escapeHtml(s.fullName)}"`;
+        const attrs = `data-id="${s.userCompanyServiceId}" data-name="${PoolApi.escapeHtml(studentDisplayName(s))}"`;
         if (removed) {
-            return PoolApi.actionIconButton("bi-eye", "مشاهده جزئیات", "btn-outline-secondary btn-detail", attrs);
+            return PoolApi.actionIconButton("bi-eye", "جزئیات", "btn-outline-secondary btn-detail", attrs);
         }
-        return `<div class="d-flex gap-1 justify-content-center pool-table-actions">
-            ${PoolApi.actionIconButton("bi-eye", "مشاهده جزئیات", "btn-outline-primary btn-detail", attrs)}
-            ${PoolApi.actionIconButton("bi-person-x", "حذف از کلاس", "btn-outline-danger btn-remove-student", attrs)}
-        </div>`;
+        return `${PoolApi.actionIconButton("bi-eye", "جزئیات", "btn-outline-primary btn-detail", attrs)}${PoolApi.actionIconButton("bi-person-x", "حذف", "btn-outline-danger btn-remove-student", attrs)}`;
     }
 
-    function renderStudentCards(rows, isOpenAccess) {
-        const sessionsLabel = isOpenAccess ? "مدت عضویت" : "جلسات";
-        return `<div class="student-cards-mobile d-lg-none">${rows.map((s) => {
-            const removed = s.isRemoved || s.status === "حذف‌شده";
-            return `
-            <article class="student-overview-card ${removed ? "is-removed" : ""}">
-                <div class="student-overview-card-head">
-                    <div>
-                        <div class="student-overview-card-name ${removed ? "is-removed" : ""}">${PoolApi.escapeHtml(s.fullName)}</div>
-                        <div class="student-overview-card-mobile" dir="ltr">${PoolApi.escapeHtml(s.mobile || "—")}</div>
-                    </div>
-                    ${studentStatusBadge(s, removed)}
-                </div>
-                <div class="student-overview-card-grid">
-                    <div class="student-overview-kv">
-                        <span>${sessionsLabel}</span>
-                        <span>${studentSessionsCell(s, removed)}</span>
-                    </div>
-                    <div class="student-overview-kv">
-                        <span>حضور</span>
-                        <span>${s.attendedSessions}</span>
-                    </div>
-                    <div class="student-overview-kv">
-                        <span>مبلغ</span>
-                        <span>${studentMoneyCell(s)}</span>
-                    </div>
-                    <div class="student-overview-kv">
-                        <span>تاریخ پرداخت</span>
-                        <span>${PoolApi.formatDate(s.paidDate)}</span>
-                    </div>
-                    ${removed ? `
-                    <div class="student-overview-kv is-wide">
-                        <span>تاریخ حذف</span>
-                        <span>${PoolApi.formatDate(s.removedAt)}</span>
-                    </div>` : ""}
-                </div>
-                <div class="student-overview-card-actions">
-                    ${studentActionButtons(s, removed)}
-                </div>
-            </article>`;
-        }).join("")}</div>`;
+    function renderStudentMobileList(rows, isOpenAccess) {
+        const sessionsLabel = isOpenAccess ? "پایان عضویت" : "جلسات";
+        return `
+            <!-- students-ui-v4 -->
+            <div class="co-stu-list">
+                ${rows.map((s) => {
+                    const removed = s.isRemoved || s.status === "حذف‌شده";
+                    const name = studentDisplayName(s);
+                    const debtClass = s.isDebtor ? " is-debt" : "";
+                    const debtVal = s.isDebtor ? money(s.debtAmount) : "۰";
+                    return `
+                    <article class="co-stu${removed ? " is-removed" : ""}">
+                        <div class="co-stu-head">
+                            <div class="co-stu-who">
+                                <div class="co-stu-name">${PoolApi.escapeHtml(name)}</div>
+                                <div class="co-stu-phone" dir="ltr">${PoolApi.escapeHtml(studentPhone(s))}</div>
+                            </div>
+                            <div class="co-stu-badges">${studentStatusBadge(s, removed, true)}</div>
+                        </div>
+                        <div class="co-stu-grid">
+                            <div class="co-stu-cell">
+                                <span class="co-stu-k">${sessionsLabel}</span>
+                                <span class="co-stu-v">${studentSessionsCell(s, removed, true)}</span>
+                            </div>
+                            <div class="co-stu-cell">
+                                <span class="co-stu-k">مبلغ</span>
+                                <span class="co-stu-v">${money(s.finalPrice)}</span>
+                            </div>
+                            <div class="co-stu-cell${debtClass}">
+                                <span class="co-stu-k">بدهی</span>
+                                <span class="co-stu-v">${debtVal}</span>
+                            </div>
+                        </div>
+                        <div class="co-stu-actions">
+                            <button type="button" class="co-stu-btn is-primary btn-detail"
+                                data-id="${s.userCompanyServiceId}"
+                                data-name="${PoolApi.escapeHtml(name)}">جزئیات</button>
+                            ${removed ? "" : `<button type="button" class="co-stu-btn is-danger btn-remove-student"
+                                data-id="${s.userCompanyServiceId}"
+                                data-name="${PoolApi.escapeHtml(name)}">حذف</button>`}
+                        </div>
+                    </article>`;
+                }).join("")}
+            </div>`;
     }
 
     function renderStudentTable(rows, isOpenAccess) {
-        const sessionsHeader = isOpenAccess ? "مدت عضویت" : "جلسات";
+        const sessionsHeader = isOpenAccess ? "عضویت" : "جلسات";
         return `
-            <div class="table-responsive d-none d-lg-block">
-                <table class="table table-hover admin-table mb-0">
+            <div class="student-overview-table-wrap">
+                <table class="table table-hover admin-table mb-0 student-overview-table">
                     <thead>
                         <tr>
-                            <th>#</th>
-                            <th>نام</th>
-                            <th>موبایل</th>
-                            <th>${sessionsHeader}</th>
-                            <th>حضور</th>
-                            <th>مبلغ</th>
-                            <th>تاریخ پرداخت</th>
-                            <th>تاریخ حذف</th>
-                            <th>وضعیت</th>
-                            <th></th>
+                            <th class="col-name">شاگرد</th>
+                            <th class="col-sessions">${sessionsHeader}</th>
+                            <th class="col-money">مبلغ</th>
+                            <th class="col-status">وضعیت</th>
+                            <th class="col-actions"></th>
                         </tr>
                     </thead>
                     <tbody>
-                        ${rows.map((s, i) => {
+                        ${rows.map((s) => {
                             const removed = s.isRemoved || s.status === "حذف‌شده";
                             return `
                             <tr class="${removed ? "student-removed-row" : ""}">
-                                <td>${i + 1}</td>
-                                <td class="${removed ? "text-decoration-line-through text-muted" : ""}">${PoolApi.escapeHtml(s.fullName)}</td>
-                                <td dir="ltr">${PoolApi.escapeHtml(s.mobile || "—")}</td>
-                                <td>${studentSessionsCell(s, removed)}</td>
-                                <td>${s.attendedSessions}</td>
-                                <td>${studentMoneyCell(s)}</td>
-                                <td>${PoolApi.formatDate(s.paidDate)}</td>
-                                <td>${removed ? PoolApi.formatDate(s.removedAt) : "—"}</td>
-                                <td>${studentStatusBadge(s, removed)}</td>
-                                <td class="text-end text-nowrap">${studentActionButtons(s, removed)}</td>
+                                <td class="col-name">
+                                    <div class="student-name-line ${removed ? "is-removed" : ""}">${PoolApi.escapeHtml(studentDisplayName(s))}</div>
+                                    <div class="student-mobile-line" dir="ltr">${PoolApi.escapeHtml(s.mobile || "—")}</div>
+                                </td>
+                                <td class="col-sessions">${studentSessionsCell(s, removed, false)}</td>
+                                <td class="col-money">${studentMoneyText(s)}</td>
+                                <td class="col-status">${studentStatusBadge(s, removed, false)}</td>
+                                <td class="col-actions"><div class="d-flex gap-1 justify-content-end">${studentActionButtons(s, removed)}</div></td>
                             </tr>`;
                         }).join("")}
                     </tbody>
@@ -474,7 +477,7 @@
             }
 
             const isOpenAccess = selectedClassMeta?.isOpenAccess;
-            studentList.innerHTML = renderStudentCards(rows, isOpenAccess) + renderStudentTable(rows, isOpenAccess);
+            studentList.innerHTML = renderStudentMobileList(rows, isOpenAccess) + renderStudentTable(rows, isOpenAccess);
             bindStudentActions(studentList);
         } catch {
             studentList.innerHTML = '<div class="text-danger small">خطا در بارگذاری</div>';

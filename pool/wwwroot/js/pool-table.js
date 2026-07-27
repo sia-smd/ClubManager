@@ -91,7 +91,7 @@ window.PoolTable = (function () {
         const root = document.createElement("div");
         root.className = `pool-table-root ${wrapClass}`.trim();
         root.innerHTML = `
-            <div class="table-responsive">
+            <div class="pool-table-wrap">
                 <table class="${tableClass}">
                     <thead><tr>${buildHeader(columns)}</tr></thead>
                     <tbody></tbody>

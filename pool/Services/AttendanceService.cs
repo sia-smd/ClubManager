@@ -35,7 +35,7 @@ public class AttendanceService
         {
             var enrolled = await _db.UserCompanyServices
                 .CountAsync(x => x.CompanyServiceId == cls.CompanyServiceId
-                                 && EnrollmentStatus.IsActiveRecord(x.StatusId)
+                                 && x.StatusId == EnrollmentStatus.Active
                                  && (x.SessionsLeft ?? 0) > 0);
 
             var isOpen = AttendanceWindowHelper.IsOpen(targetDate, cls.StartTime, cls.EndTime, now);
@@ -83,7 +83,7 @@ public class AttendanceService
             .Include(x => x.User)
             .Include(x => x.UserSessions)
             .Where(x => x.CompanyServiceId == schedule.CompanyServiceId
-                        && !EnrollmentStatus.IsRemoved(x.StatusId)
+                        && x.StatusId != EnrollmentStatus.Removed
                         && x.UserSessions.Any(s => s.ScheduledDate == targetDate))
             .OrderBy(x => x.User!.FirstName)
             .ToListAsync();

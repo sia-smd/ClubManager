@@ -24,12 +24,6 @@
     const customerLastName = document.getElementById("customerLastName");
     const customerUserId = document.getElementById("customerUserId");
     const customerInfo = document.getElementById("customerInfo");
-    const sessionsCountWrap = document.getElementById("sessionsCountWrap");
-    const sessionsCountInput = document.getElementById("sessionsCount");
-    const sessionsCountHint = document.getElementById("sessionsCountHint");
-    const enrollmentStartWrap = document.getElementById("enrollmentStartWrap");
-    const enrollmentStartDisplay = document.getElementById("enrollmentStartDisplay");
-    const enrollmentStartHidden = document.getElementById("enrollmentStartDate");
 
     let companyServicesMap = {};
     let customerFound = false;
@@ -148,16 +142,6 @@
             dateFormat: "yyyy/MM/dd",
             persianNumber: true
         });
-        if (enrollmentStartDisplay) {
-            new mds.MdsPersianDateTimePicker(enrollmentStartDisplay, {
-                targetTextSelector: "#enrollmentStartDisplay",
-                targetDateSelector: "#enrollmentStartDate",
-                selectedDate: today,
-                textFormat: "yyyy/MM/dd",
-                dateFormat: "yyyy/MM/dd",
-                persianNumber: true
-            });
-        }
     }
 
     function onCompanyServiceChange() {
@@ -165,29 +149,17 @@
         const svc = companyServicesMap[id];
         if (svc) {
             setSalePriceValue(svc.price);
-            originalPriceHint.textContent = `قیمت اصلی پکیج: ${PoolApi.formatMoney(svc.price)} ریال`;
-            const maxSessions = svc.session || 0;
-            const durationDays = svc.durationDays || 0;
-            if (maxSessions > 0) {
-                sessionsCountWrap.style.display = "";
-                enrollmentStartWrap.style.display = "";
-                sessionsCountInput.max = maxSessions;
-                sessionsCountInput.value = maxSessions;
-                sessionsCountHint.textContent = `حداکثر ${maxSessions} جلسه`;
-            } else if (durationDays > 0) {
-                sessionsCountWrap.style.display = "none";
-                enrollmentStartWrap.style.display = "";
-                sessionsCountInput.value = "";
-            } else {
-                sessionsCountWrap.style.display = "none";
-                enrollmentStartWrap.style.display = "none";
-                sessionsCountInput.value = "";
+            const bits = [];
+            bits.push(`قیمت اصلی پکیج: ${PoolApi.formatMoney(svc.price)} ریال`);
+            if (svc.session > 0) {
+                bits.push("جلسات طبق روزهای برگزاری و بازه پکیج ساخته می‌شود");
+            } else if (svc.durationDays > 0) {
+                bits.push(`عضویت ${svc.durationDays} روزه`);
             }
+            originalPriceHint.textContent = bits.join(" — ");
         } else {
             setSalePriceValue(0);
             originalPriceHint.textContent = "";
-            sessionsCountWrap.style.display = "none";
-            enrollmentStartWrap.style.display = "none";
         }
     }
 
@@ -251,7 +223,6 @@
         btn.disabled = true;
 
         const discountVal = parseInt(discountSiteSelect.value, 10);
-        const svc = companyServicesMap[parseInt(companyServiceSelect.value, 10)];
         const payload = {
             paidDate: paidDateHidden.value || paidDateDisplay.value,
             typeId: parseInt(typeSelect.value, 10),
@@ -268,15 +239,6 @@
             customerLastName: customerLastName.value.trim(),
             customerUserId: customerUserId.value ? parseInt(customerUserId.value, 10) : null
         };
-
-        if (svc?.session > 0) {
-            payload.sessionsCount = parseInt(sessionsCountInput.value, 10) || svc.session;
-            payload.enrollmentStartDate = enrollmentStartHidden.value || enrollmentStartDisplay.value
-                || paidDateHidden.value || paidDateDisplay.value;
-        } else if (svc?.durationDays > 0) {
-            payload.enrollmentStartDate = enrollmentStartHidden.value || enrollmentStartDisplay.value
-                || paidDateHidden.value || paidDateDisplay.value;
-        }
 
         try {
             const result = await PoolApi.post(urls.create, payload);

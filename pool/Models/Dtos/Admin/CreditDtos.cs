@@ -33,6 +33,7 @@ public class CreditCreateDto
     public string? CustomerFirstName { get; set; }
     public string? CustomerLastName { get; set; }
     public string? EnrollmentStartDate { get; set; }
+    /// <summary>دیگر استفاده نمی‌شود؛ جلسات از بازه و روزهای پکیج ساخته می‌شوند.</summary>
     public int? SessionsCount { get; set; }
 }
 

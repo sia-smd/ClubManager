@@ -12,6 +12,50 @@
     let selectedClassId = null;
     let selectedClassName = "";
 
+    function formatTimeRange(start, end) {
+        const trim = (t) => {
+            let v = (t || "").trim();
+            if (!v) return "";
+            v = v.replace(/^0(\d)/, "$1");
+            return v;
+        };
+        const s = trim(start);
+        const e = trim(end);
+        if (!s) return "—";
+        return e ? `${s} – ${e}` : s;
+    }
+
+    function renderClassCard(c) {
+        const open = !!c.isAttendanceOpen;
+        const selected = selectedClassId === c.classScheduleId;
+        const statusLabel = open ? "ثبت حضور فعال" : "خارج از زمان";
+        const statusClass = open ? "is-open" : "is-closed";
+        const teachers = (c.teachers || "").trim() || "بدون استاد";
+        const days = (c.daysLabel || "").trim() || "بدون برنامه";
+
+        return `
+            <button type="button"
+                class="attendance-class-card ${selected ? "is-selected" : ""} ${statusClass}"
+                data-id="${c.classScheduleId}"
+                data-name="${PoolApi.escapeHtml(c.serviceName)}"
+                data-open="${open}">
+                <div class="attendance-class-card-top">
+                    <div class="attendance-class-title">${PoolApi.escapeHtml(c.serviceName)}</div>
+                    <span class="attendance-class-badge ${statusClass}">${statusLabel}</span>
+                </div>
+                <div class="attendance-class-time">
+                    <i class="bi bi-clock"></i>
+                    <span>${formatTimeRange(c.startTime, c.endTime)}</span>
+                </div>
+                <div class="attendance-class-meta">
+                    <span><i class="bi bi-calendar-week"></i> ${PoolApi.escapeHtml(days)}</span>
+                    <span><i class="bi bi-person-workspace"></i> ${PoolApi.escapeHtml(teachers)}</span>
+                    <span><i class="bi bi-people"></i> ${c.enrolledCount} شاگرد</span>
+                </div>
+                ${c.statusMessage ? `<div class="attendance-class-note ${statusClass}">${PoolApi.escapeHtml(c.statusMessage)}</div>` : ""}
+            </button>`;
+    }
+
     async function loadClasses() {
         classList.innerHTML = '<div class="text-muted small py-3 text-center">در حال بارگذاری...</div>';
         try {
@@ -22,19 +66,17 @@
             }
             const items = result.data || [];
             if (!items.length) {
-                classList.innerHTML = '<div class="text-muted small py-3">امروز کلاسی برنامه‌ریزی نشده است</div>';
+                classList.innerHTML = `
+                    <div class="attendance-empty is-compact">
+                        <i class="bi bi-calendar-x"></i>
+                        <p>امروز کلاسی برنامه‌ریزی نشده است</p>
+                    </div>`;
                 return;
             }
-            classList.innerHTML = items.map((c) => `
-                <button type="button" class="list-group-item list-group-item-action class-item mb-2 border rounded ${selectedClassId === c.classScheduleId ? "active" : ""} ${c.isAttendanceOpen ? "" : "opacity-75"}"
-                    data-id="${c.classScheduleId}" data-name="${PoolApi.escapeHtml(c.serviceName)}" data-open="${c.isAttendanceOpen}">
-                    <div class="fw-semibold">${PoolApi.escapeHtml(c.serviceName)}</div>
-                    <div class="small text-muted">${PoolApi.escapeHtml(c.daysLabel || "")} · ${c.startTime} – ${c.endTime}</div>
-                    <div class="small">${PoolApi.escapeHtml(c.teachers || "بدون استاد")} · ${c.enrolledCount} شاگرد</div>
-                    <div class="small ${c.isAttendanceOpen ? "text-success" : "text-warning"}">${PoolApi.escapeHtml(c.statusMessage || "")}</div>
-                </button>`).join("");
 
-            classList.querySelectorAll(".class-item").forEach((btn) => {
+            classList.innerHTML = items.map(renderClassCard).join("");
+
+            classList.querySelectorAll(".attendance-class-card").forEach((btn) => {
                 btn.addEventListener("click", () => {
                     selectedClassId = parseInt(btn.getAttribute("data-id"), 10);
                     selectedClassName = btn.getAttribute("data-name") || "";
@@ -49,10 +91,14 @@
 
     async function loadStudents() {
         if (!selectedClassId) return;
-        const selectedBtn = classList.querySelector(`.class-item[data-id="${selectedClassId}"]`);
+        const selectedBtn = classList.querySelector(`.attendance-class-card[data-id="${selectedClassId}"]`);
         if (selectedBtn && selectedBtn.getAttribute("data-open") !== "true") {
             studentPanelTitle.textContent = `شاگردان: ${selectedClassName}`;
-            studentList.innerHTML = '<div class="text-warning small py-4 text-center">زمان ثبت حضور برای این کلاس هنوز باز نشده یا بسته شده است</div>';
+            studentList.innerHTML = `
+                <div class="attendance-empty">
+                    <i class="bi bi-hourglass-split"></i>
+                    <p>زمان ثبت حضور برای این کلاس باز نیست</p>
+                </div>`;
             return;
         }
         studentPanelTitle.textContent = `شاگردان: ${selectedClassName}`;
@@ -65,25 +111,35 @@
             }
             const rows = result.data || [];
             if (!rows.length) {
-                studentList.innerHTML = '<div class="text-muted small py-4 text-center">شاگرد فعالی یافت نشد</div>';
+                studentList.innerHTML = `
+                    <div class="attendance-empty">
+                        <i class="bi bi-person-x"></i>
+                        <p>شاگرد فعالی یافت نشد</p>
+                    </div>`;
                 return;
             }
             studentList.innerHTML = `
-                <div class="table-responsive">
-                    <table class="table table-hover admin-table mb-0">
+                <div class="pool-table-wrap">
+                    <table class="table table-hover admin-table mb-0 attendance-student-table">
                         <thead><tr>
-                            <th>#</th><th>نام</th><th>موبایل</th><th>جلسه</th><th>باقی</th><th></th>
+                            <th class="col-idx">#</th>
+                            <th class="col-name">شاگرد</th>
+                            <th class="col-session">جلسه</th>
+                            <th class="col-left">باقی</th>
+                            <th class="col-action"></th>
                         </tr></thead>
                         <tbody>${rows.map((s, i) => `
-                            <tr class="${s.isAttendedToday ? "table-success" : ""}">
-                                <td>${i + 1}</td>
-                                <td>${PoolApi.escapeHtml(s.fullName)}</td>
-                                <td dir="ltr">${PoolApi.escapeHtml(s.mobile || "—")}</td>
-                                <td>${s.todaySessionNumber ?? "—"}</td>
-                                <td>${s.sessionsLeft}</td>
-                                <td class="text-end">
+                            <tr class="${s.isAttendedToday ? "is-present" : ""}">
+                                <td class="col-idx">${i + 1}</td>
+                                <td class="col-name">
+                                    <div class="fw-semibold">${PoolApi.escapeHtml(s.fullName)}</div>
+                                    <div class="small text-muted" dir="ltr">${PoolApi.escapeHtml(s.mobile || "—")}</div>
+                                </td>
+                                <td class="col-session">${s.todaySessionNumber ?? "—"}</td>
+                                <td class="col-left">${s.sessionsLeft}</td>
+                                <td class="col-action">
                                     ${s.isAttendedToday
-                                        ? '<span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> حاضر شده</span>'
+                                        ? '<span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> حاضر</span>'
                                         : PoolApi.actionIconButton(
                                             "bi-clipboard-check",
                                             "ثبت حضور",

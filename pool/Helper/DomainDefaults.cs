@@ -22,8 +22,8 @@ public static class SessionScheduleDefaults
     /// <summary>فاصله روزها وقتی روز کلاس تعریف نشده (هر جلسه یک هفته بعد).</summary>
     public const int DaysBetweenSessionsWithoutSchedule = 7;
 
-    /// <summary>سقف پیمایش روز برای پیدا کردن تاریخ جلسات.</summary>
-    public const int MaxDateScanDays = 400;
+    /// <summary>سقف پیمایش روز برای پیدا کردن تاریخ جلسات در بازه پکیج.</summary>
+    public const int MaxDateScanDays = 800;
 }
 
 public static class UnitDefaults

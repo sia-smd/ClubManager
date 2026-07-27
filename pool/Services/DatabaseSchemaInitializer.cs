@@ -244,6 +244,56 @@ public static class DatabaseSchemaInitializer
             IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.CompanyServices') AND name = 'ChatGroupId')
                 ALTER TABLE dbo.CompanyServices ADD ChatGroupId NVARCHAR(36) NULL;
             """),
+        ("CompanyServices.DurationDays.Backfill30", """
+            IF OBJECT_ID(N'dbo.CompanyServices', N'U') IS NOT NULL
+               AND EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.CompanyServices') AND name = 'DurationDays')
+                UPDATE dbo.CompanyServices
+                SET DurationDays = 30
+                WHERE DurationDays IS NULL OR DurationDays <= 0;
+            """),
+        ("CompanyServices.StartDate.Add", """
+            IF OBJECT_ID(N'dbo.CompanyServices', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.CompanyServices') AND name = 'StartDate')
+                ALTER TABLE dbo.CompanyServices ADD StartDate DATE NULL;
+            """),
+        ("CompanyServices.EndDate.Add", """
+            IF OBJECT_ID(N'dbo.CompanyServices', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.CompanyServices') AND name = 'EndDate')
+                ALTER TABLE dbo.CompanyServices ADD EndDate DATE NULL;
+            """),
+        ("CompanyServices.StartEnd.Backfill", """
+            IF OBJECT_ID(N'dbo.CompanyServices', N'U') IS NOT NULL
+               AND EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.CompanyServices') AND name = 'StartDate')
+               AND EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.CompanyServices') AND name = 'EndDate')
+            BEGIN
+                UPDATE cs
+                SET
+                    cs.StartDate = anchor.StartDate,
+                    cs.EndDate = DATEADD(
+                        day,
+                        ISNULL(NULLIF(cs.DurationDays, 0), 30),
+                        anchor.StartDate)
+                FROM dbo.CompanyServices cs
+                CROSS APPLY (
+                    SELECT COALESCE(
+                        (
+                            SELECT MIN(CAST(ucs.StartDate AS DATE))
+                            FROM dbo.UserCompanyServices ucs
+                            WHERE ucs.CompanyServiceId = cs.Id
+                              AND ucs.StartDate > '19000101'
+                        ),
+                        CAST(cs.CreatedAt AS DATE),
+                        DATEADD(day, -(ABS(CHECKSUM(cs.Id)) % 28), CAST(GETDATE() AS DATE))
+                    ) AS StartDate
+                ) anchor
+                WHERE cs.StartDate IS NULL OR cs.EndDate IS NULL;
+
+                UPDATE dbo.CompanyServices
+                SET EndDate = DATEADD(day, ISNULL(NULLIF(DurationDays, 0), 30), StartDate)
+                WHERE StartDate IS NOT NULL
+                  AND (EndDate IS NULL OR EndDate < StartDate);
+            END
+            """),
         ("Users.ChatUserId", """
             IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Users') AND name = 'ChatUserId')
                 ALTER TABLE dbo.Users ADD ChatUserId NVARCHAR(36) NULL;

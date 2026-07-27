@@ -136,6 +136,9 @@ public partial class PoolManagerContext : DbContext
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.DurationDays).HasDefaultValue(30);
+            entity.Property(e => e.StartDate).HasColumnType("date");
+            entity.Property(e => e.EndDate).HasColumnType("date");
 
             entity.HasOne(d => d.Company).WithMany(p => p.CompanyServices)
                 .OnDelete(DeleteBehavior.ClientSetNull)

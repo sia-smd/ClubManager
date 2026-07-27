@@ -25,6 +25,11 @@
     const btnAdd = document.getElementById("btnAdd");
     const sessionInput = document.getElementById("session");
     const priceInput = document.getElementById("price");
+    const durationDaysInput = document.getElementById("durationDays");
+    const packageStartDisplay = document.getElementById("packageStartDisplay");
+    const packageStartHidden = document.getElementById("packageStartDate");
+    const packageEndDisplay = document.getElementById("packageEndDisplay");
+    const packageEndHidden = document.getElementById("packageEndDate");
     const classScheduleSection = document.getElementById("classScheduleSection");
     const daysOfWeekBox = document.getElementById("daysOfWeekBox");
     const newTeacherSelect = document.getElementById("newTeacherUserId");
@@ -47,6 +52,7 @@
     let isEditMode = false;
     let currentCompanyServiceId = 0;
     let datePickerReady = false;
+    let packageDatePickersReady = false;
     let removeDatePickerReady = false;
     let pendingRemove = null;
     let allPackages = [];
@@ -63,6 +69,53 @@
         const d = new Date();
         const pad = (n) => String(n).padStart(2, "0");
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function addDaysIso(iso, days) {
+        const d = new Date(`${iso}T00:00:00`);
+        if (Number.isNaN(d.getTime())) return iso;
+        d.setDate(d.getDate() + days);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function initPackageDatePickers() {
+        if (packageDatePickersReady || typeof mds === "undefined" || !mds.MdsPersianDateTimePicker) return;
+        if (!packageStartDisplay || !packageEndDisplay) return;
+        try {
+            new mds.MdsPersianDateTimePicker(packageStartDisplay, {
+                targetTextSelector: "#packageStartDisplay",
+                targetDateSelector: "#packageStartDate",
+                selectedDate: new Date(),
+                textFormat: "yyyy/MM/dd",
+                dateFormat: "yyyy/MM/dd",
+                persianNumber: true
+            });
+            new mds.MdsPersianDateTimePicker(packageEndDisplay, {
+                targetTextSelector: "#packageEndDisplay",
+                targetDateSelector: "#packageEndDate",
+                selectedDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+                textFormat: "yyyy/MM/dd",
+                dateFormat: "yyyy/MM/dd",
+                persianNumber: true
+            });
+            packageDatePickersReady = true;
+        } catch (err) {
+            console.warn("package datepicker init failed", err);
+        }
+    }
+
+    function setPackageDates(startIso, endIso) {
+        initPackageDatePickers();
+        const start = startIso || todayIso();
+        const end = endIso || addDaysIso(start, 30);
+        if (packageStartHidden) packageStartHidden.value = start;
+        if (packageEndHidden) packageEndHidden.value = end;
+    }
+
+    function resolvePackageDate(hiddenEl, displayEl) {
+        const raw = hiddenEl?.value || displayEl?.value || "";
+        return normalizeDigits(raw.trim());
     }
 
     function normalizeDigits(str) {
@@ -241,7 +294,7 @@
         }
 
         teachersTableWrap.innerHTML = `
-            <div class="table-responsive">
+            <div class="pool-table-wrap">
                 <table class="table table-sm table-hover mb-0 teacher-history-table">
                     <thead>
                         <tr>
@@ -340,6 +393,9 @@
 
     async function ensureScheduleSaved() {
         if (!currentCompanyServiceId) return false;
+        const current = allPackages.find((p) => p.id === currentCompanyServiceId);
+        if (current?.isStructureLocked) return true;
+
         const days = getSelectedDays();
         if (!days.length) {
             showTeacherAlert("ابتدا حداقل یک روز برگزاری کلاس را انتخاب کنید");
@@ -455,8 +511,11 @@
             price: item.price ?? item.Price ?? 0,
             session: item.session ?? item.Session,
             durationDays: item.durationDays ?? item.DurationDays,
+            startDate: item.startDate ?? item.StartDate ?? "",
+            endDate: item.endDate ?? item.EndDate ?? "",
             description: item.description ?? item.Description ?? "",
-            isActive: item.isActive ?? item.IsActive
+            isActive: item.isActive ?? item.IsActive,
+            isStructureLocked: !!(item.isStructureLocked ?? item.IsStructureLocked)
         };
     }
 
@@ -468,6 +527,16 @@
             PoolTable.col.money("price", "قیمت"),
             PoolTable.col.text("session", "جلسه"),
             PoolTable.col.text("durationDays", "مدت (روز)"),
+            {
+                key: "period",
+                title: "بازه",
+                render: (r) => {
+                    const a = PoolApi.formatDate(r.startDate);
+                    const b = PoolApi.formatDate(r.endDate);
+                    if (!a && !b) return "—";
+                    return `${a || "—"} تا ${b || "—"}`;
+                }
+            },
             PoolTable.col.status("isActive"),
             PoolTable.col.edit()
         ],
@@ -495,6 +564,35 @@
         }
     }
 
+    function setStructureLock(locked) {
+        const disable = !!locked;
+        const ids = [
+            "session", "durationDays", "description", "isActive",
+            "classStartTime", "classEndTime",
+            "packageStartDisplay", "packageEndDisplay"
+        ];
+        ids.forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = disable;
+        });
+        document.querySelectorAll(".day-check").forEach((el) => {
+            el.disabled = disable;
+        });
+        let hint = document.getElementById("structureLockHint");
+        if (disable) {
+            if (!hint) {
+                hint = document.createElement("div");
+                hint.id = "structureLockHint";
+                hint.className = "alert alert-warning py-2 small mb-3";
+                form?.querySelector(".modal-body")?.prepend(hint);
+            }
+            hint.textContent = "این پکیج خریدار دارد؛ فقط نام و قیمت قابل ویرایش است.";
+            hint.classList.remove("d-none");
+        } else if (hint) {
+            hint.classList.add("d-none");
+        }
+    }
+
     async function openModal(mode, item) {
         PoolApi.hideAlert(formAlert);
         isEditMode = mode === "edit";
@@ -504,14 +602,19 @@
         document.getElementById("serviceName").value = item?.serviceName || "";
         document.getElementById("price").value = item?.price ? PoolApi.formatMoney(item.price, { forInput: true }) : "";
         sessionInput.value = item?.session ?? "";
-        document.getElementById("durationDays").value = item?.durationDays ?? "";
+        durationDaysInput.value = item?.durationDays ?? 30;
         document.getElementById("description").value = item?.description || "";
         document.getElementById("isActive").checked = item?.isActive !== false;
         setSelectedDays([]);
         resetTeachers();
         document.getElementById("classStartTime").value = "08:00";
         document.getElementById("classEndTime").value = "09:30";
+        setPackageDates(
+            item?.startDate || todayIso(),
+            item?.endDate || addDaysIso(item?.startDate || todayIso(), Number(item?.durationDays) || 30)
+        );
         toggleScheduleSection();
+        setStructureLock(isEditMode && item?.isStructureLocked);
 
         if (isEditMode && item?.id && parseInt(sessionInput.value, 10) > 0) {
             try {
@@ -528,6 +631,8 @@
             } catch {
                 await loadTeachers(item.id);
             }
+            // بعد از لود برنامه، قفل روزها را دوباره اعمال کن
+            setStructureLock(!!item?.isStructureLocked);
         }
 
         modal?.show();
@@ -546,15 +651,62 @@
         const btn = document.getElementById("btnSave");
         btn.disabled = true;
         const isEdit = parseInt(recordId.value, 10) > 0;
+        const current = isEdit ? allPackages.find((p) => p.id === parseInt(recordId.value, 10)) : null;
+        const locked = !!(current?.isStructureLocked);
+
+        if (locked) {
+            const payload = {
+                id: parseInt(recordId.value, 10),
+                serviceName: document.getElementById("serviceName").value.trim(),
+                price: PoolApi.parseMoney(document.getElementById("price").value),
+                session: current.session ?? null,
+                durationDays: current.durationDays ?? 30,
+                startDate: current.startDate,
+                endDate: current.endDate,
+                description: current.description || null,
+                isActive: current.isActive !== false
+            };
+            try {
+                const result = await PoolApi.post(urls.update, payload);
+                if (PoolApi.isSuccess(result)) {
+                    modal?.hide();
+                    await loadTable();
+                    return;
+                }
+                PoolApi.showAlert(formAlert, PoolApi.getMessage(result, "خطا در ذخیره"));
+            } catch {
+                PoolApi.showAlert(formAlert, "خطا در ارتباط با سرور");
+            } finally {
+                btn.disabled = false;
+            }
+            return;
+        }
+
         const sessionVal = sessionInput.value;
-        const daysVal = document.getElementById("durationDays").value;
+        const daysVal = durationDaysInput.value;
         const sessionNum = sessionVal ? parseInt(sessionVal, 10) : null;
+        const durationDays = daysVal ? parseInt(daysVal, 10) : 0;
+        const startDate = resolvePackageDate(packageStartHidden, packageStartDisplay);
+        const endDate = resolvePackageDate(packageEndHidden, packageEndDisplay);
+
+        if (!durationDays || durationDays <= 0) {
+            PoolApi.showAlert(formAlert, "تعداد روز استفاده الزامی است");
+            btn.disabled = false;
+            return;
+        }
+        if (!startDate || !endDate) {
+            PoolApi.showAlert(formAlert, "تاریخ شروع و پایان الزامی است");
+            btn.disabled = false;
+            return;
+        }
 
         const payload = {
             serviceName: document.getElementById("serviceName").value.trim(),
             price: PoolApi.parseMoney(document.getElementById("price").value),
             session: sessionNum,
-            durationDays: daysVal ? parseInt(daysVal, 10) : null,
+            durationDays,
+            startDate,
+            endDate,
             description: document.getElementById("description").value.trim() || null,
             isActive: document.getElementById("isActive").checked
         };

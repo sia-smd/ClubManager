@@ -8,8 +8,12 @@ public class CompanyServiceDto
     public int Price { get; set; }
     public int? Session { get; set; }
     public int? DurationDays { get; set; }
+    public string? StartDate { get; set; }
+    public string? EndDate { get; set; }
     public string? Description { get; set; }
     public bool IsActive { get; set; }
+    /// <summary>اگر حداقل یک نفر خریده و برنامه کلاس دارد، فقط نام و قیمت قابل ویرایش است.</summary>
+    public bool IsStructureLocked { get; set; }
 }
 
 public class CompanyServiceCreateDto
@@ -18,6 +22,8 @@ public class CompanyServiceCreateDto
     public int Price { get; set; }
     public int? Session { get; set; }
     public int? DurationDays { get; set; }
+    public string? StartDate { get; set; }
+    public string? EndDate { get; set; }
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
     public List<int>? DaysOfWeek { get; set; }

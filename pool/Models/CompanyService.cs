@@ -22,6 +22,10 @@ public partial class CompanyService
 
     public int? DurationDays { get; set; }
 
+    public DateOnly StartDate { get; set; }
+
+    public DateOnly EndDate { get; set; }
+
     [StringLength(500)]
     public string? Description { get; set; }
 

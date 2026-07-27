@@ -275,28 +275,16 @@ public class CreditService
 
         var paidDate = ParsePaidDate(dto.PaidDate);
         var maxSessions = service.Session ?? 0;
-        var sessionCount = dto.SessionsCount ?? maxSessions;
-        var enrollmentStart = string.IsNullOrWhiteSpace(dto.EnrollmentStartDate)
-            ? paidDate
-            : ParsePaidDate(dto.EnrollmentStartDate);
-
         var durationDays = service.DurationDays ?? 0;
-        var isOpenAccess = maxSessions <= 0 && durationDays > 0;
+        var isSessionPackage = maxSessions > 0;
+        var isOpenAccess = !isSessionPackage && durationDays > 0;
+        var packageStart = service.StartDate;
+        var packageEnd = service.EndDate;
 
-        if (maxSessions > 0)
+        if (isSessionPackage || isOpenAccess)
         {
-            if (sessionCount <= 0)
-                throw new InvalidOperationException("تعداد جلسات باید بزرگ‌تر از صفر باشد");
-            if (sessionCount > maxSessions)
-                throw new InvalidOperationException($"حداکثر {maxSessions} جلسه برای این پکیج مجاز است");
-        }
-        else if (!isOpenAccess)
-        {
-            sessionCount = 0;
-        }
-        else
-        {
-            sessionCount = 0;
+            if (packageEnd < packageStart || packageStart == default)
+                throw new InvalidOperationException("تاریخ شروع و پایان پکیج نامعتبر است؛ ابتدا پکیج را ویرایش کنید");
         }
 
         var createdIds = new List<long>();
@@ -308,36 +296,16 @@ public class CreditService
             for (var i = 0; i < dto.Quantity; i++)
             {
                 UserCompanyService? enrollment = null;
-                if (sessionCount > 0)
+                if (isSessionPackage)
                 {
-                    var startDate = enrollmentStart;
-                    var lastSessionDate = enrollmentStart;
-                    var schedule = await _db.ClassSchedules
-                        .Include(s => s.Days)
-                        .AsNoTracking()
-                        .FirstOrDefaultAsync(s => s.CompanyServiceId == service.Id);
-                    if (schedule?.Days.Count > 0)
-                    {
-                        var dates = SessionScheduleHelper.BuildSessionDates(
-                            startDate,
-                            sessionCount,
-                            schedule.Days.Select(d => (DayOfWeek)d.DayOfWeek).ToList());
-                        if (dates.Count > 0)
-                            lastSessionDate = dates[^1];
-                    }
-
-                    var endDate = service.DurationDays > 0
-                        ? startDate.AddDays(service.DurationDays.Value)
-                        : lastSessionDate.AddDays(EnrollmentDefaults.SessionEndPadDays);
-
                     enrollment = new UserCompanyService
                     {
                         UserId = customerId,
                         CompanyServiceId = service.Id,
-                        SessionsBuy = sessionCount,
-                        SessionsLeft = sessionCount,
-                        StartDate = startDate.ToDateTime(TimeOnly.MinValue),
-                        EndDate = endDate.ToDateTime(TimeOnly.MaxValue),
+                        SessionsBuy = 0,
+                        SessionsLeft = 0,
+                        StartDate = packageStart.ToDateTime(TimeOnly.MinValue),
+                        EndDate = packageEnd.ToDateTime(TimeOnly.MaxValue),
                         Price = originalUnit,
                         Discount = (int)discountPerRecord,
                         FinalPrice = saleUnit,
@@ -349,24 +317,25 @@ public class CreditService
                     _db.UserCompanyServices.Add(enrollment);
                     await _db.SaveChangesAsync();
 
-                    enrolledForChat.Add((service.Id, customerId));
+                    var sessionCount = await _userSessionService.GenerateSessionsInPackageRangeAsync(
+                        enrollment.Id, service.Id, packageStart, packageEnd);
 
-                    await _userSessionService.GenerateSessionsAsync(
-                        enrollment.Id, sessionCount, service.Id, enrollmentStart);
+                    enrollment.SessionsBuy = sessionCount;
+                    enrollment.SessionsLeft = sessionCount;
+                    await _db.SaveChangesAsync();
+
+                    enrolledForChat.Add((service.Id, customerId));
                 }
                 else if (isOpenAccess)
                 {
-                    var startDate = enrollmentStart;
-                    var endDate = startDate.AddDays(durationDays);
-
                     enrollment = new UserCompanyService
                     {
                         UserId = customerId,
                         CompanyServiceId = service.Id,
                         SessionsBuy = 0,
                         SessionsLeft = 0,
-                        StartDate = startDate.ToDateTime(TimeOnly.MinValue),
-                        EndDate = endDate.ToDateTime(TimeOnly.MaxValue),
+                        StartDate = packageStart.ToDateTime(TimeOnly.MinValue),
+                        EndDate = packageEnd.ToDateTime(TimeOnly.MaxValue),
                         Price = originalUnit,
                         Discount = (int)discountPerRecord,
                         FinalPrice = saleUnit,

@@ -109,6 +109,7 @@ public class CompanyServiceController : BaseController
                 return ApiFailedResult<ClassScheduleDto>.Create("اطلاعات نامعتبر است");
 
             var companyId = this.RequireCompanyId();
+            await _service.EnsureScheduleEditableAsync(dto.CompanyServiceId, companyId);
             var saved = await _scheduleService.SaveAsync(dto, companyId);
             return ApiSuccessResult<ClassScheduleDto>.Create(saved, title: "موفق", message: "برنامه کلاس ذخیره شد");
         });

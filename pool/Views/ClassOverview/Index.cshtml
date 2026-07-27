@@ -2,7 +2,7 @@
     ViewData["Title"] = "کلاس‌ها و شاگردان";
 }
 
-<div class="class-overview-page">
+<div class="class-overview-page co-page">
     <div class="class-overview-mobile-bar d-lg-none" id="classMobileBar">
         <label class="class-overview-mobile-label" for="classMobileTrigger">
             <i class="bi bi-collection"></i>
@@ -34,9 +34,9 @@
         </div>
         <div class="col-lg-8 class-overview-main">
             <div class="admin-card p-3 p-md-3 class-overview-students-card">
-                <h2 class="h6 mb-3" id="studentPanelTitle">شاگردان</h2>
+                <h2 class="h6 mb-3 d-none d-lg-block" id="studentPanelTitle">شاگردان</h2>
                 <div id="classSummary" class="class-overview-summary d-none d-lg-flex"></div>
-                <div id="studentList">
+                <div id="studentList" class="co-student-list-host">
                     <div class="text-muted small py-4 text-center">در حال بارگذاری...</div>
                 </div>
             </div>
@@ -69,7 +69,7 @@
                         </div>
                     </div>
                     <h6 class="text-muted mb-2" id="sessionListTitle">لیست جلسات و حضور</h6>
-                    <div class="table-responsive">
+                    <div class="pool-table-wrap">
                         <table class="table table-sm table-hover admin-table mb-0">
                             <thead>
                                 <tr>
@@ -112,5 +112,5 @@
 
 @section Scripts {
     <script src="~/js/api-client.js" asp-append-version="true"></script>
-    <script src="~/js/class-overview.js" asp-append-version="true"></script>
+    <script src="~/js/class-overview.v4.js" asp-append-version="true"></script>
 }

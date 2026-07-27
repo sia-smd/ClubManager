@@ -2,21 +2,27 @@
     ViewData["Title"] = "حضور و غیاب";
 }
 
-<div class="container">
-    <div class="row g-3">
-        <div class="col-lg-4">
-            <div class="admin-card p-3">
-                <h2 class="h6 mb-3"><i class="bi bi-calendar-day"></i> کلاس‌های امروز</h2>
-                <div id="classList">
+<div class="attendance-page">
+    <div class="row g-3 attendance-layout">
+        <div class="col-lg-4 attendance-sidebar">
+            <div class="admin-card p-3 h-100">
+                <div class="attendance-panel-head">
+                    <h2 class="h6 mb-0"><i class="bi bi-calendar-day"></i> کلاس‌های امروز</h2>
+                    <span class="attendance-panel-hint">برای ثبت حضور یک کلاس را انتخاب کنید</span>
+                </div>
+                <div id="classList" class="attendance-class-list">
                     <div class="text-muted small py-3 text-center">در حال بارگذاری...</div>
                 </div>
             </div>
         </div>
-        <div class="col-lg-8">
-            <div class="admin-card p-3">
+        <div class="col-lg-8 attendance-main">
+            <div class="admin-card p-3 h-100">
                 <h2 class="h6 mb-3" id="studentPanelTitle">لیست شاگردان</h2>
                 <div id="studentList">
-                    <div class="text-muted small py-4 text-center">یک کلاس از سمت راست انتخاب کنید</div>
+                    <div class="attendance-empty">
+                        <i class="bi bi-people"></i>
+                        <p>یک کلاس از لیست امروز انتخاب کنید</p>
+                    </div>
                 </div>
             </div>
         </div>

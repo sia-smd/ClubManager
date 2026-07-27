@@ -587,7 +587,7 @@ public class ChatIntegrationService
         }
 
         var enrolledUserIds = await _db.UserCompanyServices
-            .Where(e => e.CompanyServiceId == package.Id && e.UserId != null && !EnrollmentStatus.IsRemoved(e.StatusId))
+            .Where(e => e.CompanyServiceId == package.Id && e.UserId != null && e.StatusId != EnrollmentStatus.Removed)
             .Select(e => e.UserId!.Value)
             .Distinct()
             .ToListAsync(ct);

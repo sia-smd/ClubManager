@@ -37,8 +37,13 @@ public class CompanyServiceService
                 Price = x.Price,
                 Session = x.Session,
                 DurationDays = x.DurationDays,
+                StartDate = x.StartDate.ToString("yyyy-MM-dd"),
+                EndDate = x.EndDate.ToString("yyyy-MM-dd"),
                 Description = x.Description,
-                IsActive = x.IsActive ?? false
+                IsActive = x.IsActive ?? false,
+                IsStructureLocked = x.UserCompanyServices.Any()
+                    && x.ClassSchedule != null
+                    && x.ClassSchedule.Days.Any()
             })
             .ToListAsync();
     }
@@ -59,7 +64,8 @@ public class CompanyServiceService
 
     public async Task<CompanyServiceDto> CreateAsync(CompanyServiceCreateDto dto, int companyId, int byUserId)
     {
-        ValidateSchedule(dto);
+        ValidatePackage(dto);
+        var (startDate, endDate, durationDays) = ResolveDates(dto);
 
         var entity = new CompanyService
         {
@@ -67,7 +73,9 @@ public class CompanyServiceService
             ServiceName = dto.ServiceName.Trim(),
             Price = dto.Price,
             Session = dto.Session,
-            DurationDays = dto.DurationDays,
+            DurationDays = durationDays,
+            StartDate = startDate,
+            EndDate = endDate,
             Description = dto.Description?.Trim(),
             IsActive = dto.IsActive,
             CreatedAt = DateTime.Now
@@ -84,16 +92,35 @@ public class CompanyServiceService
 
     public async Task<CompanyServiceDto> UpdateAsync(CompanyServiceUpdateDto dto, int companyId, int byUserId)
     {
-        ValidateSchedule(dto);
-
         var entity = await _db.CompanyServices
+            .Include(x => x.ClassSchedule)!.ThenInclude(s => s!.Days)
+            .Include(x => x.UserCompanyServices)
             .FirstOrDefaultAsync(x => x.Id == dto.Id && x.CompanyId == companyId)
             ?? throw new InvalidOperationException("پکیج یافت نشد");
 
+        var isLocked = IsStructureLocked(entity);
+
+        if (string.IsNullOrWhiteSpace(dto.ServiceName))
+            throw new InvalidOperationException("نام پکیج الزامی است");
+        if (dto.Price <= 0)
+            throw new InvalidOperationException("قیمت پکیج باید بزرگ‌تر از صفر باشد");
+
         entity.ServiceName = dto.ServiceName.Trim();
         entity.Price = dto.Price;
+
+        if (isLocked)
+        {
+            await _db.SaveChangesAsync();
+            return Map(entity, isLocked: true);
+        }
+
+        ValidatePackage(dto);
+        var (startDate, endDate, durationDays) = ResolveDates(dto);
+
         entity.Session = dto.Session;
-        entity.DurationDays = dto.DurationDays;
+        entity.DurationDays = durationDays;
+        entity.StartDate = startDate;
+        entity.EndDate = endDate;
         entity.Description = dto.Description?.Trim();
         entity.IsActive = dto.IsActive;
 
@@ -106,7 +133,19 @@ public class CompanyServiceService
             await _chat.OnPackageCreatedAsync(entity.Id, companyId, byUserId, teacherUserIds);
         }
 
-        return Map(entity);
+        return Map(entity, isLocked: false);
+    }
+
+    public async Task EnsureScheduleEditableAsync(int companyServiceId, int companyId)
+    {
+        var entity = await _db.CompanyServices
+            .Include(x => x.ClassSchedule)!.ThenInclude(s => s!.Days)
+            .Include(x => x.UserCompanyServices)
+            .FirstOrDefaultAsync(x => x.Id == companyServiceId && x.CompanyId == companyId)
+            ?? throw new InvalidOperationException("پکیج یافت نشد");
+
+        if (IsStructureLocked(entity))
+            throw new InvalidOperationException("این پکیج خریدار دارد؛ روزها و ساعت برگزاری قابل تغییر نیست");
     }
 
     public async Task DeleteAsync(int id, int companyId)
@@ -149,6 +188,38 @@ public class CompanyServiceService
         await _db.SaveChangesAsync();
     }
 
+    private static bool IsStructureLocked(CompanyService entity) =>
+        entity.UserCompanyServices.Count > 0
+        && entity.ClassSchedule?.Days.Count > 0;
+
+    private static void ValidatePackage(CompanyServiceCreateDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.ServiceName))
+            throw new InvalidOperationException("نام پکیج الزامی است");
+        if (dto.Price <= 0)
+            throw new InvalidOperationException("قیمت پکیج باید بزرگ‌تر از صفر باشد");
+        if ((dto.DurationDays ?? 0) <= 0)
+            throw new InvalidOperationException("تعداد روز استفاده الزامی است");
+        if (string.IsNullOrWhiteSpace(dto.StartDate) || string.IsNullOrWhiteSpace(dto.EndDate))
+            throw new InvalidOperationException("تاریخ شروع و پایان پکیج الزامی است");
+
+        ValidateSchedule(dto);
+    }
+
+    private static (DateOnly Start, DateOnly End, int DurationDays) ResolveDates(CompanyServiceCreateDto dto)
+    {
+        var start = DateParseHelper.ParseToDateOnly(dto.StartDate);
+        var end = DateParseHelper.ParseToDateOnly(dto.EndDate, start);
+        if (end < start)
+            throw new InvalidOperationException("تاریخ پایان باید بعد از تاریخ شروع باشد");
+
+        var durationDays = dto.DurationDays ?? 0;
+        if (durationDays <= 0)
+            durationDays = Math.Max(1, end.DayNumber - start.DayNumber);
+
+        return (start, end, durationDays);
+    }
+
     private static void ValidateSchedule(CompanyServiceCreateDto dto)
     {
         if ((dto.Session ?? 0) <= 0) return;
@@ -178,7 +249,7 @@ public class CompanyServiceService
         }
     }
 
-    private static CompanyServiceDto Map(CompanyService entity) => new()
+    private static CompanyServiceDto Map(CompanyService entity, bool? isLocked = null) => new()
     {
         Id = entity.Id,
         CompanyId = entity.CompanyId,
@@ -186,7 +257,10 @@ public class CompanyServiceService
         Price = entity.Price,
         Session = entity.Session,
         DurationDays = entity.DurationDays,
+        StartDate = entity.StartDate.ToString("yyyy-MM-dd"),
+        EndDate = entity.EndDate.ToString("yyyy-MM-dd"),
         Description = entity.Description,
-        IsActive = entity.IsActive ?? false
+        IsActive = entity.IsActive ?? false,
+        IsStructureLocked = isLocked ?? IsStructureLocked(entity)
     };
 }

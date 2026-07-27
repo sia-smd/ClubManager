@@ -22,6 +22,7 @@ public class ClassOverviewService
             .Include(s => s.ClassSchedule)!.ThenInclude(cs => cs.ClassTeachers).ThenInclude(t => t.User)
             .Include(s => s.UserCompanyServices)
             .Where(s => s.CompanyId == companyId
+                        && s.IsActive == true
                         && ((s.Session ?? 0) > 0 || (s.DurationDays ?? 0) > 0))
             .OrderBy(s => s.ServiceName)
             .ToListAsync();
