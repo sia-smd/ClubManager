@@ -59,20 +59,23 @@
 
     function classMobileOptionLine(c) {
         if (!c) return "";
+        return (c.serviceName || "").trim() || "بدون نام";
+    }
+
+    function classMobileOptionSub(c) {
+        if (!c) return "";
         if (c.isOpenAccess) {
-            return `${c.serviceName} · ${c.packageDurationDays} روز`;
+            return `عضویت ${c.packageDurationDays} روزه · ${money(c.packagePrice)} ریال`;
         }
         const days = compactDaysLabel(c.daysLabel);
         const time = formatTimeShort(c.startTime, c.endTime);
-        return `${days} ${time}`.trim();
+        const schedule = `${days} ${time}`.trim();
+        return schedule || `${c.packageSessions || 0} جلسه`;
     }
 
     function classMobileTriggerLine(c) {
         if (!c) return "";
-        if (c.isOpenAccess) {
-            return `${c.serviceName} · ${c.packageDurationDays} روز`;
-        }
-        return `${c.serviceName} · ${classMobileOptionLine(c)}`;
+        return classMobileOptionLine(c);
     }
 
     function updateMobileTriggerText() {
@@ -125,7 +128,9 @@
 
     function renderMobileHint() {
         if (!classMobileHint) return;
-        classMobileHint.textContent = classMobileHintText(selectedClassMeta);
+        const text = classMobileHintText(selectedClassMeta);
+        classMobileHint.textContent = text;
+        classMobileHint.style.display = text ? "" : "none";
     }
 
     function renderClassCard(c) {
@@ -206,12 +211,14 @@
 
         classMobileMenu.innerHTML = allClasses.map((c) => {
             const isActive = c.companyServiceId === selectedServiceId;
+            const sub = classMobileOptionSub(c);
             return `
                 <button type="button"
                     class="class-overview-mobile-option ${isActive ? "active" : ""}"
                     data-id="${c.companyServiceId}"
-                    title="${PoolApi.escapeHtml(classMobileTriggerLine(c))}">
+                    title="${PoolApi.escapeHtml(classMobileOptionLine(c))}">
                     <span class="class-overview-mobile-option-line">${PoolApi.escapeHtml(classMobileOptionLine(c))}</span>
+                    ${sub ? `<span class="class-overview-mobile-option-sub">${PoolApi.escapeHtml(sub)}</span>` : ""}
                 </button>`;
         }).join("");
 

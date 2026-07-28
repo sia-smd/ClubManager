@@ -13,6 +13,7 @@
                     id="classMobileTrigger"
                     class="class-overview-mobile-trigger dropdown-toggle"
                     data-bs-toggle="dropdown"
+                    data-bs-display="static"
                     aria-expanded="false">
                 <span class="class-overview-mobile-trigger-text">
                     <span id="classMobileSelectedLabel" class="class-overview-mobile-trigger-line">در حال بارگذاری...</span>
@@ -20,7 +21,7 @@
             </button>
             <div class="dropdown-menu class-overview-mobile-menu w-100" id="classMobileMenu"></div>
         </div>
-        <div id="classMobileHint" class="class-overview-mobile-hint d-none"></div>
+        <div id="classMobileHint" class="class-overview-mobile-hint"></div>
     </div>
 
     <div class="row g-3 class-overview-layout">
@@ -112,5 +113,5 @@
 
 @section Scripts {
     <script src="~/js/api-client.js" asp-append-version="true"></script>
-    <script src="~/js/class-overview.v4.js" asp-append-version="true"></script>
+    <script src="~/js/class-overview.v5.js" asp-append-version="true"></script>
 }
