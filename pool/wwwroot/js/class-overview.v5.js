@@ -7,6 +7,8 @@
     };
 
     const classList = document.getElementById("classList");
+    const classSidebarSearch = document.getElementById("classSidebarSearch");
+    const classSidebarCount = document.getElementById("classSidebarCount");
     const classMobileTrigger = document.getElementById("classMobileTrigger");
     const classMobileSelectedLabel = document.getElementById("classMobileSelectedLabel");
     const classMobileMenu = document.getElementById("classMobileMenu");
@@ -26,6 +28,7 @@
     let selectedClassName = "";
     let selectedClassMeta = null;
     let pendingRemoveStudent = null;
+    let classSearchQuery = "";
 
     function money(v) {
         return PoolApi.formatMoney(v || 0, { showZero: true });
@@ -186,17 +189,59 @@
             </button>`;
     }
 
+    function getFilteredClasses() {
+        const q = (classSearchQuery || "").trim().toLowerCase();
+        if (!q) return allClasses.slice();
+        return allClasses.filter((c) => {
+            const name = (c.serviceName || "").toLowerCase();
+            const days = (c.daysLabel || "").toLowerCase();
+            const teachers = (c.teachers || "").toLowerCase();
+            return name.includes(q) || days.includes(q) || teachers.includes(q);
+        });
+    }
+
+    function updateSidebarCount(visibleCount) {
+        if (!classSidebarCount) return;
+        const total = allClasses.length;
+        if (!total) {
+            classSidebarCount.textContent = "";
+            return;
+        }
+        classSidebarCount.textContent = visibleCount === total
+            ? `${total} مورد`
+            : `${visibleCount} از ${total}`;
+    }
+
     function renderDesktopClassList() {
         if (!classList) return;
         if (!allClasses.length) {
             classList.innerHTML = '<div class="text-muted small py-3">کلاس یا عضویت باشگاهی تعریف نشده است</div>';
+            updateSidebarCount(0);
             return;
         }
-        classList.innerHTML = `<div class="class-overview-list">${allClasses.map(renderClassCard).join("")}</div>`;
+
+        const rows = getFilteredClasses();
+        updateSidebarCount(rows.length);
+
+        if (!rows.length) {
+            classList.innerHTML = '<div class="text-muted small py-3 text-center">نتیجه‌ای پیدا نشد</div>';
+            return;
+        }
+
+        classList.innerHTML = `<div class="class-overview-list">${rows.map(renderClassCard).join("")}</div>`;
         classList.querySelectorAll(".class-overview-card").forEach((btn) => {
             btn.addEventListener("click", () => {
                 selectClass(parseInt(btn.getAttribute("data-id"), 10), false);
             });
+        });
+    }
+
+    function bindSidebarSearch() {
+        if (!classSidebarSearch || classSidebarSearch.dataset.bound === "1") return;
+        classSidebarSearch.dataset.bound = "1";
+        classSidebarSearch.addEventListener("input", () => {
+            classSearchQuery = classSidebarSearch.value || "";
+            renderDesktopClassList();
         });
     }
 
@@ -637,5 +682,6 @@
 
     btnConfirmRemoveStudent?.addEventListener("click", confirmRemoveStudent);
 
+    bindSidebarSearch();
     loadClasses();
 })();

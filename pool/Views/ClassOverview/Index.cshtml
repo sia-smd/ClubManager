@@ -26,9 +26,20 @@
 
     <div class="row g-3 class-overview-layout">
         <div class="col-lg-4 class-overview-sidebar d-none d-lg-block">
-            <div class="admin-card p-3 h-100">
-                <h2 class="h6 mb-3"><i class="bi bi-collection"></i> کلاس‌ها و عضویت‌ها</h2>
-                <div id="classList">
+            <div class="admin-card p-3 class-overview-sidebar-card">
+                <div class="class-overview-sidebar-head">
+                    <h2 class="h6 mb-0"><i class="bi bi-collection"></i> کلاس‌ها و عضویت‌ها</h2>
+                    <span class="class-overview-sidebar-count" id="classSidebarCount"></span>
+                </div>
+                <div class="class-overview-sidebar-search">
+                    <i class="bi bi-search"></i>
+                    <input type="search"
+                           id="classSidebarSearch"
+                           class="form-control form-control-sm"
+                           placeholder="جستجوی نام پکیج..."
+                           autocomplete="off" />
+                </div>
+                <div id="classList" class="class-overview-sidebar-list">
                     <div class="text-muted small py-3 text-center">در حال بارگذاری...</div>
                 </div>
             </div>
@@ -113,5 +124,5 @@
 
 @section Scripts {
     <script src="~/js/api-client.js" asp-append-version="true"></script>
-    <script src="~/js/class-overview.v5.js" asp-append-version="true"></script>
+    <script src="~/js/class-overview.v6.js" asp-append-version="true"></script>
 }
