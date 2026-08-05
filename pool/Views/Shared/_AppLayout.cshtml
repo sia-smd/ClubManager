@@ -11,6 +11,7 @@
     var isSuperAdmin = AdminClaims.IsSuperAdmin(User);
     var hasChat = SubscriptionAccessor.HasChat;
     var hasSms = SubscriptionAccessor.HasSms;
+    var hasBot = SubscriptionAccessor.HasBot;
     var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName.Trim()[0].ToString() : "؟";
 }
 <!DOCTYPE html>
@@ -22,7 +23,7 @@
     <link rel="stylesheet" href="~/font/IRANSansWeb/css/IRANSansWeb.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap-icons.css" />
-    <link rel="stylesheet" href="~/css/site.css?v=co8" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css?v=co9" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="app-body">
@@ -35,7 +36,7 @@
                 <span>مدیریت باشگاه</span>
             </div>
 
-            @await Html.PartialAsync("_SidebarNav", (controller, action, hasChat, hasSms))
+            @await Html.PartialAsync("_SidebarNav", (controller, action, hasChat, hasSms, hasBot))
 
             <div class="sidebar-user">
                 <div class="sidebar-user-avatar" aria-hidden="true">@initial</div>

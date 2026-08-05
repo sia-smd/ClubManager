@@ -6,6 +6,7 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/debtors.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/sms.css" asp-append-version="true" />
 }
 
 <div class="debtors-page" data-can-send-sms="@(canSendSms ? "1" : "0")">
@@ -47,13 +48,28 @@
         @if (canSendSms)
         {
             <section class="admin-card debtors-sms-card">
-                <h2 class="h6 mb-3"><i class="bi bi-send me-1"></i> ارسال پیامک به بدهکاران انتخاب‌شده</h2>
+                <h2 class="h6 mb-3"><i class="bi bi-megaphone me-1"></i> اطلاع‌رسانی به بدهکاران انتخاب‌شده</h2>
 
-                <div class="debtors-mode-grid" role="radiogroup" aria-label="نوع پیامک">
+                <div class="mb-3">
+                    <label class="form-label d-block mb-2">کانال‌های ارسال</label>
+                    <div class="sms-channel-grid" id="debtorsChannelGrid" role="group" aria-label="کانال‌های ارسال">
+                        <label class="sms-channel-card is-active">
+                            <input type="checkbox" id="debtorsChannelSms" checked />
+                            <span class="sms-channel-icon" aria-hidden="true"><i class="bi bi-phone"></i></span>
+                            <span class="sms-channel-text">
+                                <strong>پیامک</strong>
+                                <small>از اعتبار پیامک باشگاه</small>
+                            </span>
+                        </label>
+                        <div id="debtorsBotChannels" class="sms-bot-channels"></div>
+                    </div>
+                </div>
+
+                <div class="debtors-mode-grid" role="radiogroup" aria-label="نوع پیام">
                     <label class="debtors-mode-card is-active">
                         <input type="radio" name="debtorsSmsMode" value="default" checked />
                         <span class="debtors-mode-title">پیام پیش‌فرض بدهی</span>
-                        <span class="debtors-mode-desc">برای هر نفر متن جدا با نام، مبلغ بدهی و نام پکیج ساخته می‌شود.</span>
+                        <span class="debtors-mode-desc">برای هر نفر متن جدا با بدهی هر کلاس ساخته می‌شود.</span>
                     </label>
                     <label class="debtors-mode-card">
                         <input type="radio" name="debtorsSmsMode" value="custom" />
@@ -81,7 +97,7 @@
 
                 <div class="d-flex justify-content-end mt-3">
                     <button type="button" class="btn btn-primary" id="btnDebtorsSendSms" disabled>
-                        <i class="bi bi-send me-1"></i> ارسال پیامک
+                        <i class="bi bi-send me-1"></i> ارسال
                     </button>
                 </div>
             </section>
@@ -91,6 +107,7 @@
 
 @section Scripts {
     <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/notify-ui.js" asp-append-version="true"></script>
     <script src="~/js/pool-table.js" asp-append-version="true"></script>
     <script src="~/js/debtors.js" asp-append-version="true"></script>
 }

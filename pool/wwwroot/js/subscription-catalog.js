@@ -10,10 +10,10 @@
         setPackageActive: "/Subscription/SetPackageActive"
     };
 
-    const itemTypes = { 1: "عضویت", 2: "پیامک", 3: "چت" };
-    const itemTypeIcons = { 1: "bi-person-badge", 2: "bi-chat-dots", 3: "bi-chat-square-text" };
-    const qtyLabels = { 1: "تعداد واحد عضویت", 2: "تعداد پیامک", 3: "تعداد روز چت" };
-    const qtyShort = { 1: "واحد عضویت", 2: "پیامک", 3: "روز چت" };
+    const itemTypes = { 1: "عضویت", 2: "پیامک", 3: "چت", 4: "ربات" };
+    const itemTypeIcons = { 1: "bi-person-badge", 2: "bi-chat-dots", 3: "bi-chat-square-text", 4: "bi-robot" };
+    const qtyLabels = { 1: "تعداد واحد عضویت", 2: "تعداد پیامک", 3: "تعداد روز چت", 4: "تعداد فعال‌سازی" };
+    const qtyShort = { 1: "واحد عضویت", 2: "پیامک", 3: "روز چت", 4: "فعال‌سازی" };
     const discountNames = { 0: "بدون تخفیف", 1: "درصدی", 2: "مبلغی" };
 
     let basePricing = null;
@@ -37,6 +37,7 @@
         if (itemType === 1) return basePricing.membershipUnitPrice * qty;
         if (itemType === 2) return basePricing.smsUnitPrice * qty;
         if (itemType === 3) return basePricing.chatUnitPricePerDay * qty;
+        if (itemType === 4) return basePricing.botUnitPrice * qty;
         return 0;
     }
 
@@ -60,6 +61,7 @@
         document.getElementById("membershipUnitCredit").value = money(basePricing.membershipUnitCredit, { forInput: true });
         document.getElementById("smsUnitPrice").value = money(basePricing.smsUnitPrice, { forInput: true });
         document.getElementById("chatUnitPrice").value = money(basePricing.chatUnitPricePerDay, { forInput: true });
+        document.getElementById("botUnitPrice").value = money(basePricing.botUnitPrice ?? 0, { forInput: true });
         updateLineItemTypeSelect();
         renderPackageBasePricingHints();
     }
@@ -76,7 +78,8 @@
         const options = [
             { type: 1, label: "عضویت", price: basePricing.membershipUnitPrice, unit: "هر واحد" },
             { type: 2, label: "پیامک", price: basePricing.smsUnitPrice, unit: "هر پیامک" },
-            { type: 3, label: "چت", price: basePricing.chatUnitPricePerDay, unit: "هر روز" }
+            { type: 3, label: "چت", price: basePricing.chatUnitPricePerDay, unit: "هر روز" },
+            { type: 4, label: "ربات", price: basePricing.botUnitPrice ?? 0, unit: "هر فعال‌سازی" }
         ];
 
         select.innerHTML = options.map((o) =>
@@ -92,7 +95,8 @@
         const chips = [
             { type: 1, icon: "bi-person-badge", label: "عضویت", price: basePricing.membershipUnitPrice, credit: basePricing.membershipUnitCredit },
             { type: 2, icon: "bi-chat-dots", label: "پیامک", price: basePricing.smsUnitPrice },
-            { type: 3, icon: "bi-chat-square-text", label: "چت", price: basePricing.chatUnitPricePerDay }
+            { type: 3, icon: "bi-chat-square-text", label: "چت", price: basePricing.chatUnitPricePerDay },
+            { type: 4, icon: "bi-robot", label: "ربات", price: basePricing.botUnitPrice ?? 0 }
         ];
 
         host.innerHTML = chips.map((c) => `
@@ -431,7 +435,8 @@
             membershipUnitPrice: parseMoney(document.getElementById("membershipUnitPrice").value),
             membershipUnitCredit: parseMoney(document.getElementById("membershipUnitCredit").value),
             smsUnitPrice: parseMoney(document.getElementById("smsUnitPrice").value),
-            chatUnitPricePerDay: parseMoney(document.getElementById("chatUnitPrice").value)
+            chatUnitPricePerDay: parseMoney(document.getElementById("chatUnitPrice").value),
+            botUnitPrice: parseMoney(document.getElementById("botUnitPrice").value)
         });
         await loadBasePricing();
         updateLineItemTypeSelect();

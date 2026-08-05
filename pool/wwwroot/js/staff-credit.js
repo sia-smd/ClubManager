@@ -28,6 +28,7 @@
     let companyServicesMap = {};
     let customerFound = false;
     let lookupTimer;
+    let submitting = false;
 
     function setSalePriceValue(amount) {
         salePriceInput.value = amount > 0 ? PoolApi.formatMoney(amount, { forInput: true }) : "";
@@ -207,6 +208,7 @@
 
     form.addEventListener("submit", async function (e) {
         e.preventDefault();
+        if (submitting) return;
         PoolApi.hideAlert(formAlert);
 
         const mobile = customerMobile.value.trim();
@@ -220,6 +222,7 @@
         }
 
         const btn = document.getElementById("btnCreditSave");
+        submitting = true;
         btn.disabled = true;
 
         const discountVal = parseInt(discountSiteSelect.value, 10);
@@ -241,7 +244,9 @@
         };
 
         try {
-            const result = await PoolApi.post(urls.create, payload);
+            const result = await PoolApi.post(urls.create, payload, {
+                loading: "در حال ثبت درآمد..."
+            });
             if (PoolApi.isSuccess(result)) {
                 formAlert.textContent = PoolApi.getMessage(result, "تراکنش ثبت شد");
                 formAlert.classList.remove("d-none", "alert-danger");
@@ -259,6 +264,7 @@
         } catch {
             PoolApi.showAlert(formAlert, "خطا در ارتباط با سرور");
         } finally {
+            submitting = false;
             btn.disabled = false;
         }
     });

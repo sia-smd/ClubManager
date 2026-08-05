@@ -25,6 +25,7 @@
         const t = Number(type);
         if (t === 2) return { cls: "type-sms", icon: "bi-chat-left-text" };
         if (t === 3) return { cls: "type-chat", icon: "bi-chat-dots" };
+        if (t === 4) return { cls: "type-bot", icon: "bi-robot" };
         return { cls: "type-daily", icon: "bi-calendar-check" };
     }
 
@@ -37,6 +38,8 @@
             features.push(`${money(item.smsQuantity)} پیامک`);
         if (item.enablesChat || item.itemType === 3)
             features.push("فعال‌سازی چت");
+        if (item.enablesBot || item.itemType === 4)
+            features.push("فعال‌سازی ربات");
 
         return `
             <article class="sub-plan-card">
@@ -103,6 +106,7 @@
         setText("statBalance", money(data.membershipBalance));
         setText("statSms", money(smsBalance));
         setText("statChat", data.hasChat ? "فعال" : "غیرفعال");
+        setText("statBot", data.hasBot ? "فعال" : "غیرفعال");
         setText("statStatus", active ? "فعال" : "منقضی");
 
         const heroBadge = document.getElementById("heroStatusBadge");
@@ -227,9 +231,13 @@
         try {
             let result;
             if (itemId) {
-                result = await PoolApi.post(urls.purchaseItem, { catalogItemId: parseInt(itemId, 10) });
+                result = await PoolApi.post(urls.purchaseItem, { catalogItemId: parseInt(itemId, 10) }, {
+                    loading: "در حال ثبت خرید..."
+                });
             } else if (packageId) {
-                result = await PoolApi.post(urls.purchasePackage, { packageId: parseInt(packageId, 10) });
+                result = await PoolApi.post(urls.purchasePackage, { packageId: parseInt(packageId, 10) }, {
+                    loading: "در حال ثبت خرید..."
+                });
             }
             if (result) {
                 showAlert(PoolApi.getMessage(result, PoolApi.isSuccess(result) ? "خرید با موفقیت انجام شد" : "خطا"),

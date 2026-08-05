@@ -1,25 +1,95 @@
-window.PoolApi = (function () {
-    async function post(url, data) {
-        const res = await fetch(url, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            },
-            body: JSON.stringify({ type: "success", data: data ?? {} })
-        });
-        return await res.json();
+window.PoolLoader = (function () {
+    let depth = 0;
+    let el = null;
+    let textEl = null;
+
+    function ensure() {
+        if (el) return;
+        el = document.createElement("div");
+        el.id = "poolGlobalLoader";
+        el.className = "pool-loader";
+        el.setAttribute("aria-hidden", "true");
+        el.innerHTML = `
+            <div class="pool-loader-card" role="status" aria-live="polite">
+                <div class="pool-loader-spinner" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </div>
+                <div class="pool-loader-text" id="poolGlobalLoaderText">لطفاً صبر کنید...</div>
+                <div class="pool-loader-hint">در حال انجام عملیات</div>
+            </div>`;
+        document.body.appendChild(el);
+        textEl = el.querySelector("#poolGlobalLoaderText");
     }
 
-    async function postForm(url, formData) {
-        const res = await fetch(url, {
-            method: "POST",
-            headers: {
-                "Accept": "application/json"
-            },
-            body: formData
-        });
-        return await res.json();
+    function show(message) {
+        ensure();
+        depth++;
+        if (message && textEl) textEl.textContent = message;
+        else if (textEl && depth === 1) textEl.textContent = "لطفاً صبر کنید...";
+        el.classList.add("is-visible");
+        el.setAttribute("aria-hidden", "false");
+        document.body.classList.add("pool-loading");
+    }
+
+    function hide() {
+        if (depth > 0) depth--;
+        if (depth > 0) return;
+        depth = 0;
+        if (!el) return;
+        el.classList.remove("is-visible");
+        el.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("pool-loading");
+    }
+
+    function wrap(promiseOrFn, message) {
+        show(message);
+        const p = typeof promiseOrFn === "function" ? promiseOrFn() : promiseOrFn;
+        return Promise.resolve(p).finally(hide);
+    }
+
+    return { show, hide, wrap };
+})();
+
+window.PoolApi = (function () {
+    function resolveLoading(options) {
+        if (!options || options.loading == null || options.loading === false) return null;
+        if (options.loading === true) return "لطفاً صبر کنید...";
+        return String(options.loading);
+    }
+
+    async function post(url, data, options) {
+        const loadingMsg = resolveLoading(options);
+        if (loadingMsg) window.PoolLoader?.show(loadingMsg);
+        try {
+            const res = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                },
+                body: JSON.stringify({ type: "success", data: data ?? {} })
+            });
+            return await res.json();
+        } finally {
+            if (loadingMsg) window.PoolLoader?.hide();
+        }
+    }
+
+    async function postForm(url, formData, options) {
+        const loadingMsg = resolveLoading(options);
+        if (loadingMsg) window.PoolLoader?.show(loadingMsg);
+        try {
+            const res = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Accept": "application/json"
+                },
+                body: formData
+            });
+            return await res.json();
+        } finally {
+            if (loadingMsg) window.PoolLoader?.hide();
+        }
     }
 
     function isSuccess(result) {
@@ -27,7 +97,39 @@ window.PoolApi = (function () {
     }
 
     function getMessage(result, fallback) {
-        return (result && result.message) || fallback || "خطای نامشخص";
+        const raw = (result && result.message) || fallback || "خطایی رخ داده است. لطفاً دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.";
+        return sanitizeUserMessage(raw);
+    }
+
+    function sanitizeUserMessage(message) {
+        const msg = String(message || "").trim();
+        if (!msg) {
+            return "خطایی رخ داده است. لطفاً دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.";
+        }
+        const lower = msg.toLowerCase();
+        const technical =
+            lower.includes("localhost") ||
+            lower.includes("127.0.0.1") ||
+            lower.includes("connection") ||
+            lower.includes("refused") ||
+            lower.includes("timeout") ||
+            lower.includes("socket") ||
+            lower.includes("exception") ||
+            lower.includes("stack") ||
+            lower.includes("hresult") ||
+            lower.includes("sql") ||
+            lower.includes("socialbots") ||
+            lower.includes("appsettings") ||
+            lower.includes("system.") ||
+            msg.includes("://") ||
+            /at\s+[\w.<>]+/.test(msg);
+        if (technical) {
+            if (lower.includes("bot") || lower.includes("socialbots") || lower.includes("ربات")) {
+                return "خطایی در ارتباط با ربات رخ داده است. لطفاً با پشتیبانی تماس بگیرید.";
+            }
+            return "خطایی رخ داده است. لطفاً دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.";
+        }
+        return msg;
     }
 
     function showAlert(el, message) {
@@ -123,22 +225,131 @@ window.PoolApi = (function () {
 
     function formatDate(value) {
         if (!value) return "—";
-        const d = new Date(value);
-        if (isNaN(d.getTime())) return "—";
-        return d.toLocaleDateString("fa-IR");
+        const d = parseToDate(value);
+        if (!d) return "—";
+        try {
+            return d.toLocaleDateString("fa-IR", {
+                calendar: "persian",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            });
+        } catch {
+            return d.toLocaleDateString("fa-IR");
+        }
+    }
+
+    function formatDateTime(value) {
+        if (!value) return "—";
+        const d = parseToDate(value);
+        if (!d) return "—";
+        try {
+            return d.toLocaleString("fa-IR", {
+                calendar: "persian",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit"
+            });
+        } catch {
+            return d.toLocaleString("fa-IR");
+        }
+    }
+
+    /** الگوریتم استاندارد تبدیل شمسی → میلادی */
+    function jalaliToGregorian(jy, jm, jd) {
+        jy = parseInt(jy, 10) - 979;
+        jm = parseInt(jm, 10) - 1;
+        jd = parseInt(jd, 10) - 1;
+        let jDayNo = 365 * jy + Math.floor(jy / 33) * 8 + Math.floor(((jy % 33) + 3) / 4);
+        for (let i = 0; i < jm; ++i)
+            jDayNo += i < 6 ? 31 : 30;
+        jDayNo += jd;
+        let gDayNo = jDayNo + 79;
+        let gy = 1600 + 400 * Math.floor(gDayNo / 146097);
+        gDayNo = gDayNo % 146097;
+        let leap = true;
+        if (gDayNo >= 36525) {
+            gDayNo--;
+            gy += 100 * Math.floor(gDayNo / 36524);
+            gDayNo = gDayNo % 36524;
+            if (gDayNo >= 365) gDayNo++;
+            else leap = false;
+        }
+        gy += 4 * Math.floor(gDayNo / 1461);
+        gDayNo %= 1461;
+        if (gDayNo >= 366) {
+            leap = false;
+            gDayNo--;
+            gy += Math.floor(gDayNo / 365);
+            gDayNo = gDayNo % 365;
+        }
+        const salA = [0, 31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        let gm = 0;
+        for (; gm < 13 && gDayNo >= salA[gm]; gm++)
+            gDayNo -= salA[gm];
+        return { gy, gm, gd: gDayNo + 1 };
+    }
+
+    /** تبدیل رشته شمسی یا میلادی به Date محلی */
+    function parseToDate(value) {
+        if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+        if (value == null || value === "") return null;
+
+        const raw = normalizeDigits(String(value)).trim();
+
+        // ISO میلادی استاندارد
+        if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+            const year = parseInt(raw.slice(0, 4), 10);
+            if (year >= 1500) {
+                const d = new Date(raw);
+                if (!isNaN(d.getTime())) return d;
+            }
+        }
+
+        const m = raw.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+        if (!m) {
+            const fallback = new Date(raw);
+            return isNaN(fallback.getTime()) ? null : fallback;
+        }
+
+        const year = parseInt(m[1], 10);
+        const month = parseInt(m[2], 10);
+        const day = parseInt(m[3], 10);
+        const hour = m[4] != null ? parseInt(m[4], 10) : 12;
+        const minute = m[5] != null ? parseInt(m[5], 10) : 0;
+        const second = m[6] != null ? parseInt(m[6], 10) : 0;
+
+        if (year < 1500) {
+            const g = jalaliToGregorian(year, month, day);
+            return new Date(g.gy, g.gm - 1, g.gd, hour, minute, second);
+        }
+
+        return new Date(year, month - 1, day, hour, minute, second);
     }
 
     function toDateTimeLocal(value) {
-        if (!value) return "";
-        const d = new Date(value);
-        if (isNaN(d.getTime())) return "";
+        const d = parseToDate(value);
+        if (!d) return "";
         const pad = (n) => String(n).padStart(2, "0");
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
     function fromDateTimeLocal(value) {
         if (!value) return null;
-        return new Date(value).toISOString();
+        const d = parseToDate(value);
+        return d ? d.toISOString() : null;
+    }
+
+    /** مقدار انتخاب‌شده از datepicker شمسی را برای API به ISO تبدیل می‌کند */
+    function toApiDateIso(value, endOfDay) {
+        const d = parseToDate(value);
+        if (!d) return "";
+        if (endOfDay) d.setHours(23, 59, 59, 999);
+        else d.setHours(0, 0, 0, 0);
+        return d.toISOString();
     }
 
     function escapeHtml(text) {
@@ -221,12 +432,16 @@ window.PoolApi = (function () {
         postForm,
         isSuccess,
         getMessage,
+        sanitizeUserMessage,
         showAlert,
         hideAlert,
         statusBadge,
         statusRadios,
         createStatusToggle,
         formatDate,
+        formatDateTime,
+        parseToDate,
+        toApiDateIso,
         toDateTimeLocal,
         fromDateTimeLocal,
         escapeHtml,

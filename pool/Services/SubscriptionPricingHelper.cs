@@ -12,6 +12,7 @@ public static class SubscriptionPricingHelper
             SubscriptionItemType.Daily => basePricing.MembershipUnitPrice * qty,
             SubscriptionItemType.Sms => basePricing.SmsUnitPrice * qty,
             SubscriptionItemType.Chat => basePricing.ChatUnitPricePerDay * qty,
+            SubscriptionItemType.Bot => basePricing.BotUnitPrice * qty,
             _ => 0
         };
     }
@@ -40,14 +41,23 @@ public static class SubscriptionPricingHelper
                 item.MembershipCredit = basePricing.MembershipUnitCredit * qty;
                 item.SmsQuantity = 0;
                 item.EnablesChat = false;
+                item.EnablesBot = false;
                 break;
             case SubscriptionItemType.Sms:
                 item.SmsQuantity = qty;
                 item.MembershipCredit = 0;
                 item.EnablesChat = false;
+                item.EnablesBot = false;
                 break;
             case SubscriptionItemType.Chat:
                 item.EnablesChat = true;
+                item.EnablesBot = false;
+                item.MembershipCredit = 0;
+                item.SmsQuantity = 0;
+                break;
+            case SubscriptionItemType.Bot:
+                item.EnablesBot = true;
+                item.EnablesChat = false;
                 item.MembershipCredit = 0;
                 item.SmsQuantity = 0;
                 break;
@@ -60,13 +70,13 @@ public static class SubscriptionPricingHelper
     public static decimal CalcLineOriginal(SubscriptionItemType type, int lineQuantity, SubscriptionBasePricing basePricing)
         => CalcCatalogOriginal(type, lineQuantity, basePricing);
 
-    public static (decimal MembershipCredit, int SmsQuantity, bool EnablesChat) CalcPackageLineBenefits(
+    public static (decimal MembershipCredit, int SmsQuantity, bool EnablesChat, bool EnablesBot) CalcPackageLineBenefits(
         SubscriptionCatalogItem catalogItem,
         int lineQuantity,
         SubscriptionBasePricing basePricing)
         => CalcLineBenefits(catalogItem.ItemType, lineQuantity, basePricing);
 
-    public static (decimal MembershipCredit, int SmsQuantity, bool EnablesChat) CalcLineBenefits(
+    public static (decimal MembershipCredit, int SmsQuantity, bool EnablesChat, bool EnablesBot) CalcLineBenefits(
         SubscriptionItemType type,
         int lineQuantity,
         SubscriptionBasePricing basePricing)
@@ -74,10 +84,11 @@ public static class SubscriptionPricingHelper
         var qty = Math.Max(1, lineQuantity);
         return type switch
         {
-            SubscriptionItemType.Daily => (basePricing.MembershipUnitCredit * qty, 0, false),
-            SubscriptionItemType.Sms => (0, qty, false),
-            SubscriptionItemType.Chat => (0, 0, true),
-            _ => (0, 0, false)
+            SubscriptionItemType.Daily => (basePricing.MembershipUnitCredit * qty, 0, false, false),
+            SubscriptionItemType.Sms => (0, qty, false, false),
+            SubscriptionItemType.Chat => (0, 0, true, false),
+            SubscriptionItemType.Bot => (0, 0, false, true),
+            _ => (0, 0, false, false)
         };
     }
 
@@ -86,6 +97,7 @@ public static class SubscriptionPricingHelper
         SubscriptionItemType.Daily => "تعداد واحد عضویت",
         SubscriptionItemType.Sms => "تعداد پیامک",
         SubscriptionItemType.Chat => "تعداد روز",
+        SubscriptionItemType.Bot => "تعداد فعال‌سازی",
         _ => "تعداد"
     };
 

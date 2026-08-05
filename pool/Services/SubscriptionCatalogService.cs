@@ -25,7 +25,8 @@ public class SubscriptionCatalogService
             MembershipUnitPrice = 1_000_000,
             MembershipUnitCredit = 1_000_000,
             SmsUnitPrice = 25_000,
-            ChatUnitPricePerDay = 333_333
+            ChatUnitPricePerDay = 333_333,
+            BotUnitPrice = 10_000_000
         };
         _db.SubscriptionBasePricings.Add(pricing);
         await _db.SaveChangesAsync();
@@ -45,6 +46,7 @@ public class SubscriptionCatalogService
         pricing.MembershipUnitCredit = Math.Max(0, dto.MembershipUnitCredit);
         pricing.SmsUnitPrice = Math.Max(0, dto.SmsUnitPrice);
         pricing.ChatUnitPricePerDay = Math.Max(0, dto.ChatUnitPricePerDay);
+        pricing.BotUnitPrice = Math.Max(0, dto.BotUnitPrice);
         pricing.UpdatedAt = DateTime.Now;
         await _db.SaveChangesAsync();
         return MapBasePricing(pricing);
@@ -222,7 +224,8 @@ public class SubscriptionCatalogService
         MembershipUnitPrice = pricing.MembershipUnitPrice,
         MembershipUnitCredit = pricing.MembershipUnitCredit,
         SmsUnitPrice = pricing.SmsUnitPrice,
-        ChatUnitPricePerDay = pricing.ChatUnitPricePerDay
+        ChatUnitPricePerDay = pricing.ChatUnitPricePerDay,
+        BotUnitPrice = pricing.BotUnitPrice
     };
 
     private static SubscriptionCatalogItemDto MapCatalogItem(SubscriptionCatalogItem i) => new()
@@ -242,6 +245,7 @@ public class SubscriptionCatalogService
         MembershipCredit = i.MembershipCredit,
         SmsQuantity = i.SmsQuantity,
         EnablesChat = i.EnablesChat,
+        EnablesBot = i.EnablesBot,
         IsActive = i.IsActive,
         SortOrder = i.SortOrder
     };
@@ -280,6 +284,7 @@ public class SubscriptionCatalogService
         SubscriptionItemType.Daily => "عضویت",
         SubscriptionItemType.Sms => "پیامک",
         SubscriptionItemType.Chat => "چت",
+        SubscriptionItemType.Bot => "ربات",
         _ => type.ToString()
     };
 }

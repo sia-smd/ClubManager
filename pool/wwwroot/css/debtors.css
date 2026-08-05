@@ -164,6 +164,33 @@
   word-break: break-word;
 }
 
+.debtors-pkg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.debtors-pkg-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: baseline;
+  font-size: 0.84rem;
+}
+
+.debtors-pkg-name {
+  color: #334155;
+}
+
+.debtors-pkg-amt {
+  color: #b91c1c;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .debtors-m-index {
   margin-top: 0.35rem;
   font-size: 0.72rem;

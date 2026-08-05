@@ -4,11 +4,15 @@
         smsSearch: "/Subscription/SmsSearch",
         sendSms: "/Subscription/SendSms",
         smsClasses: "/Subscription/SmsClasses",
-        smsClassRecipients: "/Subscription/SmsClassRecipients"
+        smsClassRecipients: "/Subscription/SmsClassRecipients",
+        notifyChannels: "/Subscription/NotifyChannels"
     };
 
     /** @type {Map<number, {userId:number, fullName:string, mobile:string, roleName:string}>} */
     const selected = new Map();
+    /** @type {Array<{id:string, name:string, username:string|null, platform:number}>} */
+    let botChannels = [];
+    let hasBotSubscription = false;
     let searchHits = [];
     let searchTimer = null;
     let searchSeq = 0;
@@ -28,6 +32,112 @@
 
     function hideAlert() {
         document.getElementById("smsAlert")?.classList.add("d-none");
+    }
+
+    function bindChannelCardToggle(root) {
+        root?.querySelectorAll(".sms-channel-card").forEach((card) => {
+            const input = card.querySelector('input[type="checkbox"]');
+            if (!input) return;
+            const sync = () => card.classList.toggle("is-active", input.checked);
+            input.addEventListener("change", sync);
+            sync();
+        });
+    }
+
+    function renderBotChannels() {
+        const host = document.getElementById("smsBotChannels");
+        if (!host) return;
+        if (!hasBotSubscription) {
+            host.innerHTML = `
+            <label class="sms-channel-card bale" style="opacity:.65;cursor:default">
+                <input type="checkbox" disabled />
+                <span class="sms-channel-icon"><i class="bi bi-robot"></i></span>
+                <span class="sms-channel-text">
+                    <strong>ربات</strong>
+                    <small>اشتراک ربات فعال نیست — از بخش اشتراک خریداری کنید</small>
+                </span>
+            </label>`;
+            return;
+        }
+        if (!botChannels.length) {
+            host.innerHTML = `
+            <label class="sms-channel-card bale" style="opacity:.65;cursor:default">
+                <input type="checkbox" disabled />
+                <span class="sms-channel-icon"><i class="bi bi-robot"></i></span>
+                <span class="sms-channel-text">
+                    <strong>ربات</strong>
+                    <small>ربات فعالی در SocialBots ثبت نشده</small>
+                </span>
+            </label>`;
+            return;
+        }
+        host.innerHTML = botChannels.map((b) => {
+            const info = NotifyUi.botTitle(b);
+            return `
+            <label class="sms-channel-card ${info.meta.cardClass}">
+                <input type="checkbox" class="channel-bot" data-bot-id="${esc(b.id)}" data-platform="${b.platform}" />
+                <span class="sms-channel-icon"><i class="bi ${info.meta.icon}"></i></span>
+                <span class="sms-channel-text">
+                    <strong>${esc(info.title)}</strong>
+                    <small>${esc(info.sub)}</small>
+                </span>
+            </label>`;
+        }).join("");
+        bindChannelCardToggle(host);
+    }
+
+    function getSelectedChannels() {
+        const channelSms = !!document.getElementById("channelSms")?.checked;
+        const selectedBots = [...document.querySelectorAll(".channel-bot:checked")].map((el) => {
+            const id = el.getAttribute("data-bot-id");
+            const bot = botChannels.find((b) => b.id === id);
+            return bot || { id, platform: Number(el.getAttribute("data-platform") || 0) };
+        }).filter((b) => b.id);
+        return {
+            channelSms,
+            channelBale: selectedBots.length > 0,
+            botIds: selectedBots.map((b) => b.id),
+            bots: selectedBots
+        };
+    }
+
+    function selectedChannelRows(channels) {
+        const rows = [];
+        if (channels.channelSms) {
+            rows.push({ key: "sms", title: "پیامک (SMS)", message: "از اعتبار پیامک باشگاه" });
+        }
+        (channels.bots || []).forEach((b) => {
+            const info = NotifyUi.botTitle(b);
+            rows.push({
+                key: info.meta.key,
+                title: info.meta.label,
+                message: info.sub
+            });
+        });
+        return rows;
+    }
+
+    async function loadChannels() {
+        try {
+            const result = await PoolApi.post(urls.notifyChannels, {});
+            if (PoolApi.isSuccess(result)) {
+                const data = result.data || {};
+                hasBotSubscription = !!(data.hasBot ?? data.HasBot);
+                botChannels = hasBotSubscription
+                    ? (data.bots || data.Bots || []).map((b) => ({
+                        id: String(b.id ?? b.Id ?? ""),
+                        name: b.name ?? b.Name ?? "ربات",
+                        username: b.username ?? b.Username ?? null,
+                        platform: Number(b.platform ?? b.Platform ?? 0)
+                    })).filter((b) => b.id)
+                    : [];
+            }
+        } catch {
+            botChannels = [];
+            hasBotSubscription = false;
+        }
+        renderBotChannels();
+        bindChannelCardToggle(document.getElementById("smsChannelGrid"));
     }
 
     function normalizeUser(r) {
@@ -175,19 +285,20 @@
         searchTimer = setTimeout(() => searchUsers(value), 280);
     }
 
-    function setReady(hasCredit) {
+    function setReady(canSend) {
         document.getElementById("smsLoading")?.classList.add("d-none");
         document.getElementById("smsContent")?.classList.remove("d-none");
-        document.getElementById("smsNoCredit")?.classList.toggle("d-none", hasCredit);
-        document.getElementById("smsMain")?.classList.toggle("d-none", !hasCredit);
-        document.getElementById("btnSendSms")?.toggleAttribute("disabled", !hasCredit);
+        document.getElementById("smsNoCredit")?.classList.toggle("d-none", canSend);
+        document.getElementById("smsMain")?.classList.toggle("d-none", !canSend);
+        document.getElementById("btnSendSms")?.toggleAttribute("disabled", !canSend);
     }
 
     async function load() {
         try {
+            await loadChannels();
             const result = await PoolApi.post(urls.status, {});
             if (!PoolApi.isSuccess(result)) {
-                setReady(false);
+                setReady(botChannels.length > 0);
                 showAlert(PoolApi.getMessage(result, "خطا در بارگذاری"), false);
                 return;
             }
@@ -197,13 +308,22 @@
             if (balanceEl) {
                 balanceEl.textContent = `${smsBalance.toLocaleString("fa-IR")} پیامک`;
             }
-            setReady(smsBalance > 0);
+            const canSend = smsBalance > 0 || botChannels.length > 0;
+            setReady(canSend);
             renderSelected();
-            if (smsBalance > 0) {
+            if (canSend) {
                 await loadSmsClasses();
             }
+            // اگر فقط بله داریم و پیامک نداریم، پیامک را untick نکن؛ کاربر خودش انتخاب کند
+            if (smsBalance <= 0) {
+                const smsCb = document.getElementById("channelSms");
+                if (smsCb) {
+                    smsCb.checked = false;
+                    smsCb.closest(".sms-channel-card")?.classList.remove("is-active");
+                }
+            }
         } catch {
-            setReady(false);
+            setReady(botChannels.length > 0);
             showAlert("خطا در ارتباط با سرور", false);
         }
     }
@@ -280,14 +400,34 @@
 
     async function sendSms(userIds, messageBody) {
         hideAlert();
+        const channels = getSelectedChannels();
+        if (!channels.channelSms && !channels.channelBale) {
+            showAlert("حداقل یکی از کانال‌های پیامک، تلگرام یا بله را انتخاب کنید", false);
+            return;
+        }
+
+        const confirmed = await NotifyUi.confirmSend({
+            summary: `پیام برای ${userIds.length.toLocaleString("fa-IR")} نفر از این کانال‌ها ارسال شود:`,
+            channels: selectedChannelRows(channels)
+        });
+        if (!confirmed) return;
+
         const btn = document.getElementById("btnSendSms");
         if (btn) btn.disabled = true;
         try {
             const result = await PoolApi.post(urls.sendSms, {
                 userIds,
-                messageBody
+                messageBody,
+                channelSms: channels.channelSms,
+                channelBale: channels.channelBale,
+                botIds: channels.botIds
             });
-            showAlert(PoolApi.getMessage(result, "نتیجه ارسال"), PoolApi.isSuccess(result));
+            const data = result.data || result.Data || {};
+            NotifyUi.showResult({
+                success: PoolApi.isSuccess(result),
+                message: PoolApi.getMessage(result, "نتیجه ارسال"),
+                channels: data.channels || data.Channels || []
+            });
             if (PoolApi.isSuccess(result)) {
                 document.getElementById("smsBody").value = "";
                 selected.clear();
@@ -304,11 +444,20 @@
         const body = document.getElementById("smsBody")?.value.trim() || "";
         const userIds = [...selected.keys()];
         if (!body) {
-            showAlert("متن پیامک را وارد کنید", false);
+            showAlert("متن پیام را وارد کنید", false);
             return;
         }
         if (!userIds.length) {
             showAlert("حداقل یک گیرنده انتخاب کنید", false);
+            return;
+        }
+        const channels = getSelectedChannels();
+        if (!channels.channelSms && !channels.channelBale) {
+            showAlert("حداقل یکی از کانال‌های پیامک، تلگرام یا بله را انتخاب کنید", false);
+            return;
+        }
+        if (channels.channelSms && smsBalance <= 0) {
+            showAlert("اعتبار پیامک ندارید. پیامک را بردارید یا فقط ربات را بزنید.", false);
             return;
         }
         await sendSms(userIds, body);

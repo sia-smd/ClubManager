@@ -361,6 +361,7 @@ public static class DatabaseSchemaInitializer
                     MembershipCredit DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_MembershipCredit DEFAULT (0),
                     SmsQuantity INT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_SmsQuantity DEFAULT (0),
                     EnablesChat BIT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_EnablesChat DEFAULT (0),
+                    EnablesBot BIT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_EnablesBot DEFAULT (0),
                     IsActive BIT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_IsActive DEFAULT (1),
                     SortOrder INT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_SortOrder DEFAULT (0),
                     CreatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_CreatedAt DEFAULT (GETDATE())
@@ -405,10 +406,26 @@ public static class DatabaseSchemaInitializer
                     MembershipUnitCredit DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionBasePricing_MembershipUnitCredit DEFAULT (1000000),
                     SmsUnitPrice DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionBasePricing_SmsUnitPrice DEFAULT (25000),
                     ChatUnitPricePerDay DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionBasePricing_ChatUnitPricePerDay DEFAULT (333333),
+                    BotUnitPrice DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionBasePricing_BotUnitPrice DEFAULT (10000000),
                     UpdatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_SubscriptionBasePricing_UpdatedAt DEFAULT (GETDATE())
                 );
                 INSERT INTO dbo.SubscriptionBasePricing (Id) VALUES (1);
             END
+            """),
+        ("SubscriptionBasePricing.BotUnitPrice", """
+            IF OBJECT_ID(N'dbo.SubscriptionBasePricing', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionBasePricing') AND name = 'BotUnitPrice')
+                ALTER TABLE dbo.SubscriptionBasePricing ADD BotUnitPrice DECIMAL(18,0) NOT NULL CONSTRAINT DF_SubscriptionBasePricing_BotUnitPrice DEFAULT (10000000);
+            """),
+        ("SubscriptionCatalogItem.EnablesBot", """
+            IF OBJECT_ID(N'dbo.SubscriptionCatalogItem', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SubscriptionCatalogItem') AND name = 'EnablesBot')
+                ALTER TABLE dbo.SubscriptionCatalogItem ADD EnablesBot BIT NOT NULL CONSTRAINT DF_SubscriptionCatalogItem_EnablesBot DEFAULT (0);
+            """),
+        ("CompanySubscription.HasBot", """
+            IF OBJECT_ID(N'dbo.CompanySubscription', N'U') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.CompanySubscription') AND name = 'HasBot')
+                ALTER TABLE dbo.CompanySubscription ADD HasBot BIT NOT NULL CONSTRAINT DF_CompanySubscription_HasBot DEFAULT (0);
             """),
         ("SubscriptionCatalogItem.Quantity", """
             IF OBJECT_ID(N'dbo.SubscriptionCatalogItem', N'U') IS NOT NULL
@@ -518,6 +535,7 @@ public static class DatabaseSchemaInitializer
                     DailyDeductionRate DECIMAL(18,0) NOT NULL CONSTRAINT DF_CompanySubscription_DailyDeductionRate DEFAULT (1000000),
                     SmsBalance INT NOT NULL CONSTRAINT DF_CompanySubscription_SmsBalance DEFAULT (0),
                     HasChat BIT NOT NULL CONSTRAINT DF_CompanySubscription_HasChat DEFAULT (0),
+                    HasBot BIT NOT NULL CONSTRAINT DF_CompanySubscription_HasBot DEFAULT (0),
                     LastDailyDeductionDate DATE NULL,
                     UpdatedAt SMALLDATETIME NOT NULL CONSTRAINT DF_CompanySubscription_UpdatedAt DEFAULT (GETDATE()),
                     CONSTRAINT FK_CompanySubscription_Company FOREIGN KEY (CompanyId)
@@ -584,8 +602,8 @@ public static class DatabaseSchemaInitializer
             END
             """),
         ("CompanySubscription.Backfill", """
-            INSERT INTO dbo.CompanySubscription (CompanyId, MembershipBalance, DailyDeductionRate, SmsBalance, HasChat)
-            SELECT c.Id, 0, 1000000, 0, 0
+            INSERT INTO dbo.CompanySubscription (CompanyId, MembershipBalance, DailyDeductionRate, SmsBalance, HasChat, HasBot)
+            SELECT c.Id, 0, 1000000, 0, 0, 0
             FROM dbo.Company c
             WHERE NOT EXISTS (
                 SELECT 1 FROM dbo.CompanySubscription cs WHERE cs.CompanyId = c.Id

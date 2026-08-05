@@ -43,8 +43,10 @@ builder.Services.AddScoped<ClassScheduleService>();
 builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<ClassOverviewService>();
 builder.Services.AddScoped<MemberClassesService>();
+builder.Services.AddScoped<BotClassesService>();
 builder.Services.AddScoped<DebtPaymentService>();
 builder.Services.AddScoped<DebtorService>();
+builder.Services.AddScoped<ClubNotifyService>();
 builder.Services.AddScoped<IncomeReportService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<RoleService>();
@@ -56,7 +58,10 @@ builder.Services.AddScoped<CompanySubscriptionAccessor>();
 
 builder.Services.Configure<ChatOptions>(builder.Configuration.GetSection(ChatOptions.SectionName));
 builder.Services.Configure<SubscriptionOptions>(builder.Configuration.GetSection(SubscriptionOptions.SectionName));
+builder.Services.Configure<SocialBotsOptions>(builder.Configuration.GetSection(SocialBotsOptions.SectionName));
+builder.Services.Configure<BotApiOptions>(builder.Configuration.GetSection(BotApiOptions.SectionName));
 builder.Services.AddHttpClient<ChatApiClient>();
+builder.Services.AddHttpClient<SocialBotsClient>();
 builder.Services.AddScoped<ChatIntegrationService>();
 builder.Services.AddScoped<ChatClubProvisioningService>();
 

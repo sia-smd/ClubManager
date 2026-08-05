@@ -19,6 +19,7 @@ public class SubscriptionCatalogItemDto
     public decimal MembershipCredit { get; set; }
     public int SmsQuantity { get; set; }
     public bool EnablesChat { get; set; }
+    public bool EnablesBot { get; set; }
     public bool IsActive { get; set; }
     public int SortOrder { get; set; }
 }
@@ -42,6 +43,7 @@ public class SubscriptionBasePricingDto
     public decimal MembershipUnitCredit { get; set; }
     public decimal SmsUnitPrice { get; set; }
     public decimal ChatUnitPricePerDay { get; set; }
+    public decimal BotUnitPrice { get; set; }
 }
 
 public class SubscriptionBasePricingSaveDto
@@ -50,6 +52,7 @@ public class SubscriptionBasePricingSaveDto
     public decimal MembershipUnitCredit { get; set; }
     public decimal SmsUnitPrice { get; set; }
     public decimal ChatUnitPricePerDay { get; set; }
+    public decimal BotUnitPrice { get; set; }
 }
 
 public class SubscriptionPackageDto
@@ -106,6 +109,7 @@ public class CompanySubscriptionStatusDto
     public decimal DailyDeductionRate { get; set; }
     public int SmsBalance { get; set; }
     public bool HasChat { get; set; }
+    public bool HasBot { get; set; }
     public bool MembershipActive { get; set; }
     public List<MembershipDeductionDto> Deductions { get; set; } = [];
     public List<SmsLogDto> SmsLogs { get; set; } = [];
@@ -146,6 +150,23 @@ public class SendSmsRequestDto
     public List<int> UserIds { get; set; } = [];
     public string? RecipientMobile { get; set; }
     public string MessageBody { get; set; } = "";
+
+    /// <summary>ارسال از کانال پیامک.</summary>
+    public bool ChannelSms { get; set; } = true;
+
+    /// <summary>ارسال از ربات بله.</summary>
+    public bool ChannelBale { get; set; }
+
+    /// <summary>اگر خالی باشد همه ربات‌های فعال.</summary>
+    public List<Guid>? BotIds { get; set; }
+}
+
+public class BotChannelOptionDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    public string? Username { get; set; }
+    public int Platform { get; set; }
 }
 
 public class SmsSearchRequestDto
@@ -193,4 +214,18 @@ public class SendSmsResultDto
     public bool Success { get; set; }
     public string Message { get; set; } = "";
     public int SentCount { get; set; }
+    public int SmsSentCount { get; set; }
+    public int BotSentCount { get; set; }
+    public List<NotifyChannelResultDto> Channels { get; set; } = [];
+}
+
+public class NotifyChannelResultDto
+{
+    /// <summary>sms | telegram | bale | bot</summary>
+    public string Key { get; set; } = "";
+    public string Title { get; set; } = "";
+    public int Sent { get; set; }
+    public int Skipped { get; set; }
+    public int Failed { get; set; }
+    public string Message { get; set; } = "";
 }

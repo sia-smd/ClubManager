@@ -19,6 +19,9 @@ public class CompanySubscription
 
     public bool HasChat { get; set; }
 
+    /// <summary>فعال‌سازی ربات بله/تلگرام برای باشگاه (قابلیت پولی).</summary>
+    public bool HasBot { get; set; }
+
     public DateOnly? LastDailyDeductionDate { get; set; }
 
     [Column(TypeName = "smalldatetime")]

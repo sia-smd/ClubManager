@@ -46,8 +46,19 @@
 
     backdrop?.addEventListener("click", closeSidebar);
 
+    document.querySelectorAll("[data-sidebar-group-toggle]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+            e.preventDefault();
+            const group = btn.closest(".sidebar-group");
+            if (!group) return;
+            const open = group.classList.toggle("is-open");
+            btn.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+    });
+
     document.querySelectorAll(".sidebar-link").forEach(function (link) {
         link.addEventListener("click", function () {
+            if (link.hasAttribute("data-sidebar-group-toggle")) return;
             if (window.innerWidth < 992) closeSidebar();
         });
     });

@@ -21,6 +21,9 @@ public class SubscriptionBasePricing
     [Column(TypeName = "decimal(18, 0)")]
     public decimal ChatUnitPricePerDay { get; set; }
 
+    [Column(TypeName = "decimal(18, 0)")]
+    public decimal BotUnitPrice { get; set; }
+
     [Column(TypeName = "smalldatetime")]
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
 }

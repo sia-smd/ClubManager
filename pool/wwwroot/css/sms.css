@@ -251,3 +251,123 @@
         flex-direction: column;
     }
 }
+
+/* Multi-channel picker */
+.sms-channel-grid {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.sms-channel-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+  user-select: none;
+}
+
+.sms-channel-card input {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  accent-color: #0d6efd;
+}
+
+.sms-channel-card.is-active {
+  border-color: #93c5fd;
+  background: #f0f7ff;
+  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.08);
+}
+
+.sms-channel-icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #e8f1ff;
+  color: #0d6efd;
+  font-size: 1.2rem;
+  flex: 0 0 auto;
+}
+
+.sms-channel-card.bale .sms-channel-icon {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.sms-channel-card.telegram .sms-channel-icon {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
+.sms-channel-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.sms-channel-text strong {
+  font-size: 0.95rem;
+  color: #0f172a;
+}
+
+.sms-channel-text small {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.sms-bot-channels {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.notify-channel-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.notify-channel-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.notify-channel-ico {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #e8f1ff;
+  color: #0d6efd;
+  flex: 0 0 auto;
+}
+
+.notify-channel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.notify-channel-body strong {
+  font-size: 0.92rem;
+}
+
+.notify-channel-body small {
+  color: #64748b;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}

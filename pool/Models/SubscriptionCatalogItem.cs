@@ -37,6 +37,9 @@ public class SubscriptionCatalogItem
 
     public bool EnablesChat { get; set; }
 
+    /// <summary>اگر true، خرید این آیتم قابلیت ربات را برای باشگاه فعال می‌کند.</summary>
+    public bool EnablesBot { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public int SortOrder { get; set; }

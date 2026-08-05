@@ -1,0 +1,178 @@
+@{
+    var platform = ViewData["Platform"] as int? ?? 0;
+    var platformTitle = ViewData["PlatformTitle"] as string ?? "ربات";
+    ViewData["Title"] = $"مانیتور {platformTitle}";
+    var configured = ViewData["SocialBotsConfigured"] as bool? == true;
+    var emptyHint = platform == 1
+        ? "هنوز رویدادی نیست. در تلگرام /start بزنید."
+        : "هنوز رویدادی نیست. در بله /start بزنید.";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/bot-monitor.css" asp-append-version="true" />
+    <link href="~/lib/DatePicker/mds.bs.datetimepicker.style.css" rel="stylesheet" />
+}
+
+<div class="botmon-page"
+     data-configured="@(configured ? "1" : "0")"
+     data-platform="@platform"
+     data-platform-title="@platformTitle">
+    <div id="botmonAlert" class="alert d-none mb-3" role="alert"></div>
+
+    @if (!configured)
+    {
+        <div class="admin-card p-4">
+            <h1 class="h5 mb-2">مانیتور @platformTitle</h1>
+            <p class="text-muted mb-0">
+                اتصال SocialBots در تنظیمات فعال نیست. بخش
+                <code>SocialBots</code> را در <code>appsettings.Development.json</code> پر کنید.
+            </p>
+        </div>
+    }
+    else
+    {
+        <header class="admin-card botmon-header mb-3">
+            <div>
+                <h1 class="h4 mb-1">
+                    <i class="bi @(platform == 1 ? "bi-telegram" : "bi-chat-left-dots") me-1"></i>
+                    مانیتور ربات @platformTitle
+                </h1>
+                <p class="text-muted small mb-0">هر پیام و رویداد ربات @platformTitle اینجا زنده نمایش داده می‌شود.</p>
+            </div>
+            <div class="botmon-header-actions">
+                <label class="botmon-live">
+                    <input type="checkbox" id="botmonLive" checked />
+                    <span>زنده</span>
+                </label>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="botmonRefresh">بروزرسانی</button>
+            </div>
+        </header>
+
+        <section class="botmon-stats mb-3" id="botmonStats">
+            <div class="admin-card botmon-stat"><span id="sToday">—</span><label>رویداد امروز</label></div>
+            <div class="admin-card botmon-stat"><span id="sUsers">—</span><label>کاربران</label></div>
+            <div class="admin-card botmon-stat"><span id="sLinked">—</span><label>احراز هویت‌شده</label></div>
+            <div class="admin-card botmon-stat"><span id="sActive">—</span><label>فعال ۷ روز</label></div>
+        </section>
+
+        <section class="admin-card mb-3 botmon-filters">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3 botmon-bot-wrap d-none" id="botmonBotWrap">
+                    <label class="form-label" for="botmonBot">ربات</label>
+                    <select id="botmonBot" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="botmonType">نوع رویداد</label>
+                    <select id="botmonType" class="form-select form-select-sm">
+                        <option value="">همه</option>
+                        <option value="1">پیام ورودی</option>
+                        <option value="2">دستور</option>
+                        <option value="4">فراخوانی API</option>
+                        <option value="5">پیام خروجی</option>
+                        <option value="6">برادکست</option>
+                        <option value="7">خطا</option>
+                        <option value="8">کاربر / احراز</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="botmonTopic">موضوع</label>
+                    <select id="botmonTopic" class="form-select form-select-sm">
+                        <option value="">همه</option>
+                        <option value="debt">بدهکاری</option>
+                        <option value="attendance">حضور و غیاب</option>
+                        <option value="other">سایر</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="botmonLinked">احراز هویت</label>
+                    <select id="botmonLinked" class="form-select form-select-sm">
+                        <option value="">همه</option>
+                        <option value="1">فقط احرازشده</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="botmonPhone">شماره تلفن</label>
+                    <input id="botmonPhone" type="text" class="form-control form-control-sm" placeholder="0912..." inputmode="tel" autocomplete="off" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="botmonSearch">جستجو در متن</label>
+                    <input id="botmonSearch" type="text" class="form-control form-control-sm" placeholder="متن پیام / خلاصه" autocomplete="off" />
+                </div>
+                    <div class="col-md-3">
+                    <label class="form-label" for="botmonFromDisplay">از تاریخ</label>
+                    <input id="botmonFromDisplay" type="text" class="form-control form-control-sm" placeholder="انتخاب تاریخ" autocomplete="off" />
+                    <input id="botmonFrom" type="hidden" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="botmonToDisplay">تا تاریخ</label>
+                    <input id="botmonToDisplay" type="text" class="form-control form-control-sm" placeholder="انتخاب تاریخ" autocomplete="off" />
+                    <input id="botmonTo" type="hidden" />
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center botmon-filters-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="botmonApplyFilters">اعمال فیلتر</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="botmonClearFilters">پاک کردن</button>
+                <p class="botmon-updated mb-0" id="botmonUpdated">—</p>
+            </div>
+        </section>
+
+        <section class="admin-card mb-3 botmon-feed-card">
+            <div id="botmonFeed" class="botmon-feed"></div>
+            <p id="botmonEmpty" class="text-muted text-center py-5 mb-0 d-none">@emptyHint</p>
+            <div class="botmon-pager" id="botmonFeedPager"></div>
+        </section>
+
+        <section class="admin-card botmon-users-card">
+            <div class="botmon-users-toolbar">
+                <h2 class="botmon-panel-title">کاربران ربات</h2>
+                <div class="botmon-user-filters">
+                    <div class="field">
+                        <label for="botmonUserPhone">شماره</label>
+                        <input id="botmonUserPhone" type="text" class="form-control form-control-sm" placeholder="0912..." inputmode="tel" />
+                    </div>
+                    <div class="field">
+                        <label for="botmonUserSearch">نام / یوزرنیم</label>
+                        <input id="botmonUserSearch" type="text" class="form-control form-control-sm" placeholder="جستجو" />
+                    </div>
+                    <div class="field">
+                        <label for="botmonUserLinked">وضعیت</label>
+                        <select id="botmonUserLinked" class="form-select form-select-sm">
+                            <option value="">همه</option>
+                            <option value="1">احرازشده</option>
+                            <option value="0">بدون شماره</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>&nbsp;</label>
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="botmonLoadUsers">جستجو</button>
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive botmon-users-table-wrap">
+                <table class="table table-sm table-hover admin-table botmon-users-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>نام</th>
+                            <th>یوزرنیم</th>
+                            <th>شماره</th>
+                            <th>احراز</th>
+                            <th>اولین بازدید</th>
+                            <th>آخرین فعالیت</th>
+                            <th>Chat ID</th>
+                        </tr>
+                    </thead>
+                    <tbody id="botmonUsersBody">
+                        <tr><td colspan="7" class="text-muted text-center py-4">در حال بارگذاری…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="botmon-pager" id="botmonUsersPager"></div>
+        </section>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/lib/DatePicker/mds.bs.datetimepicker.js"></script>
+    <script src="~/js/bot-monitor.js" asp-append-version="true"></script>
+}

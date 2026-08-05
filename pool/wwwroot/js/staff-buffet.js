@@ -23,6 +23,7 @@
 
     let itemsMap = {};
     let cart = [];
+    let submitting = false;
 
     function fmtMoney(n) {
         return PoolApi.formatMoney(n);
@@ -198,8 +199,10 @@
 
     checkoutForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (submitting) return;
         PoolApi.hideAlert(checkoutAlert);
         const btn = document.getElementById("btnBuffetConfirm");
+        submitting = true;
         btn.disabled = true;
 
         const payload = {
@@ -212,7 +215,9 @@
         };
 
         try {
-            const result = await PoolApi.post(urls.purchase, payload);
+            const result = await PoolApi.post(urls.purchase, payload, {
+                loading: "در حال ثبت خرید بوفه..."
+            });
             if (PoolApi.isSuccess(result)) {
                 checkoutModal?.hide();
                 cart = [];
@@ -227,6 +232,7 @@
         } catch {
             PoolApi.showAlert(checkoutAlert, "خطا در ارتباط با سرور");
         } finally {
+            submitting = false;
             btn.disabled = false;
         }
     });

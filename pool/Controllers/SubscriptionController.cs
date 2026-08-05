@@ -13,15 +13,18 @@ public class SubscriptionController : BaseController
     private readonly CompanySubscriptionService _subscriptionService;
     private readonly SubscriptionCatalogService _catalogService;
     private readonly UserService _userService;
+    private readonly ClubNotifyService _notifyService;
 
     public SubscriptionController(
         CompanySubscriptionService subscriptionService,
         SubscriptionCatalogService catalogService,
-        UserService userService)
+        UserService userService,
+        ClubNotifyService notifyService)
     {
         _subscriptionService = subscriptionService;
         _catalogService = catalogService;
         _userService = userService;
+        _notifyService = notifyService;
     }
 
     [RequirePermission(AppPermissions.ManageSubscription)]
@@ -113,20 +116,42 @@ public class SubscriptionController : BaseController
 
     [RequirePermission(AppPermissions.SendSms)]
     [HttpPost]
+    public Task<IActionResult> NotifyChannels([FromBody] ApiResult<object>? input = null) =>
+        TryApiAsync<object>(async () =>
+        {
+            var companyId = this.RequireCompanyId();
+            var hasBot = await _subscriptionService.HasBotAsync(companyId);
+            var bots = hasBot
+                ? await _notifyService.GetBotChannelsAsync()
+                : [];
+            return ApiSuccessResult<object>.Create(new
+            {
+                hasBot,
+                socialBotsConfigured = bots.Count > 0,
+                bots
+            }, title: "موفق");
+        });
+
+    [RequirePermission(AppPermissions.SendSms)]
+    [HttpPost]
     public Task<IActionResult> SendSms([FromBody] ApiResult<SendSmsRequestDto>? input) =>
         TryApiAsync<SendSmsResultDto>(async () =>
         {
             var dto = input?.Data;
             if (dto is null || string.IsNullOrWhiteSpace(dto.MessageBody))
-                return ApiFailedResult<SendSmsResultDto>.Create("متن پیامک الزامی است");
+                return ApiFailedResult<SendSmsResultDto>.Create("متن پیام الزامی است");
 
             var hasUsers = dto.UserIds is { Count: > 0 };
             if (!hasUsers)
                 return ApiFailedResult<SendSmsResultDto>.Create("حداقل یک گیرنده انتخاب کنید");
 
+            // پیش‌فرض قدیمی: اگر هیچ کانالی نیامده، فقط پیامک
+            if (!dto.ChannelSms && !dto.ChannelBale)
+                dto.ChannelSms = true;
+
             var companyId = this.RequireCompanyId();
             var userId = this.GetUserId();
-            var result = await _subscriptionService.SendSmsAsync(companyId, dto, userId);
+            var result = await _notifyService.SendAsync(companyId, dto, userId);
             if (!result.Success)
                 return ApiFailedResult<SendSmsResultDto>.Create(result.Message);
 

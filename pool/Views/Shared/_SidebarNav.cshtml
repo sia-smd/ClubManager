@@ -1,8 +1,8 @@
 @using pool.Helper
-@model (string? Controller, string? Action, bool HasChat, bool HasSms)
+@model (string? Controller, string? Action, bool HasChat, bool HasSms, bool HasBot)
 
 @{
-    var (controller, action, hasChat, hasSms) = Model;
+    var (controller, action, hasChat, hasSms, hasBot) = Model;
     bool IsActive(string c, string a) =>
         string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) &&
         string.Equals(action, a, StringComparison.OrdinalIgnoreCase);
@@ -134,8 +134,35 @@
             <a class="sidebar-link @(IsActive("Sms", "Index") ? "active" : "")"
                href="@Url.Action("Index", "Sms")">
                 <i class="bi bi-send"></i>
-                <span>ارسال پیامک</span>
+                <span>اطلاع‌رسانی</span>
             </a>
+        }
+
+        @if (canManageUsers && hasBot)
+        {
+            var botMonOpen = string.Equals(controller, "BotMonitor", StringComparison.OrdinalIgnoreCase);
+            <div class="sidebar-group @(botMonOpen ? "is-open" : "")">
+                <button type="button"
+                        class="sidebar-link sidebar-group-toggle @(botMonOpen ? "is-current" : "")"
+                        aria-expanded="@(botMonOpen ? "true" : "false")"
+                        data-sidebar-group-toggle>
+                    <i class="bi bi-robot"></i>
+                    <span>مانیتور ربات</span>
+                    <i class="bi bi-chevron-down sidebar-group-chevron"></i>
+                </button>
+                <div class="sidebar-subnav">
+                    <a class="sidebar-link sidebar-sublink @(IsActive("BotMonitor", "Telegram") ? "active" : "")"
+                       href="@Url.Action("Telegram", "BotMonitor")">
+                        <i class="bi bi-telegram"></i>
+                        <span>تلگرام</span>
+                    </a>
+                    <a class="sidebar-link sidebar-sublink @(IsActive("BotMonitor", "Bale") ? "active" : "")"
+                       href="@Url.Action("Bale", "BotMonitor")">
+                        <i class="bi bi-chat-left-dots"></i>
+                        <span>بله</span>
+                    </a>
+                </div>
+            </div>
         }
 
         @* Finance & reports *@

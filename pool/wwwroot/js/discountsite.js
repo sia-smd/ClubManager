@@ -7,6 +7,13 @@
     const formAlert = document.getElementById("formAlert");
     const modalTitle = document.getElementById("modalTitle");
     const recordId = document.getElementById("recordId");
+    const startDisplay = document.getElementById("startDateDisplay");
+    const endDisplay = document.getElementById("endDateDisplay");
+    const startHidden = document.getElementById("startDate");
+    const endHidden = document.getElementById("endDate");
+
+    let startPicker = null;
+    let endPicker = null;
 
     let table = PoolTable.createTable({
         container: "#poolTable",
@@ -37,6 +44,48 @@
         })
     });
 
+    function initPickers() {
+        if (typeof mds === "undefined" || !mds.MdsPersianDateTimePicker) return;
+        if (!startPicker && startDisplay && startHidden) {
+            startPicker = new mds.MdsPersianDateTimePicker(startDisplay, {
+                targetTextSelector: "#startDateDisplay",
+                targetDateSelector: "#startDate",
+                textFormat: "yyyy/MM/dd",
+                dateFormat: "yyyy/MM/dd",
+                persianNumber: true
+            });
+        }
+        if (!endPicker && endDisplay && endHidden) {
+            endPicker = new mds.MdsPersianDateTimePicker(endDisplay, {
+                targetTextSelector: "#endDateDisplay",
+                targetDateSelector: "#endDate",
+                textFormat: "yyyy/MM/dd",
+                dateFormat: "yyyy/MM/dd",
+                persianNumber: true
+            });
+        }
+    }
+
+    function setPickerDate(picker, displayEl, hiddenEl, value) {
+        if (!value) {
+            if (displayEl) displayEl.value = "";
+            if (hiddenEl) hiddenEl.value = "";
+            if (picker?.clearDate) picker.clearDate();
+            return;
+        }
+        const d = PoolApi.parseToDate(value);
+        if (!d) return;
+        if (picker?.setDate) picker.setDate(d);
+        else if (hiddenEl) hiddenEl.value = PoolApi.formatDate(d).replace(/[۰-۹]/g, (ch) => "۰۱۲۳۴۵۶۷۸۹".indexOf(ch));
+    }
+
+    function resolveDateIso(hiddenEl, displayEl) {
+        const raw = (hiddenEl?.value || displayEl?.value || "").trim();
+        if (!raw) return null;
+        const d = PoolApi.parseToDate(raw);
+        return d ? d.toISOString() : null;
+    }
+
     async function loadTable() {
         table.setLoading();
         try {
@@ -53,12 +102,13 @@
 
     function openModal(mode, item) {
         PoolApi.hideAlert(formAlert);
+        initPickers();
         recordId.value = mode === "edit" ? item.id : "0";
         modalTitle.textContent = mode === "edit" ? "ویرایش سایت تخفیفی" : "افزودن سایت تخفیفی";
         document.getElementById("siteName").value = item?.siteName || "";
         document.getElementById("discountPercent").value = item?.discountPercent ?? "";
-        document.getElementById("startDate").value = PoolApi.toDateTimeLocal(item?.startDate);
-        document.getElementById("endDate").value = PoolApi.toDateTimeLocal(item?.endDate);
+        setPickerDate(startPicker, startDisplay, startHidden, item?.startDate);
+        setPickerDate(endPicker, endDisplay, endHidden, item?.endDate);
         document.getElementById("isActive").checked = item?.isActive !== false;
         modal?.show();
     }
@@ -80,8 +130,8 @@
             siteName: document.getElementById("siteName").value.trim(),
             discountPercent: document.getElementById("discountPercent").value
                 ? parseFloat(document.getElementById("discountPercent").value) : null,
-            startDate: PoolApi.fromDateTimeLocal(document.getElementById("startDate").value),
-            endDate: PoolApi.fromDateTimeLocal(document.getElementById("endDate").value),
+            startDate: resolveDateIso(startHidden, startDisplay),
+            endDate: resolveDateIso(endHidden, endDisplay),
             isActive: document.getElementById("isActive").checked
         };
         if (isEdit) payload.id = parseInt(recordId.value, 10);
@@ -101,5 +151,6 @@
         }
     });
 
+    initPickers();
     loadTable();
 })();

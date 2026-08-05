@@ -34,6 +34,10 @@
                         <label class="form-label" for="chatUnitPrice">قیمت هر روز چت (تومان)</label>
                         <input type="text" class="form-control money-input" id="chatUnitPrice" inputmode="numeric" dir="ltr" required />
                     </div>
+                    <div class="col-md-6 col-lg-3">
+                        <label class="form-label" for="botUnitPrice">قیمت اشتراک ربات (تومان)</label>
+                        <input type="text" class="form-control money-input" id="botUnitPrice" inputmode="numeric" dir="ltr" required />
+                    </div>
                     <div class="col-12">
                         <button type="submit" class="btn btn-primary">ذخیره قیمت‌های پایه</button>
                     </div>
@@ -75,6 +79,7 @@
                                 <option value="1">عضویت</option>
                                 <option value="2">پیامک</option>
                                 <option value="3">چت</option>
+                                <option value="4">ربات</option>
                             </select>
                         </div>
                         <div class="col-md-4">
@@ -139,7 +144,7 @@
 
                     <div class="sub-package-builder">
                         <h6 class="mb-2">افزودن سرویس پایه به بسته</h6>
-                        <p class="text-muted small mb-3">از همان قیمت‌های پایه استفاده می‌شود — عضویت، پیامک یا چت را انتخاب کنید.</p>
+                        <p class="text-muted small mb-3">از همان قیمت‌های پایه استفاده می‌شود — عضویت، پیامک، چت یا ربات را انتخاب کنید.</p>
                         <div id="packageBasePricingHints" class="sub-base-pricing-hints mb-3"></div>
                         <div class="row g-3 align-items-end">
                             <div class="col-md-4">
@@ -148,6 +153,7 @@
                                     <option value="1">عضویت</option>
                                     <option value="2">پیامک</option>
                                     <option value="3">چت</option>
+                                    <option value="4">ربات</option>
                                 </select>
                             </div>
                             <div class="col-md-2">

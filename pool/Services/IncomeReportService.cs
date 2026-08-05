@@ -156,7 +156,7 @@ public class IncomeReportService
             DailyIncome = dailyIncome.Select(x => new DailyIncomeChartPointDto
             {
                 Date = x.Date.ToString("yyyy-MM-dd"),
-                DateLabel = x.Date.ToString("yyyy/MM/dd"),
+                DateLabel = JalaliDateHelper.FormatDate(x.Date),
                 TotalPriceAmount = x.TotalPriceAmount
             }).ToList(),
             TypeServiceSales = typeServiceSales

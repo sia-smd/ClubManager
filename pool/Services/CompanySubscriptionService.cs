@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using pool.Configuration;
+using pool.Helper;
 using pool.Models;
 using pool.Models.Dtos.Admin;
 
@@ -38,6 +39,7 @@ public class CompanySubscriptionService
             DailyDeductionRate = _options.DefaultDailyDeductionRate,
             SmsBalance = 0,
             HasChat = false,
+            HasBot = false,
             UpdatedAt = DateTime.Now
         };
         _db.CompanySubscriptions.Add(sub);
@@ -59,6 +61,13 @@ public class CompanySubscriptionService
         return sub?.HasChat == true;
     }
 
+    public async Task<bool> HasBotAsync(int companyId)
+    {
+        var sub = await _db.CompanySubscriptions.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.CompanyId == companyId);
+        return sub?.HasBot == true;
+    }
+
     public async Task<bool> HasSmsAsync(int companyId)
     {
         var sub = await _db.CompanySubscriptions.AsNoTracking()
@@ -76,36 +85,38 @@ public class CompanySubscriptionService
         var sub = await _db.CompanySubscriptions.AsNoTracking()
             .FirstAsync(s => s.CompanyId == companyId);
 
-        var deductions = await _db.CompanyMembershipDeductions.AsNoTracking()
+        var deductionsRaw = await _db.CompanyMembershipDeductions.AsNoTracking()
             .Where(d => d.CompanyId == companyId)
             .OrderByDescending(d => d.DeductionDate)
             .Take(100)
-            .Select(d => new MembershipDeductionDto
-            {
-                Id = d.Id,
-                Amount = d.Amount,
-                BalanceAfter = d.BalanceAfter,
-                DeductionDate = d.DeductionDate.ToString("yyyy/MM/dd")
-            })
             .ToListAsync();
 
-        var smsLogs = await _db.CompanySmsLogs.AsNoTracking()
+        var deductions = deductionsRaw.Select(d => new MembershipDeductionDto
+        {
+            Id = d.Id,
+            Amount = d.Amount,
+            BalanceAfter = d.BalanceAfter,
+            DeductionDate = JalaliDateHelper.FormatDate(d.DeductionDate)
+        }).ToList();
+
+        var smsLogsRaw = await _db.CompanySmsLogs.AsNoTracking()
             .Include(l => l.SentByUser)
             .Where(l => l.CompanyId == companyId)
             .OrderByDescending(l => l.SentAt)
             .Take(100)
-            .Select(l => new SmsLogDto
-            {
-                Id = l.Id,
-                RecipientMobile = l.RecipientMobile,
-                MessageBody = l.MessageBody,
-                SmsUnits = l.SmsUnits,
-                SentAt = l.SentAt.ToString("yyyy/MM/dd HH:mm"),
-                SentByName = l.SentByUser != null
-                    ? ((l.SentByUser.FirstName ?? "") + " " + (l.SentByUser.LastName ?? "")).Trim()
-                    : null
-            })
             .ToListAsync();
+
+        var smsLogs = smsLogsRaw.Select(l => new SmsLogDto
+        {
+            Id = l.Id,
+            RecipientMobile = l.RecipientMobile,
+            MessageBody = l.MessageBody,
+            SmsUnits = l.SmsUnits,
+            SentAt = JalaliDateHelper.FormatDateTime(l.SentAt),
+            SentByName = l.SentByUser != null
+                ? ((l.SentByUser.FirstName ?? "") + " " + (l.SentByUser.LastName ?? "")).Trim()
+                : null
+        }).ToList();
 
         var chatPurchases = await GetChatPurchaseHistoryAsync(companyId);
 
@@ -120,6 +131,7 @@ public class CompanySubscriptionService
             DailyDeductionRate = sub.DailyDeductionRate,
             SmsBalance = sub.SmsBalance,
             HasChat = sub.HasChat,
+            HasBot = sub.HasBot,
             MembershipActive = sub.MembershipBalance > 0,
             Deductions = deductions,
             SmsLogs = smsLogs,
@@ -177,7 +189,8 @@ public class CompanySubscriptionService
             {
                 MembershipUnitCredit = 1_000_000,
                 SmsUnitPrice = 25_000,
-                ChatUnitPricePerDay = 333_333
+                ChatUnitPricePerDay = 333_333,
+                BotUnitPrice = 10_000_000
             };
 
         var chatActivated = false;
@@ -190,7 +203,7 @@ public class CompanySubscriptionService
                 ? line.ItemType
                 : line.CatalogItem?.ItemType ?? SubscriptionItemType.Daily;
 
-            var (credit, smsQty, enablesChat) = SubscriptionPricingHelper.CalcLineBenefits(
+            var (credit, smsQty, enablesChat, enablesBot) = SubscriptionPricingHelper.CalcLineBenefits(
                 itemType, line.Quantity, basePricing);
 
             sub.MembershipBalance += credit;
@@ -200,6 +213,8 @@ public class CompanySubscriptionService
                 sub.HasChat = true;
                 chatActivated = true;
             }
+            if (enablesBot)
+                sub.HasBot = true;
         }
 
         sub.UpdatedAt = DateTime.Now;
@@ -291,6 +306,70 @@ public class CompanySubscriptionService
                 ? "پیامک ثبت شد (ارسال واقعی به‌زودی فعال می‌شود)"
                 : $"{mobiles.Count} پیامک ثبت شد (ارسال واقعی به‌زودی فعال می‌شود)"
         };
+    }
+
+    public async Task<List<string>> ResolveSmsMobilesAsync(int companyId, SendSmsRequestDto dto)
+    {
+        var mobiles = new List<string>();
+
+        if (dto.UserIds.Count > 0)
+        {
+            var fromUsers = await _db.UserCompanies.AsNoTracking()
+                .Where(uc => uc.CompanyId == companyId && uc.IsActive && dto.UserIds.Contains(uc.UserId))
+                .Select(uc => uc.User.Mobile)
+                .ToListAsync();
+
+            foreach (var m in fromUsers)
+            {
+                var normalized = NormalizeMobile(m);
+                if (!string.IsNullOrWhiteSpace(normalized))
+                    mobiles.Add(normalized);
+            }
+        }
+
+        var manual = NormalizeMobile(dto.RecipientMobile);
+        if (!string.IsNullOrWhiteSpace(manual))
+            mobiles.Add(manual);
+
+        return mobiles.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    public async Task<List<(string Phone, string Text)>> ResolvePersonalizedMobilesAsync(
+        int companyId,
+        List<PersonalizedSmsItemDto> items)
+    {
+        if (items is not { Count: > 0 })
+            return [];
+
+        var userIds = items.Select(i => i.UserId).Distinct().ToList();
+        var mobilesByUser = await _db.UserCompanies.AsNoTracking()
+            .Where(uc => uc.CompanyId == companyId && uc.IsActive && userIds.Contains(uc.UserId))
+            .Select(uc => new { uc.UserId, uc.User.Mobile })
+            .ToListAsync();
+
+        var mobileMap = new Dictionary<int, string>();
+        foreach (var row in mobilesByUser)
+        {
+            var normalized = NormalizeMobile(row.Mobile);
+            if (!string.IsNullOrWhiteSpace(normalized) && !mobileMap.ContainsKey(row.UserId))
+                mobileMap[row.UserId] = normalized;
+        }
+
+        var prepared = new List<(string Mobile, string Body)>();
+        foreach (var item in items)
+        {
+            if (!mobileMap.TryGetValue(item.UserId, out var mobile))
+                continue;
+            var body = (item.MessageBody ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(body))
+                continue;
+            prepared.Add((mobile, body));
+        }
+
+        return prepared
+            .GroupBy(x => x.Mobile)
+            .Select(g => g.Last())
+            .ToList();
     }
 
     public async Task<SendSmsResultDto> SendPersonalizedSmsAsync(
@@ -434,6 +513,9 @@ public class CompanySubscriptionService
             case SubscriptionItemType.Chat:
                 sub.HasChat = true;
                 break;
+            case SubscriptionItemType.Bot:
+                sub.HasBot = true;
+                break;
         }
 
         sub.UpdatedAt = DateTime.Now;
@@ -480,7 +562,7 @@ public class CompanySubscriptionService
             .Select(p => new ChatPurchaseDto
             {
                 Id = p.Id,
-                PurchasedAt = p.PurchasedAt.ToString("yyyy/MM/dd HH:mm"),
+                PurchasedAt = JalaliDateHelper.FormatDateTime(p.PurchasedAt),
                 Amount = p.Amount,
                 Description = p.Description,
                 PurchaseType = p.PackageId is not null ? "بسته ترکیبی" : "خرید تکی"
@@ -569,6 +651,7 @@ public class CompanySubscriptionService
         MembershipCredit = i.MembershipCredit,
         SmsQuantity = i.SmsQuantity,
         EnablesChat = i.EnablesChat,
+        EnablesBot = i.EnablesBot,
         IsActive = i.IsActive,
         SortOrder = i.SortOrder
     };
@@ -578,6 +661,7 @@ public class CompanySubscriptionService
         SubscriptionItemType.Daily => "روزانه / عضویت",
         SubscriptionItemType.Sms => "پیامک",
         SubscriptionItemType.Chat => "چت",
+        SubscriptionItemType.Bot => "ربات",
         _ => type.ToString()
     };
 

@@ -12,15 +12,18 @@ public class DebtorController : BaseController
 {
     private readonly DebtorService _debtorService;
     private readonly CompanySubscriptionService _subscriptionService;
+    private readonly ClubNotifyService _notifyService;
     private readonly PoolManagerContext _db;
 
     public DebtorController(
         DebtorService debtorService,
         CompanySubscriptionService subscriptionService,
+        ClubNotifyService notifyService,
         PoolManagerContext db)
     {
         _debtorService = debtorService;
         _subscriptionService = subscriptionService;
+        _notifyService = notifyService;
         _db = db;
     }
 
@@ -41,17 +44,31 @@ public class DebtorController : BaseController
             var list = await _debtorService.GetDebtorsAsync(companyId);
 
             var smsBalance = 0;
+            var bots = new List<BotChannelOptionDto>();
+            var hasBot = false;
             if (canSendSms)
             {
                 var status = await _subscriptionService.GetStatusAsync(companyId);
                 smsBalance = status.SmsBalance;
+                hasBot = status.HasBot;
+                if (hasBot)
+                    bots = await _notifyService.GetBotChannelsAsync();
             }
 
             var sample = list.FirstOrDefault() ?? new DebtorListItemDto
             {
                 FullName = "علی رضایی",
                 TotalDebt = 1_500_000,
-                PackagesSummary = "تکواندو"
+                PackagesSummary = "تکواندو: 1,500,000 ریال",
+                Packages =
+                [
+                    new DebtorPackageDebtDto
+                    {
+                        UserCompanyServiceId = 1,
+                        ServiceName = "تکواندو",
+                        DebtAmount = 1_500_000
+                    }
+                ]
             };
 
             return ApiSuccessResult<object>.Create(new
@@ -59,7 +76,10 @@ public class DebtorController : BaseController
                 debtors = list,
                 smsBalance,
                 canSendSms,
+                hasBot,
                 clubName,
+                bots,
+                socialBotsConfigured = bots.Count > 0,
                 defaultPreview = DebtorService.BuildDefaultDebtMessage(sample, clubName)
             }, title: "موفق");
         });

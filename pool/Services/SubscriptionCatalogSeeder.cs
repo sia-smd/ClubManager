@@ -15,10 +15,14 @@ public static class SubscriptionCatalogSeeder
                 MembershipUnitPrice = 1_000_000,
                 MembershipUnitCredit = 1_000_000,
                 SmsUnitPrice = 25_000,
-                ChatUnitPricePerDay = 333_333
+                ChatUnitPricePerDay = 333_333,
+                BotUnitPrice = 10_000_000
             });
             await db.SaveChangesAsync();
         }
+
+        // برای دیتابیس‌های موجود که کاتالوگ دارند، فقط آیتم ربات را اضافه کن
+        await EnsureBotCatalogItemAsync(db, logger);
 
         if (await db.SubscriptionCatalogItems.AnyAsync())
             return;
@@ -79,7 +83,20 @@ public static class SubscriptionCatalogSeeder
             IsActive = true
         };
 
-        db.SubscriptionCatalogItems.AddRange(daily30, daily60, sms200, chat);
+        var bot = new SubscriptionCatalogItem
+        {
+            Name = "اشتراک ربات بله / تلگرام",
+            Description = "فعال‌سازی ربات اطلاع‌رسانی و مانیتور ربات برای باشگاه",
+            ItemType = SubscriptionItemType.Bot,
+            Quantity = 1,
+            OriginalPrice = 10_000_000,
+            Price = 10_000_000,
+            EnablesBot = true,
+            SortOrder = 5,
+            IsActive = true
+        };
+
+        db.SubscriptionCatalogItems.AddRange(daily30, daily60, sms200, chat, bot);
         await db.SaveChangesAsync();
 
         var bronze = new SubscriptionPackage
@@ -114,6 +131,27 @@ public static class SubscriptionCatalogSeeder
         db.SubscriptionPackages.AddRange(bronze, platinum);
         await db.SaveChangesAsync();
 
-        logger?.LogInformation("Subscription catalog seeded: 4 items, 2 packages.");
+        logger?.LogInformation("Subscription catalog seeded: 5 items, 2 packages.");
+    }
+
+    private static async Task EnsureBotCatalogItemAsync(PoolManagerContext db, ILogger? logger)
+    {
+        if (await db.SubscriptionCatalogItems.AnyAsync(i => i.ItemType == SubscriptionItemType.Bot))
+            return;
+
+        db.SubscriptionCatalogItems.Add(new SubscriptionCatalogItem
+        {
+            Name = "اشتراک ربات بله / تلگرام",
+            Description = "فعال‌سازی ربات اطلاع‌رسانی و مانیتور ربات برای باشگاه",
+            ItemType = SubscriptionItemType.Bot,
+            Quantity = 1,
+            OriginalPrice = 10_000_000,
+            Price = 10_000_000,
+            EnablesBot = true,
+            SortOrder = 50,
+            IsActive = true
+        });
+        await db.SaveChangesAsync();
+        logger?.LogInformation("Seeded Bot subscription catalog item.");
     }
 }

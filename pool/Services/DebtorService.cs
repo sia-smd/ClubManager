@@ -8,12 +8,12 @@ namespace pool.Services;
 public class DebtorService
 {
     private readonly PoolManagerContext _db;
-    private readonly CompanySubscriptionService _subscriptionService;
+    private readonly ClubNotifyService _notify;
 
-    public DebtorService(PoolManagerContext db, CompanySubscriptionService subscriptionService)
+    public DebtorService(PoolManagerContext db, ClubNotifyService notify)
     {
         _db = db;
-        _subscriptionService = subscriptionService;
+        _notify = notify;
     }
 
     public async Task<List<DebtorListItemDto>> GetDebtorsAsync(int companyId)
@@ -69,7 +69,7 @@ public class DebtorService
                     FullName = string.IsNullOrWhiteSpace(name) ? "بدون نام" : name,
                     Mobile = user?.Mobile,
                     TotalDebt = packages.Sum(p => p.DebtAmount),
-                    PackagesSummary = string.Join("، ", packages.Select(p => p.ServiceName)),
+                    PackagesSummary = FormatPackagesSummary(packages),
                     Packages = packages
                 };
             })
@@ -79,13 +79,121 @@ public class DebtorService
             .ToList();
     }
 
+    public static string FormatPackagesSummary(IEnumerable<DebtorPackageDebtDto> packages)
+    {
+        var list = packages?
+            .Where(p => p.DebtAmount > 0)
+            .OrderByDescending(p => p.DebtAmount)
+            .ToList() ?? [];
+        if (list.Count == 0)
+            return "";
+        return string.Join(" | ", list.Select(p =>
+            $"{(string.IsNullOrWhiteSpace(p.ServiceName) ? "پکیج" : p.ServiceName)}: {p.DebtAmount:N0} ریال"));
+    }
+
     public static string BuildDefaultDebtMessage(DebtorListItemDto debtor, string? clubName = null)
     {
         var name = string.IsNullOrWhiteSpace(debtor.FullName) ? "عضو گرامی" : debtor.FullName.Trim();
-        var debtText = debtor.TotalDebt.ToString("N0");
-        var packages = string.IsNullOrWhiteSpace(debtor.PackagesSummary) ? "دوره ثبت‌نامی" : debtor.PackagesSummary;
         var club = string.IsNullOrWhiteSpace(clubName) ? "باشگاه" : clubName.Trim();
-        return $"سلام {name}، شما مبلغ {debtText} ریال بدهی بابت «{packages}» در {club} دارید. لطفاً نسبت به تسویه اقدام فرمایید.";
+        var packages = (debtor.Packages ?? [])
+            .Where(p => p.DebtAmount > 0)
+            .OrderByDescending(p => p.DebtAmount)
+            .ToList();
+
+        if (packages.Count == 0)
+            return $"سلام {name}، در حال حاضر بدهی ثبت‌شده‌ای برای شما در {club} وجود ندارد.";
+
+        var lines = new List<string>
+        {
+            $"سلام {name}، بدهی‌های شما در {club}:"
+        };
+
+        foreach (var p in packages)
+        {
+            var pkg = string.IsNullOrWhiteSpace(p.ServiceName) ? "پکیج" : p.ServiceName.Trim();
+            lines.Add($"• {pkg}: {p.DebtAmount:N0} ریال");
+        }
+
+        if (packages.Count > 1)
+            lines.Add($"جمع کل: {debtor.TotalDebt:N0} ریال");
+
+        lines.Add("لطفاً نسبت به تسویه اقدام فرمایید.");
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>وضعیت بدهی یک عضو با شماره موبایل (برای ربات بله/تلگرام).</summary>
+    public async Task<BotDebtStatusDto> GetDebtStatusByMobileAsync(int companyId, string? mobile)
+    {
+        var normalized = LoginIdentifierNormalizer.Normalize(mobile);
+        if (!LoginIdentifierNormalizer.IsValidMobile(normalized))
+        {
+            return new BotDebtStatusDto
+            {
+                Found = false,
+                Message = "شماره موبایل معتبر نیست. لطفاً با /link شماره صحیح را ثبت کنید."
+            };
+        }
+
+        var clubName = await _db.Companies.AsNoTracking()
+            .Where(c => c.Id == companyId)
+            .Select(c => c.CompanyName)
+            .FirstOrDefaultAsync();
+
+        var user = await _db.Users.AsNoTracking()
+            .Where(u => u.Mobile == normalized || u.Username == normalized)
+            .Select(u => new { u.Id, u.FirstName, u.LastName, u.Mobile })
+            .FirstOrDefaultAsync();
+
+        if (user is null)
+        {
+            // تطبیق نرم‌تر (۰های اول / ۹۸)
+            var candidates = await _db.Users.AsNoTracking()
+                .Where(u => u.Mobile != null && u.Mobile != "")
+                .Select(u => new { u.Id, u.FirstName, u.LastName, u.Mobile })
+                .ToListAsync();
+            var match = candidates.FirstOrDefault(u => LoginIdentifierNormalizer.AreEquivalent(u.Mobile, normalized));
+            if (match is null)
+            {
+                return new BotDebtStatusDto
+                {
+                    Found = false,
+                    Message = "با این شماره در باشگاه عضوی پیدا نشد. اگر عضو هستید، همان موبایل ثبت‌نام را بفرستید."
+                };
+            }
+
+            user = match;
+        }
+
+        var debtors = await GetDebtorsAsync(companyId);
+        var debtor = debtors.FirstOrDefault(d => d.UserId == user.Id);
+        var fullName = ((user.FirstName ?? "") + " " + (user.LastName ?? "")).Trim();
+        if (string.IsNullOrWhiteSpace(fullName))
+            fullName = "عضو گرامی";
+
+        if (debtor is null || debtor.TotalDebt <= 0)
+        {
+            return new BotDebtStatusDto
+            {
+                Found = true,
+                UserId = user.Id,
+                FullName = fullName,
+                TotalDebt = 0,
+                PackagesSummary = "",
+                Packages = [],
+                Message = $"سلام {fullName}، در حال حاضر بدهی ثبت‌شده‌ای برای شما{(string.IsNullOrWhiteSpace(clubName) ? "" : $" در {clubName}")} وجود ندارد ✅"
+            };
+        }
+
+        return new BotDebtStatusDto
+        {
+            Found = true,
+            UserId = debtor.UserId,
+            FullName = debtor.FullName,
+            TotalDebt = debtor.TotalDebt,
+            PackagesSummary = debtor.PackagesSummary,
+            Packages = debtor.Packages,
+            Message = BuildDefaultDebtMessage(debtor, clubName)
+        };
     }
 
     public async Task<SendSmsResultDto> SendDebtorsSmsAsync(
@@ -132,6 +240,12 @@ public class DebtorService
             }
         }
 
-        return await _subscriptionService.SendPersonalizedSmsAsync(companyId, items, sentByUserId);
+        return await _notify.SendPersonalizedAsync(
+            companyId,
+            items,
+            sentByUserId,
+            dto.ChannelSms,
+            dto.ChannelBale,
+            dto.BotIds);
     }
 }

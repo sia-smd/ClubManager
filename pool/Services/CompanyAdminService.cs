@@ -149,6 +149,7 @@ public class CompanyAdminService
                 DailyDeductionRate = dailyRate,
                 SmsBalance = 0,
                 HasChat = false,
+                HasBot = false,
                 UpdatedAt = DateTime.Now
             });
 

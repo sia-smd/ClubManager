@@ -69,7 +69,8 @@
                 classList.innerHTML = `
                     <div class="attendance-empty is-compact">
                         <i class="bi bi-calendar-x"></i>
-                        <p>امروز کلاسی برنامه‌ریزی نشده است</p>
+                        <p>الان کلاسی برای ثبت حضور باز نیست</p>
+                        <p class="small text-muted mb-0">فقط کلاس‌هایی که در بازه زمانی حضور (۳۰ دقیقه قبل تا ۳۰ دقیقه بعد) هستند نمایش داده می‌شوند.</p>
                     </div>`;
                 return;
             }

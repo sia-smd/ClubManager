@@ -117,7 +117,9 @@ window.IncomeReportUi = (function () {
             PoolTable.col.index("#", { badge: true })
         ];
         if (!hideDate) {
-            cols.push(PoolTable.col.text("paidDate", "تاریخ", { render: (r) => dash(r.paidDate) }));
+            cols.push(PoolTable.col.text("paidDate", "تاریخ", {
+                render: (r) => PoolApi.formatDate(r.paidDate)
+            }));
         }
         cols.push(
             PoolTable.col.text("serviceName", "پکیج", { render: (r) => dash(r.serviceName) }),
@@ -231,7 +233,7 @@ window.IncomeReportUi = (function () {
                 metaEl.innerHTML = `
                     <div class="credit-detail-meta-row d-flex flex-wrap gap-3">
                         <span>شماره: <strong>#${fmtMoney(data.creditId)}</strong></span>
-                        ${data.paidDate ? `<span>تاریخ: <strong>${dash(data.paidDate)}</strong></span>` : ""}
+                        ${data.paidDate ? `<span>تاریخ: <strong>${PoolApi.formatDate(data.paidDate)}</strong></span>` : ""}
                         <span>جمع نهایی: <strong class="text-primary">${fmtMoney(data.totalFinalPrice)} ریال</strong></span>
                     </div>
                     <div class="credit-detail-summary mt-3">

@@ -141,6 +141,7 @@
 .sub-stat-clickable { cursor: pointer; transition: box-shadow 0.15s ease, transform 0.15s ease; }
 .sub-stat-clickable:hover { box-shadow: var(--app-shadow); transform: translateY(-1px); }
 .sub-stat-icon.chat { background: rgba(16, 185, 129, 0.12); color: var(--app-success); }
+.sub-stat-icon.bot { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
 .sub-stat-icon.status { background: rgba(245, 158, 11, 0.12); color: var(--app-warning); }
 
 .sub-stat-label {
@@ -285,6 +286,7 @@
 .sub-plan-icon.type-daily { background: rgba(37, 99, 235, 0.12); color: var(--app-primary); }
 .sub-plan-icon.type-sms { background: rgba(6, 182, 212, 0.12); color: #0891b2; }
 .sub-plan-icon.type-chat { background: rgba(16, 185, 129, 0.12); color: var(--app-success); }
+.sub-plan-icon.type-bot { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
 .sub-plan-icon.type-combo { background: rgba(168, 85, 247, 0.12); color: #9333ea; }
 
 .sub-plan-name {
