@@ -5,6 +5,41 @@
 <div class="container">
     @await Html.PartialAsync("_PageToolbar")
 
+    <div class="admin-card shadow-sm mb-3 user-search-card">
+        <div class="p-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-lg-6">
+                    <label class="form-label small text-muted mb-1" for="userSearchInput">جستجوی کاربران</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white">
+                            <i class="bi bi-search text-muted"></i>
+                        </span>
+                        <input type="search"
+                               class="form-control"
+                               id="userSearchInput"
+                               placeholder="نام، نام خانوادگی، موبایل، کد ملی یا نقش..."
+                               autocomplete="off" />
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label class="form-label small text-muted mb-1" for="userSearchRole">نقش</label>
+                    <select id="userSearchRole" class="form-select form-select-sm">
+                        <option value="">همه نقش‌ها</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg-3 d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="userSearchClear">
+                        پاک کردن
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="userSearchReload">
+                        <i class="bi bi-arrow-clockwise"></i> بروزرسانی
+                    </button>
+                </div>
+            </div>
+            <div id="userSearchCount" class="small text-muted mt-2 mb-0"></div>
+        </div>
+    </div>
+
     <div class="admin-card">
         <div id="poolTable"></div>
     </div>

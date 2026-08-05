@@ -148,6 +148,25 @@ public class SendSmsRequestDto
     public string MessageBody { get; set; } = "";
 }
 
+public class SmsSearchRequestDto
+{
+    public string? Query { get; set; }
+    public int Limit { get; set; } = 12;
+}
+
+public class SmsClassRecipientsRequestDto
+{
+    public int CompanyServiceId { get; set; }
+}
+
+public class SmsClassOptionDto
+{
+    public int CompanyServiceId { get; set; }
+    public string ServiceName { get; set; } = "";
+    public bool IsOpenAccess { get; set; }
+    public int ActiveStudentCount { get; set; }
+}
+
 public class SmsRecipientDto
 {
     public int UserId { get; set; }

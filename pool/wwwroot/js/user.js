@@ -36,6 +36,8 @@
     let smsTargetUserId = 0;
     let existingUserMode = false;
     let existingUserInClub = false;
+    let allUsers = [];
+    let searchTimer = null;
 
     function digitCount(value) {
         return (PoolApi.normalizeDigits(value || "").match(/\d/g) || []).length;
@@ -211,10 +213,74 @@
                     return `<option value="${r.id}">${PoolApi.escapeHtml(label)}</option>`;
                 }).join("");
             rolesLoaded = roles.length > 0;
+            populateSearchRoleFilter(roles);
         } catch {
             roleSelect.innerHTML = '<option value="">خطا در بارگذاری نقش‌ها</option>';
             rolesLoaded = false;
         }
+    }
+
+    function populateSearchRoleFilter(roles) {
+        const sel = document.getElementById("userSearchRole");
+        if (!sel) return;
+        const current = sel.value;
+        sel.innerHTML = '<option value="">همه نقش‌ها</option>' +
+            (roles || []).map((r) => {
+                const label = r.farsiName || r.roleName || ("نقش " + r.id);
+                return `<option value="${r.id}">${PoolApi.escapeHtml(label)}</option>`;
+            }).join("");
+        if (current && [...sel.options].some((o) => o.value === current)) {
+            sel.value = current;
+        }
+    }
+
+    function normalizeSearchText(value) {
+        return PoolApi.normalizeDigits(String(value || ""))
+            .toLowerCase()
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    function getFilteredUsers() {
+        const q = normalizeSearchText(document.getElementById("userSearchInput")?.value || "");
+        const roleId = parseInt(document.getElementById("userSearchRole")?.value || "", 10);
+        return allUsers.filter((u) => {
+            if (roleId > 0 && Number(u.roleId) !== roleId) return false;
+            if (!q) return true;
+            const hay = normalizeSearchText([
+                u.firstName,
+                u.lastName,
+                `${u.firstName || ""} ${u.lastName || ""}`,
+                u.mobile,
+                u.nationalId,
+                u.roleFarsiName,
+                u.roleName
+            ].join(" "));
+            return hay.includes(q);
+        });
+    }
+
+    function updateSearchCount(filteredLength) {
+        const el = document.getElementById("userSearchCount");
+        if (!el) return;
+        const total = allUsers.length;
+        const hasFilter = !!(document.getElementById("userSearchInput")?.value.trim()
+            || document.getElementById("userSearchRole")?.value);
+        if (!total) {
+            el.textContent = "";
+            return;
+        }
+        if (!hasFilter) {
+            el.textContent = `${total.toLocaleString("fa-IR")} کاربر`;
+            return;
+        }
+        el.textContent = `${filteredLength.toLocaleString("fa-IR")} از ${total.toLocaleString("fa-IR")} کاربر`;
+    }
+
+    function applyUserFilters() {
+        const filtered = getFilteredUsers();
+        table.setData(filtered);
+        updateSearchCount(filtered.length);
     }
 
     let table = PoolTable.createTable({
@@ -258,14 +324,36 @@
         try {
             const result = await PoolApi.post(urls.list, {});
             if (!PoolApi.isSuccess(result)) {
+                allUsers = [];
                 table.setError(PoolApi.getMessage(result));
+                updateSearchCount(0);
                 return;
             }
-            table.setData(result.data || []);
+            allUsers = result.data || [];
+            applyUserFilters();
         } catch {
+            allUsers = [];
             table.setError("خطا در ارتباط با سرور");
+            updateSearchCount(0);
         }
     }
+
+    document.getElementById("userSearchInput")?.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(applyUserFilters, 250);
+    });
+    document.getElementById("userSearchRole")?.addEventListener("change", applyUserFilters);
+    document.getElementById("userSearchClear")?.addEventListener("click", () => {
+        const input = document.getElementById("userSearchInput");
+        const role = document.getElementById("userSearchRole");
+        if (input) input.value = "";
+        if (role) role.value = "";
+        applyUserFilters();
+        input?.focus();
+    });
+    document.getElementById("userSearchReload")?.addEventListener("click", () => {
+        loadTable();
+    });
 
     function setPasswordMode(isEdit) {
         if (!passwordInput || existingUserMode) return;

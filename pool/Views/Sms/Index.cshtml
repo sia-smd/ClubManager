@@ -18,7 +18,7 @@
         <header class="sms-header admin-card mb-3">
             <div>
                 <h1 class="h4 mb-1"><i class="bi bi-send text-primary me-1"></i> ارسال پیامک</h1>
-                <p class="text-muted small mb-0">گیرندگان را انتخاب کنید و پیام را در پایین صفحه ارسال کنید.</p>
+                <p class="text-muted small mb-0">با جستجو گیرنده را پیدا کنید، انتخاب کنید و پیام را بفرستید.</p>
             </div>
             <div class="sms-balance-pill">
                 <span class="text-muted small">اعتبار باقی‌مانده</span>
@@ -32,16 +32,48 @@
         </div>
 
         <div id="smsMain" class="d-none">
-            <section class="admin-card mb-3">
-                <div class="sms-toolbar">
-                    <input type="search" class="form-control" id="smsUserSearch" placeholder="جستجو نام، موبایل، نقش..." />
-                    <div class="sms-toolbar-actions">
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSmsSelectAll">انتخاب همه</button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSmsClearAll">پاک کردن</button>
-                        <span class="sms-selected-count" id="smsSelectedCount">۰ نفر انتخاب شده</span>
+            <section class="admin-card mb-3 sms-picker-card">
+                <label class="form-label" for="smsUserSearch">جستجوی گیرنده</label>
+                <div class="sms-search-wrap">
+                    <div class="sms-search-input-wrap">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search"
+                               class="form-control"
+                               id="smsUserSearch"
+                               placeholder="نام، نام خانوادگی یا شماره موبایل..."
+                               autocomplete="off"
+                               aria-autocomplete="list"
+                               aria-controls="smsSearchResults" />
+                    </div>
+                    <div id="smsSearchResults" class="sms-search-results d-none" role="listbox"></div>
+                </div>
+                <p class="form-text mb-0 mt-2">حداقل ۲ حرف بنویسید تا نتایج نمایش داده شود.</p>
+
+                <div class="sms-class-picker mt-3">
+                    <label class="form-label" for="smsClassSelect">یا انتخاب یک کلاس / پکیج</label>
+                    <div class="sms-class-row">
+                        <select id="smsClassSelect" class="form-select">
+                            <option value="">انتخاب کلاس...</option>
+                        </select>
+                        <button type="button" class="btn btn-outline-primary d-none" id="btnSmsAddClass" disabled>
+                            افزودن شاگردان
+                        </button>
+                    </div>
+                    <p class="form-text mb-0 mt-2" id="smsClassHint">با انتخاب کلاس، لیست گیرندگان پاک و شاگردان همان کلاس جایگزین می‌شوند.</p>
+                </div>
+
+                <div class="sms-selected-panel mt-3">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <strong class="sms-selected-title">گیرندگان انتخاب‌شده</strong>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="sms-selected-count" id="smsSelectedCount">۰ نفر</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSmsClearAll">پاک کردن همه</button>
+                        </div>
+                    </div>
+                    <div id="smsSelectedBox" class="sms-selected-box">
+                        <div class="sms-selected-empty" id="smsSelectedEmpty">هنوز گیرنده‌ای انتخاب نشده است</div>
                     </div>
                 </div>
-                <div id="smsRecipientGrid" class="row g-3 sms-recipient-grid"></div>
             </section>
 
             <section class="admin-card sms-compose">

@@ -1,0 +1,282 @@
+.debtors-page {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.debtors-loading {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: #6c757d;
+}
+
+.debtors-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.35rem;
+  flex-wrap: wrap;
+}
+
+.debtors-header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.debtors-stat,
+.debtors-balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.debtors-stat {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.debtors-balance {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.debtors-list-card,
+.debtors-sms-card {
+  padding: 1.1rem 1.25rem;
+}
+
+.debtors-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.debtors-check-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin: 0;
+}
+
+.debtors-selected-count {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+#debtorsTable .debtors-row-selected {
+  background: #f8fbff;
+}
+
+#debtorsTable .debtors-row-check,
+.debtors-m-item .debtors-row-check {
+  cursor: pointer;
+}
+
+.debtors-desk-phone {
+  white-space: nowrap;
+}
+
+/* Mobile cards */
+.debtors-m-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.debtors-m-empty {
+  text-align: center;
+  color: #64748b;
+  padding: 1.75rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.debtors-m-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.7rem;
+  align-items: flex-start;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  padding: 0.75rem 0.8rem;
+  margin: 0;
+}
+
+.debtors-m-item.is-checked {
+  border-color: #93c5fd;
+  background: #f8fbff;
+}
+
+.debtors-m-item .form-check-input {
+  margin-top: 0.25rem;
+}
+
+.debtors-m-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.debtors-m-name {
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.debtors-m-debt {
+  flex-shrink: 0;
+  font-weight: 800;
+  color: #b91c1c;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.debtors-m-phone {
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+  color: #64748b;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.debtors-m-packages {
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  color: #475569;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.debtors-m-index {
+  margin-top: 0.35rem;
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.debtors-m-pager {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #eef2f7;
+}
+
+.debtors-m-pager-info,
+.debtors-m-pager-num {
+  font-size: 0.78rem;
+  color: #64748b;
+  text-align: center;
+}
+
+.debtors-m-pager-btns {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.debtors-mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.debtors-mode-card {
+  display: block;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.85rem 0.9rem;
+  cursor: pointer;
+  background: #fff;
+  margin: 0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.debtors-mode-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.debtors-mode-card.is-active {
+  border-color: #3b82f6;
+  background: #eff6ff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.debtors-mode-title {
+  display: block;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 0.25rem;
+}
+
+.debtors-mode-desc {
+  display: block;
+  font-size: 0.78rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.debtors-default-box {
+  border: 1px dashed #f59e0b;
+  background: #fffbeb;
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+}
+
+.debtors-default-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #92400e;
+  margin-bottom: 0.45rem;
+}
+
+.debtors-default-preview {
+  background: #fff;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 0.75rem 0.85rem;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: #1f2937;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 991.98px) {
+  .debtors-page {
+    max-width: none;
+  }
+
+  .debtors-list-card,
+  .debtors-sms-card,
+  .debtors-header {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .debtors-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}

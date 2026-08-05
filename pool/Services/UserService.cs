@@ -147,6 +147,114 @@ public class UserService
             })
             .ToListAsync();
 
+    public async Task<List<SmsRecipientDto>> SearchSmsRecipientsAsync(int companyId, string? query, int limit = 12)
+    {
+        limit = Math.Clamp(limit <= 0 ? 12 : limit, 1, 30);
+        var q = (query ?? "").Trim();
+        if (q.Length < 2)
+            return [];
+
+        var digits = new string(q.Where(char.IsDigit).ToArray());
+
+        var baseQuery = _db.UserCompanies.AsNoTracking()
+            .Where(uc => uc.CompanyId == companyId && uc.IsActive && uc.User.IsActive != false)
+            .Where(uc => uc.User.Mobile != null && uc.User.Mobile != "");
+
+        if (digits.Length >= 3)
+        {
+            baseQuery = baseQuery.Where(uc =>
+                (uc.User.Mobile != null && uc.User.Mobile.Contains(digits))
+                || (uc.User.FirstName != null && uc.User.FirstName.Contains(q))
+                || (uc.User.LastName != null && uc.User.LastName.Contains(q))
+                || ((uc.User.FirstName ?? "") + " " + (uc.User.LastName ?? "")).Contains(q));
+        }
+        else
+        {
+            baseQuery = baseQuery.Where(uc =>
+                (uc.User.FirstName != null && uc.User.FirstName.Contains(q))
+                || (uc.User.LastName != null && uc.User.LastName.Contains(q))
+                || ((uc.User.FirstName ?? "") + " " + (uc.User.LastName ?? "")).Contains(q)
+                || (uc.User.Mobile != null && uc.User.Mobile.Contains(q)));
+        }
+
+        return await baseQuery
+            .OrderBy(uc => uc.User.FirstName)
+            .ThenBy(uc => uc.User.LastName)
+            .Take(limit)
+            .Select(uc => new SmsRecipientDto
+            {
+                UserId = uc.UserId,
+                FullName = ((uc.User.FirstName ?? "") + " " + (uc.User.LastName ?? "")).Trim(),
+                Mobile = uc.User.Mobile,
+                RoleName = uc.Role.FarsiName ?? uc.Role.RoleName ?? ""
+            })
+            .ToListAsync();
+    }
+
+    public async Task<List<SmsClassOptionDto>> GetSmsClassesAsync(int companyId)
+    {
+        var services = await _db.CompanyServices
+            .AsNoTracking()
+            .Include(s => s.UserCompanyServices)
+            .Where(s => s.CompanyId == companyId
+                        && s.IsActive == true
+                        && ((s.Session ?? 0) > 0 || (s.DurationDays ?? 0) > 0))
+            .OrderBy(s => s.ServiceName)
+            .ToListAsync();
+
+        return services.Select(s =>
+        {
+            var activeCount = s.UserCompanyServices?
+                .Count(e => !EnrollmentStatus.IsRemoved(e.StatusId)
+                            && PackageTypeHelper.IsEnrollmentActive(e, s))
+                ?? 0;
+
+            return new SmsClassOptionDto
+            {
+                CompanyServiceId = s.Id,
+                ServiceName = s.ServiceName ?? "",
+                IsOpenAccess = PackageTypeHelper.IsOpenAccess(s),
+                ActiveStudentCount = activeCount
+            };
+        }).ToList();
+    }
+
+    public async Task<List<SmsRecipientDto>> GetClassSmsRecipientsAsync(int companyId, int companyServiceId)
+    {
+        var service = await _db.CompanyServices
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == companyServiceId && s.CompanyId == companyId)
+            ?? throw new InvalidOperationException("کلاس یافت نشد");
+
+        var enrollments = await _db.UserCompanyServices
+            .AsNoTracking()
+            .Include(e => e.User)
+            .Include(e => e.CompanyService)
+            .Where(e => e.CompanyServiceId == companyServiceId)
+            .Where(e => e.StatusId != EnrollmentStatus.Removed)
+            .ToListAsync();
+
+        return enrollments
+            .Where(e => e.UserId is > 0)
+            .Where(e => PackageTypeHelper.IsEnrollmentActive(e, e.CompanyService ?? service))
+            .Where(e => e.User != null && !string.IsNullOrWhiteSpace(e.User.Mobile))
+            .GroupBy(e => e.UserId!.Value)
+            .Select(g =>
+            {
+                var e = g.First();
+                var name = ((e.User!.FirstName ?? "") + " " + (e.User.LastName ?? "")).Trim();
+                return new SmsRecipientDto
+                {
+                    UserId = e.UserId!.Value,
+                    FullName = string.IsNullOrWhiteSpace(name) ? "بدون نام" : name,
+                    Mobile = e.User.Mobile,
+                    RoleName = "شاگرد"
+                };
+            })
+            .OrderBy(x => x.FullName)
+            .ToList();
+    }
+
     public async Task<List<RoleOptionDto>> GetRolesAsync() =>
         await _db.Roles
             .Where(r => r.IsActive != false && r.RoleName != AdminClaims.SuperAdminRoleName)

@@ -101,6 +101,18 @@ public class SubscriptionController : BaseController
 
     [RequirePermission(AppPermissions.SendSms)]
     [HttpPost]
+    public Task<IActionResult> SmsSearch([FromBody] ApiResult<SmsSearchRequestDto>? input) =>
+        TryApiAsync<List<SmsRecipientDto>>(async () =>
+        {
+            var companyId = this.RequireCompanyId();
+            var query = input?.Data?.Query;
+            var limit = input?.Data?.Limit ?? 12;
+            var list = await _userService.SearchSmsRecipientsAsync(companyId, query, limit);
+            return ApiSuccessResult<List<SmsRecipientDto>>.Create(list, title: "موفق");
+        });
+
+    [RequirePermission(AppPermissions.SendSms)]
+    [HttpPost]
     public Task<IActionResult> SendSms([FromBody] ApiResult<SendSmsRequestDto>? input) =>
         TryApiAsync<SendSmsResultDto>(async () =>
         {
@@ -119,6 +131,30 @@ public class SubscriptionController : BaseController
                 return ApiFailedResult<SendSmsResultDto>.Create(result.Message);
 
             return ApiSuccessResult<SendSmsResultDto>.Create(result, title: "موفق", message: result.Message);
+        });
+
+    [RequirePermission(AppPermissions.SendSms)]
+    [HttpPost]
+    public Task<IActionResult> SmsClasses([FromBody] ApiResult<object>? input = null) =>
+        TryApiAsync<List<SmsClassOptionDto>>(async () =>
+        {
+            var companyId = this.RequireCompanyId();
+            var list = await _userService.GetSmsClassesAsync(companyId);
+            return ApiSuccessResult<List<SmsClassOptionDto>>.Create(list, title: "موفق");
+        });
+
+    [RequirePermission(AppPermissions.SendSms)]
+    [HttpPost]
+    public Task<IActionResult> SmsClassRecipients([FromBody] ApiResult<SmsClassRecipientsRequestDto>? input) =>
+        TryApiAsync<List<SmsRecipientDto>>(async () =>
+        {
+            var dto = input?.Data;
+            if (dto is null || dto.CompanyServiceId <= 0)
+                return ApiFailedResult<List<SmsRecipientDto>>.Create("شناسه کلاس نامعتبر است");
+
+            var companyId = this.RequireCompanyId();
+            var list = await _userService.GetClassSmsRecipientsAsync(companyId, dto.CompanyServiceId);
+            return ApiSuccessResult<List<SmsRecipientDto>>.Create(list, title: "موفق");
         });
 
     [RequirePermission(AppPermissions.ManageSubscriptionCatalog)]

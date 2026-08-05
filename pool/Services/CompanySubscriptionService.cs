@@ -293,6 +293,83 @@ public class CompanySubscriptionService
         };
     }
 
+    public async Task<SendSmsResultDto> SendPersonalizedSmsAsync(
+        int companyId,
+        List<PersonalizedSmsItemDto> items,
+        int? userId)
+    {
+        if (items is not { Count: > 0 })
+            return new SendSmsResultDto { Success = false, Message = "حداقل یک گیرنده انتخاب کنید" };
+
+        var sub = await EnsureCompanySubscriptionAsync(companyId);
+        var userIds = items.Select(i => i.UserId).Distinct().ToList();
+        var mobilesByUser = await _db.UserCompanies.AsNoTracking()
+            .Where(uc => uc.CompanyId == companyId && uc.IsActive && userIds.Contains(uc.UserId))
+            .Select(uc => new { uc.UserId, uc.User.Mobile })
+            .ToListAsync();
+
+        var mobileMap = new Dictionary<int, string>();
+        foreach (var row in mobilesByUser)
+        {
+            var normalized = NormalizeMobile(row.Mobile);
+            if (!string.IsNullOrWhiteSpace(normalized) && !mobileMap.ContainsKey(row.UserId))
+                mobileMap[row.UserId] = normalized;
+        }
+
+        var prepared = new List<(string Mobile, string Body)>();
+        foreach (var item in items)
+        {
+            if (!mobileMap.TryGetValue(item.UserId, out var mobile))
+                continue;
+            var body = (item.MessageBody ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(body))
+                continue;
+            prepared.Add((mobile, body));
+        }
+
+        // یک پیامک به‌ازای هر UserId (اگر چندبار آمده باشد آخرین متن)
+        prepared = prepared
+            .GroupBy(x => x.Mobile)
+            .Select(g => g.Last())
+            .ToList();
+
+        if (prepared.Count == 0)
+            return new SendSmsResultDto { Success = false, Message = "گیرنده معتبری با موبایل یافت نشد" };
+
+        if (sub.SmsBalance < prepared.Count)
+            return new SendSmsResultDto
+            {
+                Success = false,
+                Message = $"اعتبار پیامک کافی نیست. نیاز: {prepared.Count} — موجود: {sub.SmsBalance}"
+            };
+
+        foreach (var (mobile, body) in prepared)
+        {
+            _db.CompanySmsLogs.Add(new CompanySmsLog
+            {
+                CompanyId = companyId,
+                RecipientMobile = mobile,
+                MessageBody = body,
+                SmsUnits = 1,
+                SentAt = DateTime.Now,
+                SentByUserId = userId
+            });
+        }
+
+        sub.SmsBalance -= prepared.Count;
+        sub.UpdatedAt = DateTime.Now;
+        await _db.SaveChangesAsync();
+
+        return new SendSmsResultDto
+        {
+            Success = true,
+            SentCount = prepared.Count,
+            Message = prepared.Count == 1
+                ? "پیامک ثبت شد (ارسال واقعی به‌زودی فعال می‌شود)"
+                : $"{prepared.Count} پیامک ثبت شد (ارسال واقعی به‌زودی فعال می‌شود)"
+        };
+    }
+
     private static string? NormalizeMobile(string? mobile)
     {
         if (string.IsNullOrWhiteSpace(mobile)) return null;

@@ -1,8 +1,10 @@
+@using pool.Helper
 @{
     ViewData["Title"] = "کلاس‌ها و شاگردان";
+    var canSendSms = User.HasPermission(AppPermissions.SendSms);
 }
 
-<div class="class-overview-page co-page">
+<div class="class-overview-page co-page" data-can-send-sms="@(canSendSms ? "1" : "0")">
     <div class="class-overview-mobile-bar d-lg-none" id="classMobileBar">
         <label class="class-overview-mobile-label" for="classMobileTrigger">
             <i class="bi bi-collection"></i>
@@ -46,7 +48,23 @@
         </div>
         <div class="col-lg-8 class-overview-main">
             <div class="admin-card p-3 p-md-3 class-overview-students-card">
-                <h2 class="h6 mb-3 d-none d-lg-block" id="studentPanelTitle">شاگردان</h2>
+                <div class="class-overview-students-toolbar d-none d-lg-flex">
+                    <h2 class="h6 mb-0" id="studentPanelTitle">شاگردان</h2>
+                    @if (canSendSms)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btnClassSendSms" disabled>
+                            <i class="bi bi-send"></i> پیامک به شاگردان
+                        </button>
+                    }
+                </div>
+                @if (canSendSms)
+                {
+                    <div class="class-overview-mobile-sms d-lg-none">
+                        <button type="button" class="btn btn-sm btn-outline-primary w-100" id="btnClassSendSmsMobile" disabled>
+                            <i class="bi bi-send"></i> پیامک به شاگردان این کلاس
+                        </button>
+                    </div>
+                }
                 <div id="classSummary" class="class-overview-summary d-none d-lg-flex"></div>
                 <div id="studentList" class="co-student-list-host">
                     <div class="text-muted small py-4 text-center">در حال بارگذاری...</div>
@@ -55,6 +73,32 @@
         </div>
     </div>
 </div>
+
+@if (canSendSms)
+{
+<div class="modal fade" id="classSmsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title">پیامک به شاگردان کلاس</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2" id="classSmsMeta">—</p>
+                <label class="form-label" for="classSmsBody">متن پیامک</label>
+                <textarea class="form-control" id="classSmsBody" rows="4" placeholder="متن پیامک را بنویسید..."></textarea>
+                <div id="classSmsAlert" class="alert d-none mt-3 mb-0 py-2 small" role="alert"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnConfirmClassSms">
+                    <i class="bi bi-send me-1"></i> ارسال
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+}
 
 <div class="modal fade" id="studentDetailModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
@@ -124,5 +168,5 @@
 
 @section Scripts {
     <script src="~/js/api-client.js" asp-append-version="true"></script>
-    <script src="~/js/class-overview.v6.js" asp-append-version="true"></script>
+    <script src="~/js/class-overview.v7.js" asp-append-version="true"></script>
 }

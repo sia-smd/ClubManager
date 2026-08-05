@@ -24,8 +24,10 @@
     var canViewIncomeReports = User.HasPermission(AppPermissions.ViewIncomeReports);
     var canManageClubs = User.HasPermission(AppPermissions.ManageClubs);
     var canManageCatalog = User.HasPermission(AppPermissions.ManageSubscriptionCatalog);
-    var showStaffReportsSection = canRegisterIncome || canManageAttendance || canManageClassStudents || canViewStaffReports;
-    var showUserSection = canManageUsers || canManageRoles || canManageUnits;
+    var showDailyOps = canManageUsers || canManageClassStudents || canManageAttendance
+        || canRegisterIncome || canUseChat || canSendSms;
+    var showFinance = canViewIncomeReports || canViewStaffReports || canManageSubscription;
+    var showSetup = canManagePackages || canManageRoles || canManageUnits || canManageDefinitions;
 }
 
 <nav class="sidebar-nav">
@@ -66,9 +68,42 @@
             <span>داشبورد</span>
         </a>
 
-        @if (showStaffReportsSection)
+        @* Daily operations — most used *@
+        @if (showDailyOps)
         {
-            <div class="sidebar-section-title">گزارشات</div>
+            <div class="sidebar-section-title">عملیات روزانه</div>
+        }
+
+        @if (canManageUsers)
+        {
+            <a class="sidebar-link @(IsActive("User", "Index") || IsActive("User", "Create") ? "active" : "")"
+               href="@Url.Action("Index", "User")">
+                <i class="bi bi-person-plus"></i>
+                <span>مدیریت کاربران</span>
+            </a>
+        }
+
+        @if (canManageClassStudents)
+        {
+            <a class="sidebar-link @(IsActive("ClassOverview", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "ClassOverview")">
+                <i class="bi bi-people"></i>
+                <span>کلاس‌ها و شاگردان</span>
+            </a>
+            <a class="sidebar-link @(IsActive("Debtor", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "Debtor")">
+                <i class="bi bi-exclamation-triangle"></i>
+                <span>بدهکاران</span>
+            </a>
+        }
+
+        @if (canManageAttendance)
+        {
+            <a class="sidebar-link @(IsActive("Attendance", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "Attendance")">
+                <i class="bi bi-clipboard-check"></i>
+                <span>حضور و غیاب</span>
+            </a>
         }
 
         @if (canRegisterIncome)
@@ -85,30 +120,36 @@
             </a>
         }
 
-        @if (canManageAttendance)
-        {
-            <a class="sidebar-link @(IsActive("Attendance", "Index") ? "active" : "")"
-               href="@Url.Action("Index", "Attendance")">
-                <i class="bi bi-clipboard-check"></i>
-                <span>حضور و غیاب</span>
-            </a>
-        }
-
-        @if (canManageClassStudents)
-        {
-            <a class="sidebar-link @(IsActive("ClassOverview", "Index") ? "active" : "")"
-               href="@Url.Action("Index", "ClassOverview")">
-                <i class="bi bi-people"></i>
-                <span>کلاس‌ها و شاگردان</span>
-            </a>
-        }
-
         @if (canUseChat)
         {
             <a class="sidebar-link @(IsActive("Chat", "Index") ? "active" : "")"
                href="@Url.Action("Index", "Chat")">
                 <i class="bi bi-chat-dots"></i>
                 <span>پیام‌ها</span>
+            </a>
+        }
+
+        @if (canSendSms)
+        {
+            <a class="sidebar-link @(IsActive("Sms", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "Sms")">
+                <i class="bi bi-send"></i>
+                <span>ارسال پیامک</span>
+            </a>
+        }
+
+        @* Finance & reports *@
+        @if (showFinance)
+        {
+            <div class="sidebar-section-title">مالی و گزارش</div>
+        }
+
+        @if (canViewIncomeReports)
+        {
+            <a class="sidebar-link @(IsActive("Report", "Income") ? "active" : "")"
+               href="@Url.Action("Income", "Report")">
+                <i class="bi bi-cash-stack"></i>
+                <span>گزارش درآمد</span>
             </a>
         }
 
@@ -120,59 +161,48 @@
                 <span>گزارشات</span>
             </a>
         }
-    }
 
-    @if (canManageClubs || canManageCatalog)
-    {
-        <div class="sidebar-section-title">مدیریت سامانه</div>
-        @if (canManageClubs)
+        @if (canManageSubscription)
         {
-            <a class="sidebar-link @(IsActive("Company", "Index") ? "active" : "")"
-               href="@Url.Action("Index", "Company")">
-                <i class="bi bi-building-add"></i>
-                <span>باشگاه‌ها</span>
+            <a class="sidebar-link @(IsActive("Subscription", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "Subscription")">
+                <i class="bi bi-credit-card-2-front"></i>
+                <span>اشتراک باشگاه</span>
             </a>
         }
-        @if (canManageCatalog)
+
+        @* Setup — less frequent *@
+        @if (showSetup)
         {
-            <a class="sidebar-link @(IsActive("Subscription", "Catalog") ? "active" : "")"
-               href="@Url.Action("Catalog", "Subscription")">
-                <i class="bi bi-box-seam"></i>
-                <span>کاتالوگ اشتراک</span>
+            <div class="sidebar-section-title">تعاریف و تنظیمات</div>
+        }
+
+        @if (canManagePackages)
+        {
+            <a class="sidebar-link @(IsActive("CompanyService", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "CompanyService")">
+                <i class="bi bi-collection"></i>
+                <span>پکیج‌ها</span>
             </a>
         }
-    }
 
-    @if (canManageSubscription)
-    {
-        <a class="sidebar-link @(IsActive("Subscription", "Index") ? "active" : "")"
-           href="@Url.Action("Index", "Subscription")">
-            <i class="bi bi-credit-card-2-front"></i>
-            <span>اشتراک باشگاه</span>
-        </a>
-    }
+        @if (canManageRoles)
+        {
+            <a class="sidebar-link @(IsActive("Role", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "Role")">
+                <i class="bi bi-shield-lock"></i>
+                <span>مدیریت نقش‌ها</span>
+            </a>
+        }
 
-    @if (canSendSms)
-    {
-        <a class="sidebar-link @(IsActive("Sms", "Index") ? "active" : "")"
-           href="@Url.Action("Index", "Sms")">
-            <i class="bi bi-send"></i>
-            <span>ارسال پیامک</span>
-        </a>
-    }
-
-    @if (canViewIncomeReports)
-    {
-        <a class="sidebar-link @(IsActive("Report", "Income") ? "active" : "")"
-           href="@Url.Action("Income", "Report")">
-            <i class="bi bi-cash-stack"></i>
-            <span>گزارش درآمد</span>
-        </a>
-    }
-
-    @if (canManageDefinitions || canManagePackages)
-    {
-        <div class="sidebar-section-title">تعاریف پایه</div>
+        @if (canManageUnits)
+        {
+            <a class="sidebar-link @(IsActive("Unit", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "Unit")">
+                <i class="bi bi-diagram-3"></i>
+                <span>واحدهای سازمانی</span>
+            </a>
+        }
 
         @if (canManageDefinitions)
         {
@@ -203,43 +233,26 @@
             </a>
         }
 
-        @if (canManagePackages)
+        @* Rare system admin *@
+        @if (canManageClubs || canManageCatalog)
         {
-            <a class="sidebar-link @(IsActive("CompanyService", "Index") ? "active" : "")"
-               href="@Url.Action("Index", "CompanyService")">
-                <i class="bi bi-collection"></i>
-                <span>پکیج‌ها</span>
-            </a>
-        }
-    }
-
-    @if (showUserSection)
-    {
-        <div class="sidebar-section-title">کاربران</div>
-
-        @if (canManageUsers)
-        {
-            <a class="sidebar-link @(IsActive("User", "Index") || IsActive("User", "Create") ? "active" : "")"
-               href="@Url.Action("Index", "User")">
-                <i class="bi bi-person-plus"></i>
-                <span>مدیریت کاربران</span>
-            </a>
-        }
-        @if (canManageRoles)
-        {
-            <a class="sidebar-link @(IsActive("Role", "Index") ? "active" : "")"
-               href="@Url.Action("Index", "Role")">
-                <i class="bi bi-shield-lock"></i>
-                <span>مدیریت نقش‌ها</span>
-            </a>
-        }
-        @if (canManageUnits)
-        {
-            <a class="sidebar-link @(IsActive("Unit", "Index") ? "active" : "")"
-               href="@Url.Action("Index", "Unit")">
-                <i class="bi bi-diagram-3"></i>
-                <span>واحدهای سازمانی</span>
-            </a>
+            <div class="sidebar-section-title">مدیریت سامانه</div>
+            @if (canManageClubs)
+            {
+                <a class="sidebar-link @(IsActive("Company", "Index") ? "active" : "")"
+                   href="@Url.Action("Index", "Company")">
+                    <i class="bi bi-building-add"></i>
+                    <span>باشگاه‌ها</span>
+                </a>
+            }
+            @if (canManageCatalog)
+            {
+                <a class="sidebar-link @(IsActive("Subscription", "Catalog") ? "active" : "")"
+                   href="@Url.Action("Catalog", "Subscription")">
+                    <i class="bi bi-box-seam"></i>
+                    <span>کاتالوگ اشتراک</span>
+                </a>
+            }
         }
     }
 </nav>

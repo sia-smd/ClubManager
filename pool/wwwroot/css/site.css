@@ -927,6 +927,28 @@ a {
   overflow: visible;
 }
 
+.user-search-card {
+  overflow: visible;
+}
+
+.user-search-card .input-group-text {
+  border-inline-end: 0;
+}
+
+.user-search-card .input-group .form-control {
+  border-inline-start: 0;
+}
+
+.user-search-card .input-group .form-control:focus {
+  box-shadow: none;
+  border-color: var(--bs-border-color);
+}
+
+.user-search-card .input-group:focus-within {
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
+  border-radius: var(--bs-border-radius-sm);
+}
+
 .debt-filter-toggle {
   color: var(--app-text);
   font-weight: 600;
@@ -2363,6 +2385,18 @@ a {
 
 .class-overview-students-card {
   min-height: 0;
+}
+
+.class-overview-students-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.class-overview-mobile-sms {
+  margin-bottom: 0.65rem;
 }
 
 .student-overview-table {
