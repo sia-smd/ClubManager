@@ -28,7 +28,7 @@
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-buffet-btn" data-bs-toggle="tab" data-bs-target="#tabBuffet" type="button" role="tab">
-                <i class="bi bi-cup-hot"></i> بوفه
+                <i class="bi bi-shop"></i> فروشگاه
             </button>
         </li>
     </ul>
@@ -114,22 +114,48 @@
 
         <div class="tab-pane fade" id="tabBuffet" role="tabpanel">
             <div class="staff-buffet-form">
-                <div class="row g-3 align-items-end">
+                <div class="row g-3 mb-2">
+                    <div class="col-12">
+                        <h6 class="text-muted mb-0"><i class="bi bi-person"></i> مشتری (اختیاری)</h6>
+                        <p class="small text-muted mb-0 mt-1">اگر برای عضو خاصی می‌فروشید، موبایل را وارد کنید؛ در غیر این صورت خالی بگذارید.</p>
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="buffetCustomerMobile">شماره موبایل</label>
+                        <input type="text" class="form-control" id="buffetCustomerMobile" inputmode="numeric" maxlength="11" dir="ltr" placeholder="09xxxxxxxxx" />
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="buffetCustomerFirstName">نام</label>
+                        <input type="text" class="form-control" id="buffetCustomerFirstName" maxlength="50" />
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label class="form-label" for="buffetCustomerLastName">نام خانوادگی</label>
+                        <input type="text" class="form-control" id="buffetCustomerLastName" maxlength="50" />
+                    </div>
+                    <div class="col-md-4 col-lg-3 d-flex align-items-end">
+                        <div id="buffetCustomerInfo" class="alert alert-info py-2 mb-0 w-100 d-none small"></div>
+                    </div>
+                    <input type="hidden" id="buffetCustomerUserId" value="" />
+                </div>
+                <hr class="my-3" />
+                <div class="row g-3 staff-buffet-add-row">
                     <div class="col-md-6 col-lg-5">
-                        <label class="form-label" for="buffetItemId">جنس</label>
+                        <label class="form-label" for="buffetItemId">کالا</label>
                         <select class="form-select" id="buffetItemId">
                             <option value="">در حال بارگذاری...</option>
                         </select>
-                        <div class="form-text" id="buffetItemHint"></div>
+                        <div class="form-text buffet-field-hint" id="buffetItemHint"></div>
                     </div>
                     <div class="col-md-3 col-lg-2">
                         <label class="form-label" for="buffetQuantity">تعداد</label>
                         <input type="number" class="form-control" id="buffetQuantity" value="1" min="1" />
+                        <div class="form-text buffet-field-hint" aria-hidden="true">&nbsp;</div>
                     </div>
                     <div class="col-md-3 col-lg-2">
+                        <label class="form-label buffet-add-label" for="btnBuffetAdd">&nbsp;</label>
                         <button type="button" class="btn btn-outline-primary w-100" id="btnBuffetAdd">
                             <i class="bi bi-plus-lg"></i> افزودن
                         </button>
+                        <div class="form-text buffet-field-hint" aria-hidden="true">&nbsp;</div>
                     </div>
                 </div>
 
@@ -157,7 +183,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="bi bi-credit-card"></i> تکمیل خرید بوفه</h5>
+                <h5 class="modal-title"><i class="bi bi-credit-card"></i> تکمیل خرید فروشگاه</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="buffetCheckoutForm">

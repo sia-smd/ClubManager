@@ -63,7 +63,31 @@ public class BuffetPurchaseCreateDto
     public string? PaidDate { get; set; }
     public int PaidTypeId { get; set; }
     public string? TransactionNumber { get; set; }
+    public int? CustomerUserId { get; set; }
+    public string? CustomerMobile { get; set; }
+    public string? CustomerFirstName { get; set; }
+    public string? CustomerLastName { get; set; }
     public List<BuffetCartLineDto> Lines { get; set; } = [];
+}
+
+public class MyStorePurchaseListItemDto
+{
+    public long CreditId { get; set; }
+    public string? PaidDate { get; set; }
+    public string? CreateDate { get; set; }
+    public long TotalFinalPrice { get; set; }
+    public string? PaidTypeName { get; set; }
+    public string? Description { get; set; }
+    public List<MyStorePurchaseLineDto> Lines { get; set; } = [];
+}
+
+public class MyStorePurchaseLineDto
+{
+    public string ItemName { get; set; } = string.Empty;
+    public string? Unit { get; set; }
+    public int Quantity { get; set; }
+    public long UnitPrice { get; set; }
+    public long LineTotal { get; set; }
 }
 
 public class CreditDetailRequestDto

@@ -35,12 +35,12 @@ public class BuffetItemController : BaseController
         {
             var dto = input?.Data;
             if (dto is null || string.IsNullOrWhiteSpace(dto.ItemName))
-                return ApiFailedResult<BuffetItemDto>.Create("نام ماده غذایی الزامی است");
+                return ApiFailedResult<BuffetItemDto>.Create("نام کالا الزامی است");
 
             var companyId = this.RequireCompanyId();
 
             var created = await _service.CreateAsync(dto, companyId);
-            return ApiSuccessResult<BuffetItemDto>.Create(created, title: "موفق", message: "ماده بوفه ثبت شد");
+            return ApiSuccessResult<BuffetItemDto>.Create(created, title: "موفق", message: "کالا ثبت شد");
         });
 
     [HttpPost]
@@ -54,6 +54,6 @@ public class BuffetItemController : BaseController
             var companyId = this.RequireCompanyId();
 
             var updated = await _service.UpdateAsync(dto, companyId);
-            return ApiSuccessResult<BuffetItemDto>.Create(updated, title: "موفق", message: "ماده بوفه ویرایش شد");
+            return ApiSuccessResult<BuffetItemDto>.Create(updated, title: "موفق", message: "کالا ویرایش شد");
         });
 }

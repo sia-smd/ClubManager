@@ -159,11 +159,13 @@ public class CreditService
             ?? throw new InvalidOperationException("روش پرداخت معتبر نیست");
 
         var buffetType = await _db.TypeServices
-            .Where(x => x.TypeServiceName != null && x.TypeServiceName.Contains(BuffetLabels.TypeNameMarker))
+            .Where(x => x.TypeServiceName != null && (
+                x.TypeServiceName.Contains(BuffetLabels.TypeNameMarker)
+                || x.TypeServiceName.Contains(BuffetLabels.LegacyTypeNameMarker)))
             .OrderBy(x => x.Id)
             .FirstOrDefaultAsync()
             ?? await _db.TypeServices.OrderBy(x => x.Id).FirstOrDefaultAsync()
-            ?? throw new InvalidOperationException("نوع سرویس بوفه در سیستم تعریف نشده است");
+            ?? throw new InvalidOperationException("نوع سرویس فروشگاه در سیستم تعریف نشده است");
 
         var itemIds = dto.Lines.Select(x => x.BuffetItemId).Distinct().ToList();
         var items = await _db.BuffetItems
@@ -171,7 +173,7 @@ public class CreditService
             .ToListAsync();
 
         if (items.Count != itemIds.Count)
-            throw new InvalidOperationException("برخی اقلام بوفه معتبر نیستند");
+            throw new InvalidOperationException("برخی اقلام فروشگاه معتبر نیستند");
 
         var mergedLines = dto.Lines
             .Where(x => x.Quantity > 0)
@@ -199,12 +201,27 @@ public class CreditService
         var paidDate = ParsePaidDate(dto.PaidDate ?? "");
         var description = BuffetLabels.SaleDescriptionPrefix + string.Join("، ", detailPlans.Select(p => $"{p.Item.ItemName} ×{p.Quantity}"));
 
+        int? customerId = null;
+        var hasCustomer =
+            (dto.CustomerUserId is int cuid && cuid > 0)
+            || !string.IsNullOrWhiteSpace(dto.CustomerMobile);
+        if (hasCustomer)
+        {
+            customerId = await _memberService.ResolveCustomerIdAsync(
+                dto.CustomerUserId,
+                dto.CustomerMobile,
+                dto.CustomerFirstName,
+                dto.CustomerLastName,
+                companyId);
+        }
+
         await using var tx = await _db.Database.BeginTransactionAsync();
         try
         {
             var credit = new Credit
             {
                 ByUserId = byUserId,
+                CustomerUserId = customerId,
                 PriceAmount = total,
                 Discount = 0,
                 FinalPrice = total,
@@ -472,6 +489,48 @@ public class CreditService
                     .ToList()
                 : []
         };
+    }
+
+    public async Task<List<MyStorePurchaseListItemDto>> GetMyStorePurchasesAsync(int userId, int companyId)
+    {
+        var credits = await _db.Credits
+            .AsNoTracking()
+            .Include(c => c.PaidType)
+            .Include(c => c.CreditDetails)
+                .ThenInclude(d => d.BuffetItem)
+            .Where(c =>
+                c.CustomerUserId == userId
+                && c.HaveDetail
+                && c.CreditDetails.Any(d => d.BuffetItem.CompanyId == companyId))
+            .OrderByDescending(c => c.CreateDate)
+            .ThenByDescending(c => c.Id)
+            .ToListAsync();
+
+        return credits.Select(c => new MyStorePurchaseListItemDto
+        {
+            CreditId = c.Id,
+            PaidDate = c.PaidDate?.ToString("yyyy-MM-dd"),
+            CreateDate = c.CreateDate?.ToString("yyyy-MM-dd HH:mm"),
+            TotalFinalPrice = c.FinalPrice ?? 0,
+            PaidTypeName = c.PaidType?.PaidTypeName,
+            Description = c.Description,
+            Lines = c.CreditDetails
+                .OrderBy(d => d.Id)
+                .Select(d =>
+                {
+                    var qty = d.Quantity ?? 0;
+                    var linePrice = d.Price ?? 0;
+                    return new MyStorePurchaseLineDto
+                    {
+                        ItemName = d.BuffetItem.ItemName,
+                        Unit = d.BuffetItem.Unit,
+                        Quantity = qty,
+                        UnitPrice = qty > 0 ? linePrice / qty : linePrice,
+                        LineTotal = linePrice
+                    };
+                })
+                .ToList()
+        }).ToList();
     }
 
     private static DateOnly ParsePaidDate(string paidDate)

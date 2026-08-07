@@ -70,7 +70,7 @@ public class CreditController : BaseController
             return ApiSuccessResult<object>.Create(
                 new { id = creditId },
                 title: "موفق",
-                message: "خرید بوفه با موفقیت ثبت شد");
+                message: "خرید فروشگاه با موفقیت ثبت شد");
         });
 
     [HttpPost]

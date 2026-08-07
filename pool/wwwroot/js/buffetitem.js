@@ -20,7 +20,7 @@
         pageSize: 15,
         columns: [
             PoolTable.col.index(),
-            PoolTable.col.text("itemName", "نام ماده"),
+            PoolTable.col.text("itemName", "نام کالا"),
             PoolTable.col.text("category", "دسته"),
             {
                 title: "موجودی",
@@ -111,7 +111,7 @@
     function openModal(mode, item) {
         PoolApi.hideAlert(formAlert);
         recordId.value = mode === "edit" ? item.id : "0";
-        modalTitle.textContent = mode === "edit" ? "ویرایش ماده بوفه" : "افزودن ماده بوفه";
+        modalTitle.textContent = mode === "edit" ? "ویرایش کالا" : "افزودن کالا";
         document.getElementById("itemName").value = item?.itemName || "";
         document.getElementById("category").value = item?.category || "";
         document.getElementById("quantity").value = item?.quantity ?? 0;

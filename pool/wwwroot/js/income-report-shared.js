@@ -225,7 +225,7 @@ window.IncomeReportUi = (function () {
             const data = normalizeDetailData(result.data || {});
             if (modalTitle) {
                 modalTitle.innerHTML = data.haveBuffetLines
-                    ? '<i class="bi bi-list-ul"></i> جزئیات فروش بوفه'
+                    ? '<i class="bi bi-list-ul"></i> جزئیات فروش فروشگاه'
                     : '<i class="bi bi-receipt"></i> جزئیات تراکنش';
             }
 

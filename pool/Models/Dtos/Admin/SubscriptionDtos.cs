@@ -136,6 +136,27 @@ public class SmsLogDto
     public string? SentByName { get; set; }
 }
 
+public class SmsHistoryFilterDto
+{
+    public string? Phone { get; set; }
+    public string? Query { get; set; }
+    public string? FromDate { get; set; }
+    public string? ToDate { get; set; }
+    public int? SentByUserId { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+public class SmsHistoryResultDto
+{
+    public List<SmsLogDto> Items { get; set; } = [];
+    public int Total { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public int SmsBalance { get; set; }
+    public List<LookupItemDto> Senders { get; set; } = [];
+}
+
 public class ChatPurchaseDto
 {
     public int Id { get; set; }

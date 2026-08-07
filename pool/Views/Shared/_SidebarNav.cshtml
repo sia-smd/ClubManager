@@ -50,6 +50,11 @@
                 <i class="bi bi-receipt"></i>
                 <span>پرداخت‌های من</span>
             </a>
+            <a class="sidebar-link @(IsActive("MyStorePurchases", "Index") ? "active" : "")"
+               href="@Url.Action("Index", "MyStorePurchases")">
+                <i class="bi bi-bag-check"></i>
+                <span>خریدهای فروشگاه</span>
+            </a>
         }
         @if (canUseChat)
         {
@@ -131,11 +136,29 @@
 
         @if (canSendSms)
         {
-            <a class="sidebar-link @(IsActive("Sms", "Index") ? "active" : "")"
-               href="@Url.Action("Index", "Sms")">
-                <i class="bi bi-send"></i>
-                <span>اطلاع‌رسانی</span>
-            </a>
+            var smsOpen = string.Equals(controller, "Sms", StringComparison.OrdinalIgnoreCase);
+            <div class="sidebar-group @(smsOpen ? "is-open" : "")">
+                <button type="button"
+                        class="sidebar-link sidebar-group-toggle @(smsOpen ? "is-current" : "")"
+                        aria-expanded="@(smsOpen ? "true" : "false")"
+                        data-sidebar-group-toggle>
+                    <i class="bi bi-chat-left-text"></i>
+                    <span>پیامک</span>
+                    <i class="bi bi-chevron-down sidebar-group-chevron"></i>
+                </button>
+                <div class="sidebar-subnav">
+                    <a class="sidebar-link sidebar-sublink @(IsActive("Sms", "History") ? "active" : "")"
+                       href="@Url.Action("History", "Sms")">
+                        <i class="bi bi-inbox"></i>
+                        <span>همه پیامک‌ها</span>
+                    </a>
+                    <a class="sidebar-link sidebar-sublink @(IsActive("Sms", "Index") ? "active" : "")"
+                       href="@Url.Action("Index", "Sms")">
+                        <i class="bi bi-send"></i>
+                        <span>ارسال پیامک</span>
+                    </a>
+                </div>
+            </div>
         }
 
         @if (canManageUsers && hasBot)
@@ -255,8 +278,8 @@
             </a>
             <a class="sidebar-link @(IsActive("BuffetItem", "Index") ? "active" : "")"
                href="@Url.Action("Index", "BuffetItem")">
-                <i class="bi bi-cup-hot"></i>
-                <span>مواد بوفه</span>
+                <i class="bi bi-shop"></i>
+                <span>فروشگاه</span>
             </a>
         }
 

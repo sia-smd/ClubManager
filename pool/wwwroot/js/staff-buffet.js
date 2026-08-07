@@ -1,7 +1,8 @@
 (function () {
     const urls = {
         options: "/Credit/GetBuffetOptions",
-        purchase: "/Credit/CreateBuffetPurchase"
+        purchase: "/Credit/CreateBuffetPurchase",
+        lookup: "/Credit/LookupCustomer"
     };
 
     const itemSelect = document.getElementById("buffetItemId");
@@ -17,6 +18,12 @@
     const checkoutTotalEl = document.getElementById("buffetCheckoutTotal");
     const checkoutAlert = document.getElementById("buffetCheckoutAlert");
 
+    const customerMobile = document.getElementById("buffetCustomerMobile");
+    const customerFirstName = document.getElementById("buffetCustomerFirstName");
+    const customerLastName = document.getElementById("buffetCustomerLastName");
+    const customerUserId = document.getElementById("buffetCustomerUserId");
+    const customerInfo = document.getElementById("buffetCustomerInfo");
+
     if (!itemSelect || !btnAdd) return;
 
     const checkoutModal = checkoutModalEl ? bootstrap.Modal.getOrCreateInstance(checkoutModalEl) : null;
@@ -24,6 +31,7 @@
     let itemsMap = {};
     let cart = [];
     let submitting = false;
+    let lookupTimer;
 
     function fmtMoney(n) {
         return PoolApi.formatMoney(n);
@@ -61,13 +69,70 @@
         itemHint.textContent = `قیمت: ${fmtMoney(item.sellingPrice)} ریال — موجودی: ${fmtMoney(item.stockQuantity)}${unit}`;
     }
 
+    function resetCustomerState() {
+        if (customerUserId) customerUserId.value = "";
+        if (customerFirstName) customerFirstName.value = "";
+        if (customerLastName) customerLastName.value = "";
+        if (customerInfo) {
+            customerInfo.classList.add("d-none");
+            customerInfo.textContent = "";
+        }
+    }
+
+    function showCustomerFound(data) {
+        if (customerUserId) customerUserId.value = data.userId;
+        if (customerFirstName) customerFirstName.value = data.firstName || "";
+        if (customerLastName) customerLastName.value = data.lastName || "";
+        if (customerInfo) {
+            const name = [data.firstName, data.lastName].filter(Boolean).join(" ") || "عضو یافت شد";
+            customerInfo.textContent = `عضو: ${name}`;
+            customerInfo.classList.remove("d-none", "alert-warning");
+            customerInfo.classList.add("alert-info");
+        }
+    }
+
+    function showCustomerNotFound() {
+        if (customerUserId) customerUserId.value = "";
+        if (customerInfo) {
+            customerInfo.textContent = "عضو یافت نشد — در صورت ثبت خرید، به‌عنوان عضو جدید ثبت می‌شود";
+            customerInfo.classList.remove("d-none", "alert-info");
+            customerInfo.classList.add("alert-warning");
+        }
+    }
+
+    async function lookupCustomer() {
+        if (!customerMobile) return;
+        const mobile = customerMobile.value.trim();
+        if (mobile.length < 10) {
+            resetCustomerState();
+            return;
+        }
+        try {
+            const result = await PoolApi.post(urls.lookup, { mobile });
+            if (!PoolApi.isSuccess(result)) return;
+            if (result.data?.found && result.data?.userId) {
+                showCustomerFound(result.data);
+            } else {
+                showCustomerNotFound();
+            }
+        } catch {
+            /* ignore */
+        }
+    }
+
+    customerMobile?.addEventListener("input", function () {
+        clearTimeout(lookupTimer);
+        resetCustomerState();
+        lookupTimer = setTimeout(lookupCustomer, 400);
+    });
+
     const cartTable = PoolTable.createTable({
         container: "#buffetCartTable",
         paging: false,
-        emptyText: "هنوز جنسی به سبد اضافه نشده است",
+        emptyText: "هنوز کالایی به سبد اضافه نشده است",
         columns: [
             PoolTable.col.index(),
-            PoolTable.col.text("itemName", "جنس"),
+            PoolTable.col.text("itemName", "کالا"),
             PoolTable.col.money("unitPrice", "قیمت واحد"),
             PoolTable.col.text("quantity", "تعداد"),
             PoolTable.col.money("lineTotal", "جمع"),
@@ -111,7 +176,7 @@
         const item = itemsMap[id];
 
         if (!item) {
-            showCartAlert("لطفاً یک جنس انتخاب کنید", false);
+            showCartAlert("لطفاً یک کالا انتخاب کنید", false);
             return;
         }
         if (qty <= 0) {
@@ -169,7 +234,7 @@
         try {
             const result = await PoolApi.post(urls.options, {});
             if (!PoolApi.isSuccess(result)) {
-                showCartAlert(PoolApi.getMessage(result, "خطا در بارگذاری اقلام بوفه"), false);
+                showCartAlert(PoolApi.getMessage(result, "خطا در بارگذاری اقلام فروشگاه"), false);
                 return;
             }
             const data = result.data || {};
@@ -205,9 +270,14 @@
         submitting = true;
         btn.disabled = true;
 
+        const mobile = customerMobile?.value.trim() || "";
         const payload = {
             paidTypeId: parseInt(paidTypeSelect.value, 10),
             transactionNumber: document.getElementById("buffetTransactionNumber")?.value.trim() || null,
+            customerUserId: customerUserId?.value ? parseInt(customerUserId.value, 10) : null,
+            customerMobile: mobile || null,
+            customerFirstName: customerFirstName?.value.trim() || null,
+            customerLastName: customerLastName?.value.trim() || null,
             lines: cart.map((row) => ({
                 buffetItemId: row.buffetItemId,
                 quantity: row.quantity
@@ -216,7 +286,7 @@
 
         try {
             const result = await PoolApi.post(urls.purchase, payload, {
-                loading: "در حال ثبت خرید بوفه..."
+                loading: "در حال ثبت خرید فروشگاه..."
             });
             if (PoolApi.isSuccess(result)) {
                 checkoutModal?.hide();
@@ -224,7 +294,9 @@
                 cartTable.setData(cart);
                 updateTotal();
                 document.getElementById("buffetTransactionNumber").value = "";
-                showCartAlert(PoolApi.getMessage(result, "خرید بوفه ثبت شد"), true);
+                if (customerMobile) customerMobile.value = "";
+                resetCustomerState();
+                showCartAlert(PoolApi.getMessage(result, "خرید فروشگاه ثبت شد"), true);
                 await loadOptions();
                 return;
             }

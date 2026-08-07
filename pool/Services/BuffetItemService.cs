@@ -65,7 +65,7 @@ public class BuffetItemService
     {
         var entity = await _db.BuffetItems
             .FirstOrDefaultAsync(x => x.Id == dto.Id && x.CompanyId == companyId)
-            ?? throw new InvalidOperationException("ماده بوفه یافت نشد");
+            ?? throw new InvalidOperationException("کالا یافت نشد");
 
         entity.ItemName = dto.ItemName.Trim();
         entity.Category = string.IsNullOrWhiteSpace(dto.Category) ? null : dto.Category.Trim();

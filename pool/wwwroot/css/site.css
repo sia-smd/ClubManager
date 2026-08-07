@@ -1294,6 +1294,11 @@ a {
   overflow: hidden;
 }
 
+/* محتوای داخل کارت — برای جلوگیری از چسبیدن به گوشه‌ها */
+.admin-card-body {
+  padding: 1.15rem 1.35rem;
+}
+
 .admin-table {
   margin-bottom: 0;
 }
@@ -1639,6 +1644,29 @@ a {
 .staff-buffet-form .form-label {
   font-weight: 600;
   font-size: 0.84rem;
+  margin-bottom: 0.35rem;
+}
+
+.staff-buffet-add-row {
+  align-items: flex-end;
+}
+
+.staff-buffet-add-row .buffet-field-hint {
+  min-height: 1.35rem;
+  margin-top: 0.35rem;
+  margin-bottom: 0;
+  line-height: 1.35rem;
+}
+
+.staff-buffet-add-row .buffet-add-label {
+  display: block;
+  user-select: none;
+}
+
+.staff-buffet-add-row .form-control,
+.staff-buffet-add-row .form-select,
+.staff-buffet-add-row .btn {
+  min-height: 2.5rem;
 }
 
 .credit-detail-meta-row {

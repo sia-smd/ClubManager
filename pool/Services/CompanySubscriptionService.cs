@@ -308,6 +308,95 @@ public class CompanySubscriptionService
         };
     }
 
+    public async Task<SmsHistoryResultDto> GetSmsHistoryAsync(int companyId, SmsHistoryFilterDto filter)
+    {
+        var page = Math.Max(1, filter.Page);
+        var pageSize = Math.Clamp(filter.PageSize <= 0 ? 20 : filter.PageSize, 1, 100);
+
+        var q = _db.CompanySmsLogs.AsNoTracking()
+            .Include(l => l.SentByUser)
+            .Where(l => l.CompanyId == companyId);
+
+        var phone = (filter.Phone ?? "").Trim();
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            var digits = new string(phone.Where(char.IsDigit).ToArray());
+            if (digits.Length > 0)
+                q = q.Where(l => l.RecipientMobile != null && l.RecipientMobile.Contains(digits));
+        }
+
+        var queryText = (filter.Query ?? "").Trim();
+        if (!string.IsNullOrWhiteSpace(queryText))
+            q = q.Where(l => l.MessageBody != null && l.MessageBody.Contains(queryText));
+
+        if (filter.SentByUserId is > 0)
+            q = q.Where(l => l.SentByUserId == filter.SentByUserId);
+
+        var from = DateParseHelper.TryParseToDateOnly(filter.FromDate);
+        if (from.HasValue)
+        {
+            var fromDt = from.Value.ToDateTime(TimeOnly.MinValue);
+            q = q.Where(l => l.SentAt >= fromDt);
+        }
+
+        var to = DateParseHelper.TryParseToDateOnly(filter.ToDate);
+        if (to.HasValue)
+        {
+            var toDt = to.Value.ToDateTime(new TimeOnly(23, 59, 59));
+            q = q.Where(l => l.SentAt <= toDt);
+        }
+
+        var total = await q.CountAsync();
+        var rows = await q
+            .OrderByDescending(l => l.SentAt)
+            .ThenByDescending(l => l.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        var senderIds = await _db.CompanySmsLogs.AsNoTracking()
+            .Where(l => l.CompanyId == companyId && l.SentByUserId != null)
+            .Select(l => l.SentByUserId!.Value)
+            .Distinct()
+            .ToListAsync();
+
+        var senders = await _db.Users.AsNoTracking()
+            .Where(u => senderIds.Contains(u.Id))
+            .OrderBy(u => u.FirstName)
+            .ThenBy(u => u.LastName)
+            .Select(u => new LookupItemDto
+            {
+                Id = u.Id,
+                Name = ((u.FirstName ?? "") + " " + (u.LastName ?? "")).Trim()
+            })
+            .ToListAsync();
+
+        foreach (var s in senders.Where(x => string.IsNullOrWhiteSpace(x.Name)))
+            s.Name = $"کاربر {s.Id}";
+
+        var sub = await EnsureCompanySubscriptionAsync(companyId);
+
+        return new SmsHistoryResultDto
+        {
+            Items = rows.Select(l => new SmsLogDto
+            {
+                Id = l.Id,
+                RecipientMobile = l.RecipientMobile,
+                MessageBody = l.MessageBody,
+                SmsUnits = l.SmsUnits,
+                SentAt = JalaliDateHelper.FormatDateTime(l.SentAt),
+                SentByName = l.SentByUser is null
+                    ? null
+                    : ((l.SentByUser.FirstName ?? "") + " " + (l.SentByUser.LastName ?? "")).Trim()
+            }).ToList(),
+            Total = total,
+            Page = page,
+            PageSize = pageSize,
+            SmsBalance = sub.SmsBalance,
+            Senders = senders
+        };
+    }
+
     public async Task<List<string>> ResolveSmsMobilesAsync(int companyId, SendSmsRequestDto dto)
     {
         var mobiles = new List<string>();

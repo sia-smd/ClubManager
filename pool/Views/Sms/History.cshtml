@@ -1,0 +1,93 @@
+@{
+    ViewData["Title"] = "همه پیامک‌ها";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/sms.css" asp-append-version="true" />
+    <link href="~/lib/DatePicker/mds.bs.datetimepicker.style.css" rel="stylesheet" />
+}
+
+<div class="sms-history-page container-fluid px-0">
+    <div id="smsHistoryAlert" class="alert d-none mb-3" role="alert"></div>
+
+    <header class="sms-header admin-card mb-3">
+        <div>
+            <h1 class="h4 mb-1"><i class="bi bi-inbox text-primary me-1"></i> همه پیامک‌ها</h1>
+            <p class="text-muted small mb-0">تاریخچه پیامک‌های ارسال‌شده از باشگاه</p>
+        </div>
+        <div class="sms-balance-pill">
+            <span class="text-muted small">اعتبار باقی‌مانده</span>
+            <strong id="smsHistoryBalance">—</strong>
+        </div>
+    </header>
+
+    <div class="admin-card mb-3 sms-history-filters">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-6 col-lg-3">
+                <label class="form-label" for="smsHistPhone">شماره گیرنده</label>
+                <input type="text" class="form-control" id="smsHistPhone" placeholder="0912..." inputmode="tel" autocomplete="off" />
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label class="form-label" for="smsHistQuery">جستجو در متن</label>
+                <input type="text" class="form-control" id="smsHistQuery" placeholder="بخشی از متن پیامک" autocomplete="off" />
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label class="form-label" for="smsHistFromDisplay">از تاریخ</label>
+                <input type="text" class="form-control" id="smsHistFromDisplay" placeholder="انتخاب تاریخ" autocomplete="off" />
+                <input type="hidden" id="smsHistFrom" />
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label class="form-label" for="smsHistToDisplay">تا تاریخ</label>
+                <input type="text" class="form-control" id="smsHistToDisplay" placeholder="انتخاب تاریخ" autocomplete="off" />
+                <input type="hidden" id="smsHistTo" />
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label class="form-label" for="smsHistSender">ارسال‌کننده</label>
+                <select class="form-select" id="smsHistSender">
+                    <option value="">همه</option>
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-3 d-flex gap-2">
+                <button type="button" class="btn btn-primary flex-grow-1" id="smsHistApply">
+                    <i class="bi bi-funnel"></i> اعمال فیلتر
+                </button>
+                <button type="button" class="btn btn-outline-secondary" id="smsHistClear" title="پاک کردن فیلترها">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="admin-card sms-history-list-card">
+        <div class="sms-history-meta">
+            <span id="smsHistCount">—</span>
+            <a class="btn btn-sm btn-outline-primary" href="@Url.Action("Index", "Sms")">
+                <i class="bi bi-send"></i> ارسال پیامک جدید
+            </a>
+        </div>
+        <div class="table-responsive sms-history-table-wrap">
+            <table class="table admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:3rem">#</th>
+                        <th>تاریخ</th>
+                        <th>گیرنده</th>
+                        <th>متن</th>
+                        <th>واحد</th>
+                        <th>ارسال‌کننده</th>
+                    </tr>
+                </thead>
+                <tbody id="smsHistBody">
+                    <tr><td colspan="6" class="text-center text-muted py-4">در حال بارگذاری...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="sms-history-pager" id="smsHistPager"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/lib/DatePicker/mds.bs.datetimepicker.js"></script>
+    <script src="~/js/sms-history.js" asp-append-version="true"></script>
+}
