@@ -6,6 +6,8 @@ public class ClassOverviewDto
     public int? ClassScheduleId { get; set; }
     public string ServiceName { get; set; } = string.Empty;
     public string DaysLabel { get; set; } = string.Empty;
+    /// <summary>DayOfWeek values (0=Sunday … 6=Saturday) for timetable placement.</summary>
+    public List<int> DaysOfWeek { get; set; } = [];
     public string StartTime { get; set; } = string.Empty;
     public string EndTime { get; set; } = string.Empty;
     public string Teachers { get; set; } = string.Empty;

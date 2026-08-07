@@ -147,10 +147,14 @@ public class ClassOverviewService
     {
         var isOpenAccess = PackageTypeHelper.IsOpenAccess(service);
         var schedule = service.ClassSchedule;
-        var dayNames = schedule?.Days
-            .OrderBy(d => d.DayOfWeek)
-            .Select(d => JalaliDateHelper.DayOfWeekFarsi((DayOfWeek)d.DayOfWeek))
+        var dayValues = schedule?.Days
+            .Select(d => d.DayOfWeek)
+            .Distinct()
+            .OrderBy(d => d)
             .ToList() ?? [];
+        var dayNames = dayValues
+            .Select(d => JalaliDateHelper.DayOfWeekFarsi((DayOfWeek)d))
+            .ToList();
 
         var teachers = schedule?.ClassTeachers
             .Where(t => t.EndDate == null)
@@ -167,6 +171,7 @@ public class ClassOverviewService
             DaysLabel = isOpenAccess
                 ? $"عضویت {service.DurationDays} روزه"
                 : dayNames.Count > 0 ? string.Join("، ", dayNames) : "بدون برنامه",
+            DaysOfWeek = isOpenAccess ? [] : dayValues,
             StartTime = isOpenAccess
                 ? "دسترسی آزاد"
                 : schedule is null ? "—" : schedule.StartTime.ToString(@"hh\:mm"),
