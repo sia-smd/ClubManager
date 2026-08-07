@@ -46,14 +46,13 @@ public class DebtorController : BaseController
             var smsBalance = 0;
             var bots = new List<BotChannelOptionDto>();
             var hasBot = false;
+            var status = await _subscriptionService.GetStatusAsync(companyId);
+            hasBot = status.HasBot;
             if (canSendSms)
-            {
-                var status = await _subscriptionService.GetStatusAsync(companyId);
                 smsBalance = status.SmsBalance;
-                hasBot = status.HasBot;
-                if (hasBot)
-                    bots = await _notifyService.GetBotChannelsAsync();
-            }
+            // کانال ربات مستقل از موجودی پیامک است؛ همان ربات‌های مانیتور باید اینجا بیایند.
+            if (hasBot)
+                bots = await _notifyService.GetBotChannelsAsync();
 
             var sample = list.FirstOrDefault() ?? new DebtorListItemDto
             {
@@ -79,7 +78,7 @@ public class DebtorController : BaseController
                 hasBot,
                 clubName,
                 bots,
-                socialBotsConfigured = bots.Count > 0,
+                socialBotsConfigured = _notifyService.IsSocialBotsConfigured,
                 defaultPreview = DebtorService.BuildDefaultDebtMessage(sample, clubName)
             }, title: "موفق");
         });

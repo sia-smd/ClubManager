@@ -5,6 +5,7 @@ using pool.Helper;
 using pool.Models;
 using pool.Services;
 using pool.Services.Chat;
+using SocialBots.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -58,10 +59,9 @@ builder.Services.AddScoped<CompanySubscriptionAccessor>();
 
 builder.Services.Configure<ChatOptions>(builder.Configuration.GetSection(ChatOptions.SectionName));
 builder.Services.Configure<SubscriptionOptions>(builder.Configuration.GetSection(SubscriptionOptions.SectionName));
-builder.Services.Configure<SocialBotsOptions>(builder.Configuration.GetSection(SocialBotsOptions.SectionName));
 builder.Services.Configure<BotApiOptions>(builder.Configuration.GetSection(BotApiOptions.SectionName));
 builder.Services.AddHttpClient<ChatApiClient>();
-builder.Services.AddHttpClient<SocialBotsClient>();
+builder.Services.AddSocialBotsEmbedded(builder.Configuration);
 builder.Services.AddScoped<ChatIntegrationService>();
 builder.Services.AddScoped<ChatClubProvisioningService>();
 
@@ -118,6 +118,8 @@ using (var scope = app.Services.CreateScope())
     await SuperAdminGuard.RemoveInvalidUserCompanyLinksAsync(db, schemaLogger);
     await SubscriptionCatalogSeeder.SeedIfEmptyAsync(db, schemaLogger);
 }
+
+await app.UseSocialBotsEmbeddedAsync();
 
 if (args.Contains("--update-database", StringComparer.OrdinalIgnoreCase))
 {
@@ -239,5 +241,7 @@ app.UseMiddleware<pool.Middleware.MembershipGateMiddleware>();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Auth}/{action=Login}/{id?}");
+
+app.MapSocialBotsWebhooks();
 
 app.Run();

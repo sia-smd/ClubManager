@@ -2,16 +2,17 @@ using Microsoft.AspNetCore.Mvc;
 using pool.Helper;
 using pool.Models;
 using pool.Services;
+using SocialBots.Infrastructure.Abstractions;
 
 namespace pool.Controllers;
 
 [RequirePermission(AppPermissions.ManageUsers)]
 public class BotMonitorController : BaseController
 {
-    private readonly SocialBotsClient _bots;
+    private readonly ISocialBotsApp _bots;
     private readonly CompanySubscriptionAccessor _subscription;
 
-    public BotMonitorController(SocialBotsClient bots, CompanySubscriptionAccessor subscription)
+    public BotMonitorController(ISocialBotsApp bots, CompanySubscriptionAccessor subscription)
     {
         _bots = bots;
         _subscription = subscription;
@@ -43,7 +44,7 @@ public class BotMonitorController : BaseController
         {
             EnsureBotSubscription();
             var data = await _bots.GetBotsAsync();
-            return ApiSuccessResult<object>.Create(ToObject(data), title: "موفق");
+            return ApiSuccessResult<object>.Create(data, title: "موفق");
         });
 
     [HttpGet]
@@ -51,8 +52,8 @@ public class BotMonitorController : BaseController
         TryApiAsync<object>(async () =>
         {
             EnsureBotSubscription();
-            var data = await _bots.GetSummaryAsync(botId);
-            return ApiSuccessResult<object>.Create(ToObject(data), title: "موفق");
+            var data = await _bots.GetActivitySummaryAsync(botId);
+            return ApiSuccessResult<object>.Create(data, title: "موفق");
         });
 
     [HttpGet]
@@ -69,8 +70,8 @@ public class BotMonitorController : BaseController
         TryApiAsync<object>(async () =>
         {
             EnsureBotSubscription();
-            var data = await _bots.GetActivityAsync(botId, type, page, pageSize, from, to, phone, q, linkedOnly);
-            return ApiSuccessResult<object>.Create(ToObject(data), title: "موفق");
+            var data = await _bots.GetActivityAsync(botId, type, from, to, phone, q, linkedOnly, page, pageSize);
+            return ApiSuccessResult<object>.Create(data, title: "موفق");
         });
 
     [HttpGet]
@@ -85,15 +86,15 @@ public class BotMonitorController : BaseController
         {
             EnsureBotSubscription();
             var data = await _bots.GetBotUsersAsync(botId, page, pageSize, phone, q, linkedOnly);
-            return ApiSuccessResult<object>.Create(ToObject(data), title: "موفق");
+            return ApiSuccessResult<object>.Create(data, title: "موفق");
         });
 
     private void EnsureBotSubscription()
     {
         if (!_subscription.HasBot)
             throw new UserFacingException("اشتراک ربات برای این باشگاه فعال نیست. از بخش اشتراک باشگاه خریداری کنید.");
-    }
 
-    private static object ToObject(System.Text.Json.JsonElement el) =>
-        System.Text.Json.JsonSerializer.Deserialize<object>(el.GetRawText())!;
+        if (!_bots.IsConfigured)
+            throw new UserFacingException(UserErrorMessages.Bot);
+    }
 }

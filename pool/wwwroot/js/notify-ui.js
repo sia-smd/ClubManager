@@ -14,7 +14,10 @@
     if (p === 1) {
       return { key: "telegram", label: "تلگرام", icon: "bi-telegram", cardClass: "telegram" };
     }
-    return { key: "bale", label: "بله", icon: "bi-chat-left-dots", cardClass: "bale" };
+    if (p === 2) {
+      return { key: "bale", label: "بله", icon: "bi-chat-left-dots", cardClass: "bale" };
+    }
+    return { key: "bot", label: "ربات", icon: "bi-robot", cardClass: "bot" };
   }
 
   function botTitle(bot) {

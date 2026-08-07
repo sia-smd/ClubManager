@@ -1,7 +1,8 @@
 (function () {
     const urls = {
         list: "/Debtor/List",
-        sendSms: "/Debtor/SendSms"
+        sendSms: "/Debtor/SendSms",
+        notifyChannels: "/Subscription/NotifyChannels"
     };
 
     const canSendSms = document.querySelector(".debtors-page")?.getAttribute("data-can-send-sms") === "1";
@@ -131,6 +132,28 @@
         });
     }
 
+    function mapBotChannels(raw) {
+        if (!hasBotSubscription) return [];
+        return (raw || []).map((b) => ({
+            id: String(b.id ?? b.Id ?? ""),
+            name: b.name ?? b.Name ?? "ربات",
+            username: b.username ?? b.Username ?? null,
+            platform: Number(b.platform ?? b.Platform ?? 0)
+        })).filter((b) => b.id && b.id !== "00000000-0000-0000-0000-000000000000");
+    }
+
+    async function refreshBotChannelsFromNotifyApi() {
+        try {
+            const result = await PoolApi.post(urls.notifyChannels, {});
+            if (!PoolApi.isSuccess(result)) return;
+            const data = result.data || {};
+            hasBotSubscription = !!(data.hasBot ?? data.HasBot);
+            botChannels = mapBotChannels(data.bots || data.Bots || []);
+        } catch {
+            /* ignore — list endpoint already tried */
+        }
+    }
+
     function renderDebtorsBotChannels() {
         const host = document.getElementById("debtorsBotChannels");
         if (!host) return;
@@ -148,12 +171,12 @@
         }
         if (!botChannels.length) {
             host.innerHTML = `
-            <label class="sms-channel-card bale" style="opacity:.65;cursor:default">
+            <label class="sms-channel-card bot" style="opacity:.65;cursor:default">
                 <input type="checkbox" disabled />
                 <span class="sms-channel-icon"><i class="bi bi-robot"></i></span>
                 <span class="sms-channel-text">
                     <strong>ربات</strong>
-                    <small>ربات فعالی ثبت نشده</small>
+                    <small>در SocialBots ربات فعال (تلگرام/بله) ثبت نشده</small>
                 </span>
             </label>`;
             return;
@@ -313,14 +336,10 @@
             clubName = data.clubName || data.ClubName || "";
             smsBalance = Number(data.smsBalance ?? data.SmsBalance ?? 0) || 0;
             hasBotSubscription = !!(data.hasBot ?? data.HasBot);
-            botChannels = hasBotSubscription
-                ? (data.bots || data.Bots || []).map((b) => ({
-                    id: String(b.id ?? b.Id ?? ""),
-                    name: b.name ?? b.Name ?? "ربات",
-                    username: b.username ?? b.Username ?? null,
-                    platform: Number(b.platform ?? b.Platform ?? 0)
-                })).filter((b) => b.id)
-                : [];
+            botChannels = mapBotChannels(data.bots || data.Bots || []);
+            if (hasBotSubscription && canSendSms && botChannels.length === 0) {
+                await refreshBotChannelsFromNotifyApi();
+            }
             renderDebtorsBotChannels();
             debtors = (data.debtors || data.Debtors || []).map((d) => ({
                 userId: Number(d.userId ?? d.UserId),

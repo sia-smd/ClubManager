@@ -61,12 +61,12 @@
         }
         if (!botChannels.length) {
             host.innerHTML = `
-            <label class="sms-channel-card bale" style="opacity:.65;cursor:default">
+            <label class="sms-channel-card bot" style="opacity:.65;cursor:default">
                 <input type="checkbox" disabled />
                 <span class="sms-channel-icon"><i class="bi bi-robot"></i></span>
                 <span class="sms-channel-text">
                     <strong>ربات</strong>
-                    <small>ربات فعالی در SocialBots ثبت نشده</small>
+                    <small>در SocialBots ربات فعال (تلگرام/بله) ثبت نشده</small>
                 </span>
             </label>`;
             return;

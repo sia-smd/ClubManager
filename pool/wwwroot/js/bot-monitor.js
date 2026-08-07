@@ -312,7 +312,10 @@
 
   async function loadBots() {
     const all = (await api("/BotMonitor/Bots")) || [];
-    bots = (Array.isArray(all) ? all : []).filter((b) => Number(b.platform) === platform);
+    bots = (Array.isArray(all) ? all : []).filter((b) => {
+      const p = Number(b.platform ?? b.Platform ?? 0);
+      return p === platform;
+    });
 
     if (!bots.length) {
       els.bot.innerHTML = "";

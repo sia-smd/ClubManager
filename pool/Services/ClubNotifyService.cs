@@ -1,24 +1,27 @@
 using pool.Models.Dtos.Admin;
 using pool.Helper;
+using SocialBots.Infrastructure.Abstractions;
 
 namespace pool.Services;
 
-/// <summary>ارسال چندکاناله: پیامک و/یا ربات (بله / تلگرام).</summary>
+/// <summary>ارسال چندکاناله: پیامک و/یا ربات — ربات از SocialBots embed داخل همین اپ.</summary>
 public class ClubNotifyService
 {
     private readonly CompanySubscriptionService _subscription;
-    private readonly SocialBotsClient _bots;
+    private readonly ISocialBotsApp _bots;
     private readonly ILogger<ClubNotifyService> _logger;
 
     public ClubNotifyService(
         CompanySubscriptionService subscription,
-        SocialBotsClient bots,
+        ISocialBotsApp bots,
         ILogger<ClubNotifyService> logger)
     {
         _subscription = subscription;
         _bots = bots;
         _logger = logger;
     }
+
+    public bool IsSocialBotsConfigured => _bots.IsConfigured;
 
     public async Task<List<BotChannelOptionDto>> GetBotChannelsAsync(CancellationToken ct = default)
     {
@@ -27,36 +30,16 @@ public class ClubNotifyService
 
         try
         {
-            var raw = await _bots.GetBotsAsync(ct);
-            if (raw.ValueKind != System.Text.Json.JsonValueKind.Array)
-                return [];
-
-            return raw.EnumerateArray()
-                .Where(x => x.TryGetProperty("isActive", out var a) ? a.GetBoolean() : true)
-                .Select(x =>
+            var bots = await _bots.GetBotsAsync(ct);
+            return bots
+                .Where(b => b.IsActive)
+                .Select(b => new BotChannelOptionDto
                 {
-                    Guid id = Guid.Empty;
-                    if (x.TryGetProperty("id", out var idProp))
-                    {
-                        if (idProp.ValueKind == System.Text.Json.JsonValueKind.String)
-                            Guid.TryParse(idProp.GetString(), out id);
-                    }
-
-                    var name = x.TryGetProperty("name", out var n) ? (n.GetString() ?? "") : "";
-                    if (string.IsNullOrWhiteSpace(name) || name.All(c => c == '?' || char.IsWhiteSpace(c)))
-                        name = "";
-
-                    return new BotChannelOptionDto
-                    {
-                        Id = id,
-                        Name = name,
-                        Username = x.TryGetProperty("username", out var u) ? u.GetString() : null,
-                        Platform = x.TryGetProperty("platform", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.Number
-                            ? p.GetInt32()
-                            : 0
-                    };
+                    Id = b.Id,
+                    Name = string.IsNullOrWhiteSpace(b.Name) ? "" : b.Name,
+                    Username = b.Username,
+                    Platform = b.Platform
                 })
-                .Where(x => x.Id != Guid.Empty)
                 .ToList();
         }
         catch (Exception ex)
@@ -270,15 +253,15 @@ public class ClubNotifyService
 
             return (bulk.Sent, parts, channels);
         }
-        catch (ExternalServiceException ex)
+        catch (Exception ex)
         {
-            _logger.LogError(ex, "Bot notify failed via SocialBots");
+            _logger.LogError(ex, "Bot notify failed via embedded SocialBots");
             var fail = new NotifyChannelResultDto
             {
                 Key = "bot",
                 Title = "ربات",
                 Failed = 1,
-                Message = ex.UserMessage
+                Message = UserErrorMessages.Bot
             };
             return (0, [fail.Message], [fail]);
         }
@@ -294,7 +277,6 @@ public class ClubNotifyService
                 !sms.Message.Contains("بله", StringComparison.Ordinal) &&
                 !sms.Message.Contains("تلگرام", StringComparison.Ordinal))
             {
-                // اگر سرویس پیامک جزئیات بیشتری داده، همان را با برچسب پیامک نگه دار
                 msg = sms.Message.StartsWith("پیامک", StringComparison.Ordinal)
                     ? sms.Message
                     : "پیامک: " + sms.Message;

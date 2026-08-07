@@ -127,7 +127,7 @@ public class SubscriptionController : BaseController
             return ApiSuccessResult<object>.Create(new
             {
                 hasBot,
-                socialBotsConfigured = bots.Count > 0,
+                socialBotsConfigured = _notifyService.IsSocialBotsConfigured,
                 bots
             }, title: "موفق");
         });
