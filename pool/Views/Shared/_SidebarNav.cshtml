@@ -1,8 +1,8 @@
 @using pool.Helper
-@model (string? Controller, string? Action, bool HasChat, bool HasSms, bool HasBot)
+@model (string? Controller, string? Action, bool HasChat, bool HasSms, bool HasBot, bool HasBotRegistered)
 
 @{
-    var (controller, action, hasChat, hasSms, hasBot) = Model;
+    var (controller, action, hasChat, hasSms, hasBot, hasBotRegistered) = Model;
     bool IsActive(string c, string a) =>
         string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) &&
         string.Equals(action, a, StringComparison.OrdinalIgnoreCase);
@@ -24,6 +24,7 @@
     var canViewIncomeReports = User.HasPermission(AppPermissions.ViewIncomeReports);
     var canManageClubs = User.HasPermission(AppPermissions.ManageClubs);
     var canManageCatalog = User.HasPermission(AppPermissions.ManageSubscriptionCatalog);
+    var canManageBotRequests = User.HasPermission(AppPermissions.ManageBotRequests);
     var showDailyOps = canManageUsers || canManageClassStudents || canManageAttendance
         || canRegisterIncome || canUseChat || canSendSms;
     var showFinance = canViewIncomeReports || canViewStaffReports || canManageSubscription;
@@ -161,29 +162,47 @@
             </div>
         }
 
-        @if (canManageUsers && hasBot)
+        @if ((canManageUsers || canManageSubscription) && hasBot)
         {
-            var botMonOpen = string.Equals(controller, "BotMonitor", StringComparison.OrdinalIgnoreCase);
-            <div class="sidebar-group @(botMonOpen ? "is-open" : "")">
+            var botNavOpen = string.Equals(controller, "BotMonitor", StringComparison.OrdinalIgnoreCase)
+                             || (string.Equals(controller, "Subscription", StringComparison.OrdinalIgnoreCase)
+                                 && string.Equals(action, "BotToken", StringComparison.OrdinalIgnoreCase));
+            <div class="sidebar-group @(botNavOpen ? "is-open" : "")">
                 <button type="button"
-                        class="sidebar-link sidebar-group-toggle @(botMonOpen ? "is-current" : "")"
-                        aria-expanded="@(botMonOpen ? "true" : "false")"
+                        class="sidebar-link sidebar-group-toggle @(botNavOpen ? "is-current" : "")"
+                        aria-expanded="@(botNavOpen ? "true" : "false")"
                         data-sidebar-group-toggle>
                     <i class="bi bi-robot"></i>
-                    <span>مانیتور ربات</span>
+                    <span>ربات</span>
                     <i class="bi bi-chevron-down sidebar-group-chevron"></i>
                 </button>
                 <div class="sidebar-subnav">
-                    <a class="sidebar-link sidebar-sublink @(IsActive("BotMonitor", "Telegram") ? "active" : "")"
-                       href="@Url.Action("Telegram", "BotMonitor")">
-                        <i class="bi bi-telegram"></i>
-                        <span>تلگرام</span>
+                    <a class="sidebar-link sidebar-sublink @(IsActive("Subscription", "BotToken") ? "active" : "")"
+                       href="@Url.Action("BotToken", "Subscription")">
+                        <i class="bi bi-key"></i>
+                        <span>@(hasBotRegistered ? "توکن ربات" : "ثبت توکن ربات")</span>
                     </a>
-                    <a class="sidebar-link sidebar-sublink @(IsActive("BotMonitor", "Bale") ? "active" : "")"
-                       href="@Url.Action("Bale", "BotMonitor")">
-                        <i class="bi bi-chat-left-dots"></i>
-                        <span>بله</span>
-                    </a>
+                    @if (hasBotRegistered && canManageUsers)
+                    {
+                        <a class="sidebar-link sidebar-sublink @(IsActive("BotMonitor", "Telegram") ? "active" : "")"
+                           href="@Url.Action("Telegram", "BotMonitor")">
+                            <i class="bi bi-telegram"></i>
+                            <span>مانیتور تلگرام</span>
+                        </a>
+                        <a class="sidebar-link sidebar-sublink @(IsActive("BotMonitor", "Bale") ? "active" : "")"
+                           href="@Url.Action("Bale", "BotMonitor")">
+                            <i class="bi bi-chat-left-dots"></i>
+                            <span>مانیتور بله</span>
+                        </a>
+                    }
+                    else if (canManageUsers)
+                    {
+                        <a class="sidebar-link sidebar-sublink"
+                           href="@Url.Action("BotToken", "Subscription")">
+                            <i class="bi bi-exclamation-circle"></i>
+                            <span>ابتدا توکن را ثبت کنید</span>
+                        </a>
+                    }
                 </div>
             </div>
         }
@@ -284,7 +303,7 @@
         }
 
         @* Rare system admin *@
-        @if (canManageClubs || canManageCatalog)
+        @if (canManageClubs || canManageCatalog || canManageBotRequests)
         {
             <div class="sidebar-section-title">مدیریت سامانه</div>
             @if (canManageClubs)
@@ -301,6 +320,19 @@
                    href="@Url.Action("Catalog", "Subscription")">
                     <i class="bi bi-box-seam"></i>
                     <span>کاتالوگ اشتراک</span>
+                </a>
+            }
+            @if (canManageBotRequests)
+            {
+                <a class="sidebar-link @(IsActive("SystemBot", "Index") ? "active" : "")"
+                   href="@Url.Action("Index", "SystemBot")">
+                    <i class="bi bi-hdd-network"></i>
+                    <span>ربات سامانه</span>
+                </a>
+                <a class="sidebar-link @(IsActive("BotRequest", "Index") ? "active" : "")"
+                   href="@Url.Action("Index", "BotRequest")">
+                    <i class="bi bi-robot"></i>
+                    <span>درخواست ربات</span>
                 </a>
             }
         }

@@ -52,7 +52,7 @@ public class DebtorController : BaseController
                 smsBalance = status.SmsBalance;
             // کانال ربات مستقل از موجودی پیامک است؛ همان ربات‌های مانیتور باید اینجا بیایند.
             if (hasBot)
-                bots = await _notifyService.GetBotChannelsAsync();
+                bots = await _notifyService.GetBotChannelsAsync(companyId);
 
             var sample = list.FirstOrDefault() ?? new DebtorListItemDto
             {
@@ -76,6 +76,7 @@ public class DebtorController : BaseController
                 smsBalance,
                 canSendSms,
                 hasBot,
+                botRegistered = hasBot && bots.Count > 0,
                 clubName,
                 bots,
                 socialBotsConfigured = _notifyService.IsSocialBotsConfigured,

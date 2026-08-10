@@ -8,31 +8,46 @@ namespace pool.Services;
 public class ClubNotifyService
 {
     private readonly CompanySubscriptionService _subscription;
+    private readonly CompanyBotSetupService _botSetup;
     private readonly ISocialBotsApp _bots;
     private readonly ILogger<ClubNotifyService> _logger;
 
     public ClubNotifyService(
         CompanySubscriptionService subscription,
+        CompanyBotSetupService botSetup,
         ISocialBotsApp bots,
         ILogger<ClubNotifyService> logger)
     {
         _subscription = subscription;
+        _botSetup = botSetup;
         _bots = bots;
         _logger = logger;
     }
 
     public bool IsSocialBotsConfigured => _bots.IsConfigured;
 
-    public async Task<List<BotChannelOptionDto>> GetBotChannelsAsync(CancellationToken ct = default)
+    public async Task<List<BotChannelOptionDto>> GetBotChannelsAsync(int? companyId = null, CancellationToken ct = default)
     {
         if (!_bots.IsConfigured)
             return [];
 
         try
         {
-            var bots = await _bots.GetBotsAsync(ct);
+            IEnumerable<SocialBotInfo> bots;
+            if (companyId is > 0)
+            {
+                var (ids, _, _) = await _botSetup.ResolveSendTargetAsync(companyId.Value);
+                if (ids.Count == 0)
+                    return [];
+                var all = await _bots.GetBotsAsync(ct);
+                bots = all.Where(b => b.IsActive && ids.Contains(b.Id));
+            }
+            else
+            {
+                bots = (await _bots.GetBotsAsync(ct)).Where(b => b.IsActive);
+            }
+
             return bots
-                .Where(b => b.IsActive)
                 .Select(b => new BotChannelOptionDto
                 {
                     Id = b.Id,
@@ -95,6 +110,7 @@ public class ClubNotifyService
             else
             {
                 var botParts = await SendToBotsAsync(
+                    companyId,
                     mobiles: await _subscription.ResolveSmsMobilesAsync(companyId, dto),
                     text: (dto.MessageBody ?? "").Trim(),
                     botIds: dto.BotIds,
@@ -155,7 +171,7 @@ public class ClubNotifyService
             else
             {
                 var prepared = await _subscription.ResolvePersonalizedMobilesAsync(companyId, items);
-                var botParts = await SendToBotsAsync(prepared, botIds, ct);
+                var botParts = await SendToBotsAsync(companyId, prepared, botIds, ct);
                 channels.AddRange(botParts.Channels);
                 parts.AddRange(botParts.Parts);
                 botCount = botParts.Sent;
@@ -166,6 +182,7 @@ public class ClubNotifyService
     }
 
     private async Task<(int Sent, List<string> Parts, List<NotifyChannelResultDto> Channels)> SendToBotsAsync(
+        int companyId,
         List<string> mobiles,
         string text,
         List<Guid>? botIds,
@@ -182,10 +199,11 @@ public class ClubNotifyService
             return (0, [empty.Message], [empty]);
         }
 
-        return await SendToBotsAsync(mobiles.Select(m => (m, text)).ToList(), botIds, ct);
+        return await SendToBotsAsync(companyId, mobiles.Select(m => (m, text)).ToList(), botIds, ct);
     }
 
     private async Task<(int Sent, List<string> Parts, List<NotifyChannelResultDto> Channels)> SendToBotsAsync(
+        int companyId,
         List<(string Phone, string Text)> prepared,
         List<Guid>? botIds,
         CancellationToken ct)
@@ -214,7 +232,35 @@ public class ClubNotifyService
 
         try
         {
-            var bulk = await _bots.SendBulkByPhoneAsync(prepared, botIds, ct);
+            var (resolvedIds, prefixClub, clubName) = await _botSetup.ResolveSendTargetAsync(companyId);
+            if (resolvedIds.Count == 0)
+            {
+                var noBot = new NotifyChannelResultDto
+                {
+                    Key = "bot",
+                    Title = "ربات",
+                    Message = "ربات این باشگاه هنوز راه‌اندازی نشده است."
+                };
+                return (0, [noBot.Message], [noBot]);
+            }
+
+            var targetIds = botIds is { Count: > 0 }
+                ? resolvedIds.Where(botIds.Contains).ToList()
+                : resolvedIds;
+
+            if (targetIds.Count == 0)
+                targetIds = resolvedIds;
+
+            var payload = prepared;
+            if (prefixClub)
+            {
+                var label = string.IsNullOrWhiteSpace(clubName) ? "باشگاه" : clubName.Trim();
+                payload = prepared
+                    .Select(p => (p.Phone, Text: $"🏷 {label}\n\n{p.Text}"))
+                    .ToList();
+            }
+
+            var bulk = await _bots.SendBulkByPhoneAsync(payload, targetIds, ct);
             var channels = new List<NotifyChannelResultDto>();
             var parts = new List<string>();
 

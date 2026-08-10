@@ -1,0 +1,55 @@
+@model (bool HasBot, bool HasBotRegistered, string? Controller)
+@{
+    var (hasBot, hasBotRegistered, controller) = Model;
+    var onSetup = string.Equals(controller, "Subscription", StringComparison.OrdinalIgnoreCase)
+                  && string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), "BotToken", StringComparison.OrdinalIgnoreCase);
+    var onBotSetup = string.Equals(controller, "BotSetup", StringComparison.OrdinalIgnoreCase);
+    var onTokenPage = onSetup || onBotSetup;
+    var onSub = string.Equals(controller, "Subscription", StringComparison.OrdinalIgnoreCase) && !onSetup;
+
+    // توکن ثبت شده → بنر نشان داده نشود
+    if (hasBot && hasBotRegistered)
+        return;
+
+    string css;
+    string icon;
+    string title;
+    string body;
+    if (!hasBot)
+    {
+        css = "is-missing-sub";
+        icon = "bi-bag-plus";
+        title = "ربات بله / تلگرام";
+        body = "اشتراک ربات هنوز خریداری نشده. برای فعال‌سازی ارسال پیام و مانیتور، اشتراک ربات را بخرید و سپس توکن را ثبت کنید.";
+    }
+    else
+    {
+        css = "is-missing-token";
+        icon = "bi-key";
+        title = "توکن ربات ثبت نشده";
+        body = "اشتراک ربات فعال است، ولی توکن هنوز ثبت نشده. تا ثبت توکن، مانیتور و ارسال از ربات کار نمی‌کند.";
+    }
+}
+
+<div class="bot-status-banner @css" role="status">
+    <div class="bot-status-text">
+        <i class="bi @icon" aria-hidden="true"></i>
+        <div>
+            <strong class="d-block">@title</strong>
+            <span class="small">@body</span>
+        </div>
+    </div>
+    <div class="bot-status-actions">
+        @if (!hasBot)
+        {
+            @if (!onSub)
+            {
+                <a class="btn btn-sm btn-warning" href="@Url.Action("Index", "Subscription")">خرید اشتراک ربات</a>
+            }
+        }
+        else if (!onTokenPage)
+        {
+            <a class="btn btn-sm btn-danger" href="@Url.Action("BotToken", "Subscription")">ثبت توکن ربات</a>
+        }
+    </div>
+</div>

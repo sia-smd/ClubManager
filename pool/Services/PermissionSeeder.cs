@@ -10,6 +10,7 @@ public static class PermissionSeeder
     [
         (AppPermissions.ManageClubs, "مدیریت باشگاه‌ها"),
         (AppPermissions.ManageSubscriptionCatalog, "کاتالوگ اشتراک"),
+        (AppPermissions.ManageBotRequests, "درخواست ربات اختصاصی"),
         (AppPermissions.ManageUsers, "مدیریت کاربران"),
         (AppPermissions.ManageRoles, "مدیریت نقش‌ها"),
         (AppPermissions.ManageUnits, "واحدهای سازمانی"),
@@ -66,6 +67,7 @@ public static class PermissionSeeder
     [
         AppPermissions.ManageClubs,
         AppPermissions.ManageSubscriptionCatalog,
+        AppPermissions.ManageBotRequests,
         ..AdminPermissions
     ];
 

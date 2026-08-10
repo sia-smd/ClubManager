@@ -12,6 +12,10 @@
     var hasChat = SubscriptionAccessor.HasChat;
     var hasSms = SubscriptionAccessor.HasSms;
     var hasBot = SubscriptionAccessor.HasBot;
+    var hasBotRegistered = SubscriptionAccessor.HasBotRegistered;
+    var showBotBanner = !isSuperAdmin
+        && companyId is > 0
+        && (User.HasPermission(AppPermissions.ManageSubscription) || User.HasPermission(AppPermissions.ManageUsers));
     var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName.Trim()[0].ToString() : "؟";
 }
 <!DOCTYPE html>
@@ -24,6 +28,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap-icons.css" />
     <link rel="stylesheet" href="~/css/site.css?v=co9" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/bot-setup.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="app-body">
@@ -36,7 +41,7 @@
                 <span>مدیریت باشگاه</span>
             </div>
 
-            @await Html.PartialAsync("_SidebarNav", (controller, action, hasChat, hasSms, hasBot))
+            @await Html.PartialAsync("_SidebarNav", (controller, action, hasChat, hasSms, hasBot, hasBotRegistered))
 
             <div class="sidebar-user">
                 <div class="sidebar-user-avatar" aria-hidden="true">@initial</div>
@@ -78,6 +83,10 @@
 
             <main class="app-content">
                 <div class="page-container">
+                    @if (showBotBanner)
+                    {
+                        @await Component.InvokeAsync("BotStatusBanner")
+                    }
                     @RenderBody()
                 </div>
             </main>

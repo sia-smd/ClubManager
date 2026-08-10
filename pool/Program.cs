@@ -55,11 +55,13 @@ builder.Services.AddScoped<UnitService>();
 builder.Services.AddScoped<BuffetItemService>();
 builder.Services.AddScoped<CompanySubscriptionService>();
 builder.Services.AddScoped<SubscriptionCatalogService>();
+builder.Services.AddScoped<CompanyBotSetupService>();
 builder.Services.AddScoped<CompanySubscriptionAccessor>();
 
 builder.Services.Configure<ChatOptions>(builder.Configuration.GetSection(ChatOptions.SectionName));
 builder.Services.Configure<SubscriptionOptions>(builder.Configuration.GetSection(SubscriptionOptions.SectionName));
 builder.Services.Configure<BotApiOptions>(builder.Configuration.GetSection(BotApiOptions.SectionName));
+builder.Services.Configure<SocialBotsOptions>(builder.Configuration.GetSection(SocialBotsOptions.SectionName));
 builder.Services.AddHttpClient<ChatApiClient>();
 builder.Services.AddSocialBotsEmbedded(builder.Configuration);
 builder.Services.AddScoped<ChatIntegrationService>();

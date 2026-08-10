@@ -21,6 +21,12 @@
         el.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
+    function showBotTokenCta(show) {
+        const el = document.getElementById("botTokenCta");
+        if (!el) return;
+        el.classList.toggle("d-none", !show);
+    }
+
     function itemTypeIcon(type) {
         const t = Number(type);
         if (t === 2) return { cls: "type-sms", icon: "bi-chat-left-text" };
@@ -55,10 +61,9 @@
             </article>`;
     }
 
-    function renderPackage(pkg, index) {
+    function renderPackage(pkg) {
         const isPlatinum = /پلاتین|platinum/i.test(pkg.name || "");
         const isBronze = /برنز|bronze/i.test(pkg.name || "");
-        const featured = isPlatinum || isBronze;
         const cardClass = isPlatinum ? "featured featured-platinum" : (isBronze ? "featured" : "");
         const badge = isPlatinum
             ? '<span class="sub-plan-badge platinum">پلاتینیوم</span>'
@@ -99,6 +104,7 @@
     function renderSummary(data) {
         const active = !!data.membershipActive;
         const smsBalance = getSmsBalance(data);
+        const hasBot = !!(data.hasBot ?? data.HasBot);
 
         setText("heroCompanyName", data.companyName || "اشتراک باشگاه");
         setText("heroBalance", money(data.membershipBalance) + " تومان");
@@ -106,8 +112,9 @@
         setText("statBalance", money(data.membershipBalance));
         setText("statSms", money(smsBalance));
         setText("statChat", data.hasChat ? "فعال" : "غیرفعال");
-        setText("statBot", data.hasBot ? "فعال" : "غیرفعال");
+        setText("statBot", hasBot ? "فعال" : "غیرفعال");
         setText("statStatus", active ? "فعال" : "منقضی");
+        showBotTokenCta(hasBot);
 
         const heroBadge = document.getElementById("heroStatusBadge");
         const heroStatusText = document.getElementById("heroStatusText");
@@ -177,6 +184,20 @@
         document.getElementById("pageContent")?.classList.remove("d-none");
     }
 
+    function applyPurchaseStatus(status, fullReloadNeeded) {
+        if (!status) return;
+        const hasBot = !!(status.hasBot ?? status.HasBot);
+        if (status.membershipBalance != null) setText("statBalance", money(status.membershipBalance));
+        if (status.smsBalance != null) setText("statSms", money(status.smsBalance));
+        if (status.hasChat != null) setText("statChat", status.hasChat ? "فعال" : "غیرفعال");
+        setText("statBot", hasBot ? "فعال" : "غیرفعال");
+        showBotTokenCta(hasBot);
+        if (fullReloadNeeded) {
+            // منوی سایدبار سرورساید است؛ یک رفرش نرم فقط اگر لازم شد
+            // عمداً انجام نمی‌دهیم تا صفحه خراب نشود
+        }
+    }
+
     function initTabs() {
         document.querySelector(".sub-stat-icon.sms")?.closest(".sub-stat")?.addEventListener("click", () => {
             window.location.href = "/Sms/Index";
@@ -205,17 +226,25 @@
     }
 
     async function load() {
+        const showPage = () => {
+            document.getElementById("pageLoading")?.classList.add("d-none");
+            document.getElementById("pageContent")?.classList.remove("d-none");
+        };
         try {
-            const result = await PoolApi.post(urls.status, {});
+            if (!window.PoolApi) {
+                showPage();
+                showAlert("فایل اسکریپت بارگذاری نشد. Ctrl+F5 بزنید.", false);
+                return;
+            }
+            const result = await PoolApi.post(urls.status, {}, { timeoutMs: 20000 });
             if (!PoolApi.isSuccess(result)) {
-                document.getElementById("pageLoading")?.classList.add("d-none");
-                document.getElementById("pageContent")?.classList.remove("d-none");
+                showPage();
                 showAlert(PoolApi.getMessage(result, "خطا در بارگذاری"), false);
                 return;
             }
             renderSummary(getData(result));
         } catch {
-            document.getElementById("pageLoading")?.classList.add("d-none");
+            showPage();
             showAlert("خطا در ارتباط با سرور", false);
         }
     }
@@ -224,6 +253,8 @@
         const buyBtn = e.target.closest("[data-buy-item], [data-buy-package]");
         if (!buyBtn) return;
 
+        e.preventDefault();
+        e.stopPropagation();
         buyBtn.disabled = true;
         const itemId = buyBtn.getAttribute("data-buy-item");
         const packageId = buyBtn.getAttribute("data-buy-package");
@@ -239,11 +270,34 @@
                     loading: "در حال ثبت خرید..."
                 });
             }
-            if (result) {
-                showAlert(PoolApi.getMessage(result, PoolApi.isSuccess(result) ? "خرید با موفقیت انجام شد" : "خطا"),
-                    PoolApi.isSuccess(result));
-                if (PoolApi.isSuccess(result)) await load();
+
+            if (!result) {
+                showAlert("پاسخی از سرور دریافت نشد", false);
+                return;
             }
+
+            const ok = PoolApi.isSuccess(result);
+            const msg = PoolApi.getMessage(result, ok ? "خرید با موفقیت انجام شد" : "خطا");
+            showAlert(msg, ok);
+
+            if (!ok) return;
+
+            const data = getData(result);
+            const status = data.status ?? data.Status ?? {};
+            applyPurchaseStatus(status, false);
+
+            // بدون هیچ ریدایرکت/رفرش — فقط وضعیت را دوباره از سرور بخوان
+            try { await load(); } catch { /* ignore */ }
+
+            const hasBotNow = !!(status.hasBot ?? status.HasBot);
+            if (hasBotNow) {
+                showBotTokenCta(true);
+                document.getElementById("botTokenCta")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+        } catch (err) {
+            // خرید ممکن است ثبت شده باشد — وضعیت را بخوان، صفحه را ترک نکن
+            showAlert("ارتباط قطع شد؛ در حال خواندن وضعیت اشتراک...", false);
+            try { await load(); } catch { /* ignore */ }
         } finally {
             buyBtn.disabled = false;
         }

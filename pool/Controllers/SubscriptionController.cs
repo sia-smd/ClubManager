@@ -4,6 +4,8 @@ using pool.Helper;
 using pool.Models;
 using pool.Models.Dtos.Admin;
 using pool.Services;
+using SocialBots.Core.Enums;
+using SocialBots.Infrastructure.Abstractions;
 
 namespace pool.Controllers;
 
@@ -14,17 +16,26 @@ public class SubscriptionController : BaseController
     private readonly SubscriptionCatalogService _catalogService;
     private readonly UserService _userService;
     private readonly ClubNotifyService _notifyService;
+    private readonly ISocialBotsApp _bots;
+    private readonly CompanySubscriptionAccessor _subscriptionAccessor;
+    private readonly CompanyBotSetupService _botSetup;
 
     public SubscriptionController(
         CompanySubscriptionService subscriptionService,
         SubscriptionCatalogService catalogService,
         UserService userService,
-        ClubNotifyService notifyService)
+        ClubNotifyService notifyService,
+        ISocialBotsApp bots,
+        CompanySubscriptionAccessor subscriptionAccessor,
+        CompanyBotSetupService botSetup)
     {
         _subscriptionService = subscriptionService;
         _catalogService = catalogService;
         _userService = userService;
         _notifyService = notifyService;
+        _bots = bots;
+        _subscriptionAccessor = subscriptionAccessor;
+        _botSetup = botSetup;
     }
 
     [RequirePermission(AppPermissions.ManageSubscription)]
@@ -38,6 +49,124 @@ public class SubscriptionController : BaseController
             ViewData["MembershipActive"] = active;
         }
         return View();
+    }
+
+    /// <summary>ثبت / راه‌اندازی ربات — سه حالت: توکن خودی، سامانه، درخواست اختصاصی.</summary>
+    [HttpGet]
+    public async Task<IActionResult> BotToken()
+    {
+        if (!User.HasPermission(AppPermissions.ManageSubscription) &&
+            !User.HasPermission(AppPermissions.ManageUsers))
+            return RedirectToAction("AccessDenied", "Auth");
+
+        if (!_subscriptionAccessor.HasBot)
+            return RedirectToAction(nameof(Index));
+
+        var companyId = this.RequireCompanyId();
+        var status = await _botSetup.GetStatusAsync(companyId);
+        _subscriptionAccessor.SetBotRegistered(status.IsRegistered);
+        ViewData["SocialBotsConfigured"] = _bots.IsConfigured;
+        ViewData["HasBotRegistered"] = status.IsRegistered;
+        ViewData["BotSetupStatus"] = status;
+        return TryView(() => View());
+    }
+
+    [HttpPost]
+    public Task<IActionResult> BotTokenStatus([FromBody] ApiResult<object>? input = null) =>
+        TryApiAsync<CompanyBotSetupDto>(async () =>
+        {
+            EnsureBotTokenAccess();
+            var companyId = this.RequireCompanyId();
+            var status = await _botSetup.GetStatusAsync(companyId);
+            return ApiSuccessResult<CompanyBotSetupDto>.Create(status, title: "موفق");
+        });
+
+    [HttpPost]
+    public Task<IActionResult> BotTokenList([FromBody] ApiResult<object>? input = null) =>
+        TryApiAsync<object>(async () =>
+        {
+            EnsureBotTokenAccess();
+            var companyId = this.RequireCompanyId();
+            var bots = await _notifyService.GetBotChannelsAsync(companyId);
+            var data = bots.Select(b => new
+            {
+                b.Id,
+                b.Name,
+                b.Platform,
+                PlatformName = b.Platform == 1 ? "تلگرام" : b.Platform == 2 ? "بله" : "نامشخص",
+                b.Username,
+                IsActive = true,
+                CreatedAt = (DateTime?)null
+            });
+            return ApiSuccessResult<object>.Create(data, title: "موفق");
+        });
+
+    [HttpPost]
+    public Task<IActionResult> BotTokenRegister([FromBody] ApiResult<CompanyBotOwnTokenRequestDto>? input) =>
+        TryApiAsync<CompanyBotSetupDto>(async () =>
+        {
+            EnsureBotTokenAccess();
+            if (!_bots.IsConfigured)
+                throw new UserFacingException(UserErrorMessages.Bot);
+
+            var dto = input?.Data;
+            if (dto is null)
+                return ApiFailedResult<CompanyBotSetupDto>.Create("اطلاعات نامعتبر است");
+
+            try
+            {
+                var status = await _botSetup.ActivateOwnTokenAsync(this.RequireCompanyId(), dto);
+                return ApiSuccessResult<CompanyBotSetupDto>.Create(status, title: "موفق", message: "توکن ربات با موفقیت ثبت شد.");
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ApiFailedResult<CompanyBotSetupDto>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
+    public Task<IActionResult> BotTokenUseSystem([FromBody] ApiResult<SystemBotActivateRequestDto>? input = null) =>
+        TryApiAsync<CompanyBotSetupDto>(async () =>
+        {
+            EnsureBotTokenAccess();
+            try
+            {
+                var status = await _botSetup.ActivateSystemBotAsync(
+                    this.RequireCompanyId(),
+                    input?.Data?.SystemBotSettingId);
+                return ApiSuccessResult<CompanyBotSetupDto>.Create(status, title: "موفق", message: "ربات سامانه برای این باشگاه فعال شد.");
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ApiFailedResult<CompanyBotSetupDto>.Create(ex.Message);
+            }
+        });
+
+    [HttpPost]
+    public Task<IActionResult> BotTokenRequestCustom([FromBody] ApiResult<CompanyBotCustomRequestDto>? input) =>
+        TryApiAsync<CompanyBotSetupDto>(async () =>
+        {
+            EnsureBotTokenAccess();
+            var dto = input?.Data ?? new CompanyBotCustomRequestDto();
+            try
+            {
+                var status = await _botSetup.RequestCustomBotAsync(this.RequireCompanyId(), dto);
+                return ApiSuccessResult<CompanyBotSetupDto>.Create(status, title: "موفق", message: "درخواست ربات اختصاصی ثبت شد.");
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ApiFailedResult<CompanyBotSetupDto>.Create(ex.Message);
+            }
+        });
+
+    private void EnsureBotTokenAccess()
+    {
+        if (!User.HasPermission(AppPermissions.ManageSubscription) &&
+            !User.HasPermission(AppPermissions.ManageUsers))
+            throw new UserFacingException("دسترسی به ثبت توکن ربات ندارید.");
+
+        if (!_subscriptionAccessor.HasBot)
+            throw new UserFacingException("ابتدا اشتراک ربات را از بخش اشتراک باشگاه خریداری کنید.");
     }
 
     [AllowAnonymous]
@@ -122,11 +251,13 @@ public class SubscriptionController : BaseController
             var companyId = this.RequireCompanyId();
             var hasBot = await _subscriptionService.HasBotAsync(companyId);
             var bots = hasBot
-                ? await _notifyService.GetBotChannelsAsync()
+                ? await _notifyService.GetBotChannelsAsync(companyId)
                 : [];
+            var botRegistered = hasBot && await _botSetup.IsRegisteredAsync(companyId);
             return ApiSuccessResult<object>.Create(new
             {
                 hasBot,
+                botRegistered,
                 socialBotsConfigured = _notifyService.IsSocialBotsConfigured,
                 bots
             }, title: "موفق");
@@ -299,6 +430,14 @@ public class SubscriptionController : BaseController
             await _catalogService.SetPackageActiveAsync(dto.Id, dto.IsActive);
             return ApiSuccessResult<object>.Create(new { ok = true }, title: "موفق", message: "وضعیت ذخیره شد");
         });
+}
+
+public class BotTokenRegisterDto
+{
+    public string Name { get; set; } = "";
+    public int Platform { get; set; }
+    public string Token { get; set; } = "";
+    public string? Username { get; set; }
 }
 
 public class IdRequestDto

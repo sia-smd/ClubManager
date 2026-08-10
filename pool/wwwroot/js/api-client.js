@@ -60,6 +60,9 @@ window.PoolApi = (function () {
     async function post(url, data, options) {
         const loadingMsg = resolveLoading(options);
         if (loadingMsg) window.PoolLoader?.show(loadingMsg);
+        const timeoutMs = (options && options.timeoutMs) || 30000;
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
         try {
             const res = await fetch(url, {
                 method: "POST",
@@ -67,10 +70,33 @@ window.PoolApi = (function () {
                     "Content-Type": "application/json",
                     "Accept": "application/json"
                 },
-                body: JSON.stringify({ type: "success", data: data ?? {} })
+                body: JSON.stringify({ type: "success", data: data ?? {} }),
+                signal: ctrl ? ctrl.signal : undefined
             });
-            return await res.json();
+            const text = await res.text();
+            if (!text) {
+                return { type: "error", typeInt: 1, message: "پاسخ خالی از سرور دریافت شد." };
+            }
+            try {
+                return JSON.parse(text);
+            } catch {
+                return {
+                    type: "error",
+                    typeInt: 1,
+                    message: res.ok
+                        ? "پاسخ سرور قابل خواندن نبود."
+                        : "خطایی در سرور رخ داد. اگر خرید ثبت شده، صفحه را بروزرسانی کنید."
+                };
+            }
+        } catch (err) {
+            const aborted = err && (err.name === "AbortError" || /abort/i.test(String(err)));
+            return {
+                type: "error",
+                typeInt: 1,
+                message: aborted ? "زمان پاسخ سرور تمام شد. دوباره تلاش کنید." : "خطا در ارتباط با سرور"
+            };
         } finally {
+            if (timer) clearTimeout(timer);
             if (loadingMsg) window.PoolLoader?.hide();
         }
     }
@@ -93,7 +119,10 @@ window.PoolApi = (function () {
     }
 
     function isSuccess(result) {
-        return result && result.type === "success";
+        if (!result) return false;
+        if (result.type === "success" || result.Type === "success") return true;
+        const t = result.typeInt ?? result.TypeInt;
+        return t === 2 || t === "success";
     }
 
     function getMessage(result, fallback) {
@@ -123,8 +152,20 @@ window.PoolApi = (function () {
             lower.includes("system.") ||
             msg.includes("://") ||
             /at\s+[\w.<>]+/.test(msg);
+        // پیام‌های کسب‌وکاری فارسی را سانسور نکن
+        const hasPersian = /[\u0600-\u06FF]/.test(msg);
+        const looksBusinessFa =
+            hasPersian &&
+            !lower.includes("exception") &&
+            !lower.includes("stack") &&
+            !lower.includes("sqlclient") &&
+            !lower.includes("hresult");
+        if (looksBusinessFa) {
+            return msg;
+        }
+
         if (technical) {
-            if (lower.includes("bot") || lower.includes("socialbots") || lower.includes("ربات")) {
+            if (lower.includes("socialbots") || lower.includes("ربات")) {
                 return "خطایی در ارتباط با ربات رخ داده است. لطفاً با پشتیبانی تماس بگیرید.";
             }
             return "خطایی رخ داده است. لطفاً دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.";

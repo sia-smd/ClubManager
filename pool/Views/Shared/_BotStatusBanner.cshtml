@@ -1,0 +1,72 @@
+@model (bool HasBot, bool HasBotRegistered, string? Controller)
+@{
+    var (hasBot, hasBotRegistered, controller) = Model;
+    var onSetup = string.Equals(controller, "Subscription", StringComparison.OrdinalIgnoreCase)
+                  && string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), "BotToken", StringComparison.OrdinalIgnoreCase);
+    var onSub = string.Equals(controller, "Subscription", StringComparison.OrdinalIgnoreCase)
+                && !onSetup;
+
+    string css;
+    string icon;
+    string title;
+    string body;
+    if (!hasBot)
+    {
+        css = "is-missing-sub";
+        icon = "bi-bag-plus";
+        title = "ربات بله / تلگرام";
+        body = "اشتراک ربات هنوز خریداری نشده. برای فعال‌سازی ارسال پیام و مانیتور، اشتراک ربات را بخرید و سپس توکن را ثبت کنید.";
+    }
+    else if (!hasBotRegistered)
+    {
+        css = "is-missing-token";
+        icon = "bi-key";
+        title = "توکن ربات ثبت نشده";
+        body = "اشتراک ربات فعال است، ولی توکن هنوز ثبت نشده. تا زمان ثبت توکن، مانیتور و ارسال پیام از طریق ربات غیرفعال است.";
+    }
+    else
+    {
+        css = "is-ready";
+        icon = "bi-check-circle";
+        title = "ربات آماده است";
+        body = "اشتراک و توکن ربات ثبت شده‌اند. می‌توانید از مانیتور و ارسال پیام ربات استفاده کنید.";
+    }
+}
+
+<div class="bot-status-banner @css" role="status">
+    <div class="bot-status-text">
+        <i class="bi @icon" aria-hidden="true"></i>
+        <div>
+            <strong class="d-block">@title</strong>
+            <span class="small">@body</span>
+        </div>
+    </div>
+    <div class="bot-status-actions">
+        @if (!hasBot)
+        {
+            @if (!onSub)
+            {
+                <a class="btn btn-sm btn-warning" href="@Url.Action("Index", "Subscription")">خرید اشتراک ربات</a>
+            }
+        }
+        else if (!hasBotRegistered)
+        {
+            @if (!onSetup)
+            {
+                <a class="btn btn-sm btn-danger" href="@Url.Action("BotToken", "Subscription")">ثبت توکن ربات</a>
+            }
+            @if (!onSub)
+            {
+                <a class="btn btn-sm btn-outline-secondary" href="@Url.Action("Index", "Subscription")">اشتراک</a>
+            }
+        }
+        else
+        {
+            @if (!onSetup)
+            {
+                <a class="btn btn-sm btn-outline-success" href="@Url.Action("BotToken", "Subscription")">مدیریت توکن</a>
+            }
+            <a class="btn btn-sm btn-success" href="@Url.Action("Bale", "BotMonitor")">مانیتور بله</a>
+        }
+    </div>
+</div>

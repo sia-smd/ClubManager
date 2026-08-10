@@ -160,14 +160,59 @@ public class CompanySubscriptionService
         if (item is null)
             return FailPurchase("آیتم اشتراک یافت نشد");
 
+        // جلوگیری از خرید تکراری ربات وقتی قبلاً فعال است
+        if (item.ItemType == SubscriptionItemType.Bot || item.EnablesBot)
+        {
+            var existing = await _db.CompanySubscriptions.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.CompanyId == companyId);
+            if (existing?.HasBot == true)
+            {
+                var already = await SafeGetStatusAsync(companyId);
+                return new SubscriptionPurchaseResultDto
+                {
+                    Success = true,
+                    Message = "اشتراک ربات از قبل فعال است. توکن را از بخش ثبت توکن وارد کنید.",
+                    Status = already
+                };
+            }
+        }
+
         await ApplyCatalogItemAsync(companyId, item, userId, item.Name, item.Price);
         if (item.ItemType == SubscriptionItemType.Chat)
             await TryProvisionChatAsync(companyId);
-        var status = await GetStatusAsync(companyId);
+
+        // بعد از ذخیره، وضعیت سبک برگردان — GetStatus سنگین ممکن است بعد از خرید مشکل بسازد
+        CompanySubscriptionStatusDto status;
+        try
+        {
+            var sub = await _db.CompanySubscriptions.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.CompanyId == companyId);
+            status = new CompanySubscriptionStatusDto
+            {
+                CompanyId = companyId,
+                HasBot = sub?.HasBot ?? (item.ItemType == SubscriptionItemType.Bot || item.EnablesBot),
+                HasChat = sub?.HasChat ?? false,
+                SmsBalance = sub?.SmsBalance ?? 0,
+                MembershipBalance = sub?.MembershipBalance ?? 0,
+                DailyDeductionRate = sub?.DailyDeductionRate ?? 0,
+                MembershipActive = (sub?.MembershipBalance ?? 0) > 0
+            };
+        }
+        catch
+        {
+            status = new CompanySubscriptionStatusDto
+            {
+                CompanyId = companyId,
+                HasBot = item.ItemType == SubscriptionItemType.Bot || item.EnablesBot
+            };
+        }
+
         return new SubscriptionPurchaseResultDto
         {
             Success = true,
-            Message = "خرید با موفقیت انجام شد (موقت)",
+            Message = item.ItemType == SubscriptionItemType.Bot || item.EnablesBot
+                ? "خرید اشتراک ربات انجام شد. توکن را از باکس زیر ثبت کنید."
+                : "خرید با موفقیت انجام شد (موقت)",
             Status = status
         };
     }
@@ -234,11 +279,13 @@ public class CompanySubscriptionService
         if (chatActivated)
             await TryProvisionChatAsync(companyId);
 
-        var status = await GetStatusAsync(companyId);
+        var status = await SafeGetStatusAsync(companyId);
         return new SubscriptionPurchaseResultDto
         {
             Success = true,
-            Message = "خرید بسته با موفقیت انجام شد (موقت)",
+            Message = status.HasBot
+                ? "خرید بسته انجام شد. اگر اشتراک ربات فعال شد، توکن را ثبت کنید."
+                : "خرید بسته با موفقیت انجام شد (موقت)",
             Status = status
         };
     }
@@ -631,6 +678,31 @@ public class CompanySubscriptionService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Chat provisioning failed for company {CompanyId} after subscription purchase", companyId);
+        }
+    }
+
+    private async Task<CompanySubscriptionStatusDto> SafeGetStatusAsync(int companyId)
+    {
+        try
+        {
+            return await GetStatusAsync(companyId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "GetStatus failed after purchase for company {CompanyId}", companyId);
+            var sub = await _db.CompanySubscriptions.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.CompanyId == companyId);
+            return new CompanySubscriptionStatusDto
+            {
+                CompanyId = companyId,
+                CompanyName = $"شرکت {companyId}",
+                MembershipBalance = sub?.MembershipBalance ?? 0,
+                DailyDeductionRate = sub?.DailyDeductionRate ?? 0,
+                SmsBalance = sub?.SmsBalance ?? 0,
+                HasChat = sub?.HasChat ?? false,
+                HasBot = sub?.HasBot ?? false,
+                MembershipActive = (sub?.MembershipBalance ?? 0) > 0
+            };
         }
     }
 

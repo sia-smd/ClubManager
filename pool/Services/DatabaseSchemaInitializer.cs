@@ -778,6 +778,126 @@ public static class DatabaseSchemaInitializer
                 ) sums;
             END
             """)
+        ,
+        ("CompanyBotSetup.Create", """
+            IF OBJECT_ID(N'dbo.CompanyBotSetup', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.CompanyBotSetup (
+                    CompanyId INT NOT NULL PRIMARY KEY,
+                    Mode TINYINT NOT NULL CONSTRAINT DF_CompanyBotSetup_Mode DEFAULT (1),
+                    Status TINYINT NOT NULL CONSTRAINT DF_CompanyBotSetup_Status DEFAULT (0),
+                    Platform INT NOT NULL CONSTRAINT DF_CompanyBotSetup_Platform DEFAULT (2),
+                    DisplayName NVARCHAR(100) NULL,
+                    Username NVARCHAR(80) NULL,
+                    SocialBotId UNIQUEIDENTIFIER NULL,
+                    RequestNote NVARCHAR(500) NULL,
+                    RequestedAt DATETIME NULL,
+                    ResolvedAt DATETIME NULL,
+                    ResolvedByUserId INT NULL,
+                    AdminNote NVARCHAR(500) NULL,
+                    UpdatedAt DATETIME NOT NULL CONSTRAINT DF_CompanyBotSetup_UpdatedAt DEFAULT (GETDATE()),
+                    CONSTRAINT FK_CompanyBotSetup_Company FOREIGN KEY (CompanyId)
+                        REFERENCES dbo.Company(Id),
+                    CONSTRAINT FK_CompanyBotSetup_ResolvedByUser FOREIGN KEY (ResolvedByUserId)
+                        REFERENCES dbo.Users(Id)
+                );
+            END
+            """),
+        ("SystemBotSetting.Create", """
+            IF OBJECT_ID(N'dbo.SystemBotSetting', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.SystemBotSetting (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    IsEnabled BIT NOT NULL CONSTRAINT DF_SystemBotSetting_IsEnabled DEFAULT (0),
+                    Platform INT NOT NULL CONSTRAINT DF_SystemBotSetting_Platform DEFAULT (2),
+                    Name NVARCHAR(100) NOT NULL CONSTRAINT DF_SystemBotSetting_Name DEFAULT (N'ربات سامانه'),
+                    Username NVARCHAR(80) NULL,
+                    Token NVARCHAR(300) NOT NULL CONSTRAINT DF_SystemBotSetting_Token DEFAULT (N''),
+                    SocialBotId UNIQUEIDENTIFIER NULL,
+                    UpdatedAt DATETIME NOT NULL CONSTRAINT DF_SystemBotSetting_UpdatedAt DEFAULT (GETDATE()),
+                    UpdatedByUserId INT NULL,
+                    CONSTRAINT FK_SystemBotSetting_UpdatedByUser FOREIGN KEY (UpdatedByUserId)
+                        REFERENCES dbo.Users(Id)
+                );
+            END
+            """),
+        ("SystemBotSetting.Identity", """
+            -- فقط وقتی جدول قدیمی بدون IDENTITY است؛ در تراکنش و با چک نهایی rename
+            IF OBJECT_ID(N'dbo.SystemBotSetting', N'U') IS NOT NULL
+               AND OBJECT_ID(N'dbo.SystemBotSetting_New', N'U') IS NULL
+               AND EXISTS (
+                    SELECT 1 FROM sys.columns
+                    WHERE object_id = OBJECT_ID(N'dbo.SystemBotSetting')
+                      AND name = 'Id' AND is_identity = 0
+               )
+            BEGIN
+                BEGIN TRY
+                    BEGIN TRANSACTION;
+
+                    CREATE TABLE dbo.SystemBotSetting_New (
+                        Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        IsEnabled BIT NOT NULL CONSTRAINT DF_SystemBotSetting_IsEnabled_New DEFAULT (0),
+                        Platform INT NOT NULL CONSTRAINT DF_SystemBotSetting_Platform_New DEFAULT (2),
+                        Name NVARCHAR(100) NOT NULL CONSTRAINT DF_SystemBotSetting_Name_New DEFAULT (N'ربات سامانه'),
+                        Username NVARCHAR(80) NULL,
+                        Token NVARCHAR(300) NOT NULL CONSTRAINT DF_SystemBotSetting_Token_New DEFAULT (N''),
+                        SocialBotId UNIQUEIDENTIFIER NULL,
+                        UpdatedAt DATETIME NOT NULL CONSTRAINT DF_SystemBotSetting_UpdatedAt_New DEFAULT (GETDATE()),
+                        UpdatedByUserId INT NULL
+                    );
+
+                    SET IDENTITY_INSERT dbo.SystemBotSetting_New ON;
+                    INSERT INTO dbo.SystemBotSetting_New
+                        (Id, IsEnabled, Platform, Name, Username, Token, SocialBotId, UpdatedAt, UpdatedByUserId)
+                    SELECT Id, IsEnabled, Platform, Name, Username, Token, SocialBotId, UpdatedAt, UpdatedByUserId
+                    FROM dbo.SystemBotSetting;
+                    SET IDENTITY_INSERT dbo.SystemBotSetting_New OFF;
+
+                    DECLARE @fk NVARCHAR(200);
+                    SELECT TOP 1 @fk = fk.name
+                    FROM sys.foreign_keys fk
+                    WHERE fk.parent_object_id = OBJECT_ID(N'dbo.SystemBotSetting');
+                    IF @fk IS NOT NULL
+                        EXEC(N'ALTER TABLE dbo.SystemBotSetting DROP CONSTRAINT [' + @fk + N']');
+
+                    DROP TABLE dbo.SystemBotSetting;
+                    EXEC sp_rename N'dbo.SystemBotSetting_New', N'SystemBotSetting';
+
+                    IF OBJECT_ID(N'dbo.Users', N'U') IS NOT NULL
+                       AND NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_SystemBotSetting_UpdatedByUser')
+                    BEGIN
+                        ALTER TABLE dbo.SystemBotSetting ADD CONSTRAINT FK_SystemBotSetting_UpdatedByUser
+                            FOREIGN KEY (UpdatedByUserId) REFERENCES dbo.Users(Id);
+                    END
+
+                    COMMIT TRANSACTION;
+                END TRY
+                BEGIN CATCH
+                    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+                    IF OBJECT_ID(N'dbo.SystemBotSetting_New', N'U') IS NOT NULL
+                        DROP TABLE dbo.SystemBotSetting_New;
+                    THROW;
+                END CATCH
+            END
+            """),
+        ("SystemBotSetting.EnsureExists", """
+            IF OBJECT_ID(N'dbo.SystemBotSetting', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.SystemBotSetting (
+                    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    IsEnabled BIT NOT NULL CONSTRAINT DF_SystemBotSetting_IsEnabled DEFAULT (0),
+                    Platform INT NOT NULL CONSTRAINT DF_SystemBotSetting_Platform DEFAULT (2),
+                    Name NVARCHAR(100) NOT NULL CONSTRAINT DF_SystemBotSetting_Name DEFAULT (N'ربات سامانه'),
+                    Username NVARCHAR(80) NULL,
+                    Token NVARCHAR(300) NOT NULL CONSTRAINT DF_SystemBotSetting_Token DEFAULT (N''),
+                    SocialBotId UNIQUEIDENTIFIER NULL,
+                    UpdatedAt DATETIME NOT NULL CONSTRAINT DF_SystemBotSetting_UpdatedAt DEFAULT (GETDATE()),
+                    UpdatedByUserId INT NULL,
+                    CONSTRAINT FK_SystemBotSetting_UpdatedByUser FOREIGN KEY (UpdatedByUserId)
+                        REFERENCES dbo.Users(Id)
+                );
+            END
+            """)
     ];
 
     public static async Task EnsureUserCompanyCompanyForeignKeyAsync(PoolManagerContext db, ILogger? logger = null)

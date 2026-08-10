@@ -1,0 +1,201 @@
+@{
+    ViewData["Title"] = "راه‌اندازی ربات";
+    var configured = ViewData["SocialBotsConfigured"] as bool? == true;
+    var status = ViewData["BotSetupStatus"] as pool.Models.Dtos.Admin.CompanyBotSetupDto;
+    var registered = status?.IsRegistered == true;
+    var systemOk = status?.SystemBotAvailable == true;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/bot-setup.css" asp-append-version="true" />
+}
+
+<div class="botsetup-page"
+     data-configured="@(configured ? "1" : "0")"
+     data-registered="@(registered ? "1" : "0")"
+     data-system="@(systemOk ? "1" : "0")"
+     data-mode="@(status?.Mode ?? 0)"
+     data-status="@(status?.Status ?? 0)">
+    <div id="botsetupAlert" class="alert d-none mb-3" role="alert"></div>
+
+    @if (!configured)
+    {
+        <div class="admin-card p-4">
+            <h1 class="h5 mb-2">راه‌اندازی ربات</h1>
+            <p class="text-muted mb-0">
+                اتصال SocialBots در تنظیمات فعال نیست. بخش
+                <code>SocialBots</code> را در تنظیمات سرور پر کنید.
+            </p>
+        </div>
+    }
+    else
+    {
+        <header class="admin-card botsetup-header mb-3">
+            <div>
+                <h1 class="h4 mb-1">
+                    <i class="bi bi-robot me-1"></i>
+                    راه‌اندازی ربات
+                </h1>
+                <p class="text-muted small mb-0">
+                    یکی از سه روش زیر را انتخاب کنید تا ارسال پیام و مانیتور برای باشگاه فعال شود.
+                </p>
+            </div>
+        </header>
+
+        <div id="botsetupCurrent" class="admin-card p-3 mb-3 @(registered || (status?.Status ?? 0) > 0 ? "" : "d-none")">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="fw-semibold" id="botsetupStatusTitle">@(status?.StatusName ?? "")</div>
+                    <div class="small text-muted" id="botsetupStatusMeta">
+                        @(status?.ModeName)
+                        @if (!string.IsNullOrWhiteSpace(status?.DisplayName))
+                        {
+                            <text> — @status.DisplayName</text>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(status?.Username))
+                        {
+                            <text> (@status.Username)</text>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(status?.AdminNote))
+                    {
+                        <div class="small text-warning mt-1" id="botsetupAdminNote">@status.AdminNote</div>
+                    }
+                </div>
+                <span class="badge @(registered ? "bg-success" : status?.Status == 2 ? "bg-warning text-dark" : "bg-secondary")" id="botsetupStatusBadge">
+                    @(status?.StatusName)
+                </span>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3" id="botsetupModeCards">
+            <div class="col-lg-4">
+                <button type="button" class="botsetup-mode-card w-100 text-start" data-mode="own">
+                    <div class="botsetup-mode-icon"><i class="bi bi-key"></i></div>
+                    <h2 class="h6 mb-1">توکن خودم</h2>
+                    <p class="small text-muted mb-0">توکن را از BotFather بله/تلگرام بگیرید و اینجا وارد کنید.</p>
+                </button>
+            </div>
+            <div class="col-lg-4">
+                <button type="button" class="botsetup-mode-card w-100 text-start @(systemOk ? "" : "is-disabled")" data-mode="system" @(systemOk ? "" : "disabled")>
+                    <div class="botsetup-mode-icon is-system"><i class="bi bi-hdd-network"></i></div>
+                    <h2 class="h6 mb-1">ربات سامانه</h2>
+                    <p class="small text-muted mb-0">
+                        بدون توکن شخصی. پیام‌های ارسالی با نام باشگاه شما مشخص می‌شوند.
+                        @if (!systemOk)
+                        {
+                            <span class="d-block text-warning mt-1">هنوز توسط پشتیبانی پیکربندی نشده.</span>
+                        }
+                    </p>
+                </button>
+            </div>
+            <div class="col-lg-4">
+                <button type="button" class="botsetup-mode-card w-100 text-start" data-mode="custom">
+                    <div class="botsetup-mode-icon is-custom"><i class="bi bi-person-gear"></i></div>
+                    <h2 class="h6 mb-1">ساخت ربات اختصاصی</h2>
+                    <p class="small text-muted mb-0">درخواست بدهید تا پشتیبانی برایتان ربات بسازد و توکن را فعال کند.</p>
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-lg-7">
+                <div class="admin-card p-4 h-100">
+                    <div id="panelOwn" class="botsetup-panel">
+                        <h2 class="h6 mb-3">ثبت توکن خودتان</h2>
+                        <form id="botsetupForm" autocomplete="off">
+                            <div class="mb-3">
+                                <label class="form-label" for="botsetupPlatform">پلتفرم</label>
+                                <select id="botsetupPlatform" class="form-select" required>
+                                    <option value="2">بله</option>
+                                    <option value="1">تلگرام</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="botsetupName">نام نمایشی ربات</label>
+                                <input id="botsetupName" class="form-control" type="text" maxlength="80" placeholder="مثلاً ربات باشگاه" required />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="botsetupUsername">نام کاربری ربات (اختیاری)</label>
+                                <input id="botsetupUsername" class="form-control" type="text" maxlength="80" placeholder="مثلاً MyClubBot" dir="ltr" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="botsetupToken">توکن کامل</label>
+                                <input id="botsetupToken" class="form-control" type="password" maxlength="200" placeholder="مثلاً 399765541:GXa85_..." dir="ltr" required />
+                                <div class="form-text">کل توکن شامل عدد قبل از دو نقطه را وارد کنید.</div>
+                            </div>
+                            <button type="submit" class="btn btn-primary" id="botsetupSubmit">
+                                <i class="bi bi-save me-1"></i>
+                                ذخیره توکن
+                            </button>
+                        </form>
+                    </div>
+
+                    <div id="panelSystem" class="botsetup-panel d-none">
+                        <h2 class="h6 mb-2">فعال‌سازی ربات سامانه</h2>
+                        <p class="text-muted small">
+                            با تأیید، باشگاه شما از ربات مشترک سامانه استفاده می‌کند.
+                            در ارسال پیام از پنل، نام باشگاه به‌صورت خودکار به ابتدای متن اضافه می‌شود.
+                        </p>
+                        <div class="mb-3 @(systemOk ? "" : "d-none")" id="systemBotPickWrap">
+                            <label class="form-label" for="systemBotPick">انتخاب ربات سامانه</label>
+                            <select id="systemBotPick" class="form-select">
+                                @if (status?.ActiveSystemBots != null)
+                                {
+                                    foreach (var b in status.ActiveSystemBots)
+                                    {
+                                        var label = b.Name;
+                                        if (!string.IsNullOrWhiteSpace(b.Username))
+                                            label += " (@" + b.Username.TrimStart('@') + ")";
+                                        label += b.Platform == 1 ? " — تلگرام" : " — بله";
+                                        <option value="@b.Id">@label</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="btnUseSystem" @(systemOk ? "" : "disabled")>
+                            <i class="bi bi-check2-circle me-1"></i>
+                            استفاده از ربات سامانه
+                        </button>
+                    </div>
+
+                    <div id="panelCustom" class="botsetup-panel d-none">
+                        <h2 class="h6 mb-2">درخواست ربات اختصاصی</h2>
+                        <p class="text-muted small">توضیح کوتاه بنویسید (نام پیشنهادی ربات، بله یا تلگرام و ...). پشتیبانی بررسی می‌کند و توکن را برایتان فعال می‌کند.</p>
+                        <div class="mb-3">
+                            <label class="form-label" for="customPlatform">پلتفرم</label>
+                            <select id="customPlatform" class="form-select">
+                                <option value="2">بله</option>
+                                <option value="1">تلگرام</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="customNote">توضیحات</label>
+                            <textarea id="customNote" class="form-control" rows="3" maxlength="500" placeholder="مثلاً ربات بله با نام باشگاه گلبانگ"></textarea>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="btnRequestCustom">
+                            <i class="bi bi-send me-1"></i>
+                            ارسال درخواست
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="admin-card p-4 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h6 mb-0">ربات فعال این باشگاه</h2>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="botsetupRefreshList">بروزرسانی</button>
+                    </div>
+                    <div id="botsetupList" class="botsetup-list">
+                        <div class="text-muted small">در حال بارگذاری...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/bot-setup.js" asp-append-version="true"></script>
+}

@@ -53,9 +53,12 @@
     let currentCompanyServiceId = 0;
     let datePickerReady = false;
     let packageDatePickersReady = false;
+    let packageStartPicker = null;
     let removeDatePickerReady = false;
     let pendingRemove = null;
     let allPackages = [];
+    let searchTimer = null;
+    let syncingPackageEnd = false;
 
     if (daysOfWeekBox) {
         daysOfWeekBox.innerHTML = days.map((d) => `
@@ -79,26 +82,140 @@
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }
 
+    function toIsoDate(value) {
+        const d = value instanceof Date ? value : PoolApi.parseToDate(value);
+        if (!d || Number.isNaN(d.getTime())) return "";
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function setPickerIso(picker, displayEl, hiddenEl, iso) {
+        if (!iso) {
+            if (displayEl) displayEl.value = "";
+            if (hiddenEl) hiddenEl.value = "";
+            if (picker?.clearDate) picker.clearDate();
+            return;
+        }
+        const d = PoolApi.parseToDate(iso);
+        if (!d) return;
+        if (hiddenEl) hiddenEl.value = toIsoDate(d);
+        if (picker?.setDate) picker.setDate(d);
+        else if (displayEl) displayEl.value = PoolApi.formatDate(d);
+    }
+
+    function getDurationDays() {
+        const days = parseInt(durationDaysInput?.value, 10);
+        return Number.isFinite(days) && days > 0 ? days : 0;
+    }
+
+    function getSessionCount() {
+        const n = parseInt(sessionInput?.value, 10);
+        return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+
+    /** مثل SessionScheduleHelper.BuildSessionDates — آخرین جلسه = تاریخ پایان */
+    function computeEndFromSessions(startIso, sessionCount, dayNums) {
+        const start = PoolApi.parseToDate(startIso);
+        if (!start || !sessionCount) return "";
+
+        if (!dayNums || dayNums.length === 0) {
+            const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+            d.setDate(d.getDate() + (sessionCount - 1) * 7);
+            return toIsoDate(d);
+        }
+
+        const daySet = new Set(dayNums.map((x) => Number(x)));
+        let date = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+        let found = 0;
+        let last = null;
+        let guard = 0;
+        while (found < sessionCount && guard < 800) {
+            if (daySet.has(date.getDay())) {
+                found++;
+                last = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+            }
+            date.setDate(date.getDate() + 1);
+            guard++;
+        }
+        return last ? toIsoDate(last) : "";
+    }
+
+    function computePackageEndIso() {
+        const startIso = toIsoDate(resolvePackageDate(packageStartHidden, packageStartDisplay));
+        if (!startIso) return "";
+
+        const sessions = getSessionCount();
+        if (sessions > 0) {
+            return computeEndFromSessions(startIso, sessions, getSelectedDays());
+        }
+
+        const days = getDurationDays();
+        if (!days) return "";
+        return addDaysIso(startIso, days);
+    }
+
+    function updateEndHint(endIso) {
+        const hint = document.getElementById("packageEndHint");
+        if (!hint) return;
+        const sessions = getSessionCount();
+        if (sessions > 0) {
+            const days = getSelectedDays();
+            if (!days.length) {
+                hint.textContent = "روزهای برگزاری را انتخاب کنید تا تاریخ پایان مشخص شود.";
+                return;
+            }
+            hint.textContent = endIso
+                ? `پایان = تاریخ آخرین جلسه از ${sessions} جلسه.`
+                : "نتوانستیم تاریخ پایان را از جلسات محاسبه کنیم.";
+            return;
+        }
+        hint.textContent = "بدون جلسه: پایان = شروع + تعداد روز استفاده.";
+    }
+
+    /** تاریخ پایان را قفل و از شروع/جلسه/روزها (یا تعداد روز) حساب کن */
+    function syncPackageEndFromStart() {
+        if (syncingPackageEnd) return;
+        const endIso = computePackageEndIso();
+
+        syncingPackageEnd = true;
+        try {
+            if (packageEndHidden) packageEndHidden.value = endIso || "";
+            if (packageEndDisplay) {
+                packageEndDisplay.value = endIso ? PoolApi.formatDate(endIso) : "";
+                packageEndDisplay.disabled = true;
+            }
+            // اگر جلسه محور است، تعداد روز را با بازه واقعی همگام کن (حتی وقتی disabled است)
+            const startIso = toIsoDate(resolvePackageDate(packageStartHidden, packageStartDisplay));
+            const sessions = getSessionCount();
+            if (sessions > 0 && startIso && endIso && durationDaysInput) {
+                const a = PoolApi.parseToDate(startIso);
+                const b = PoolApi.parseToDate(endIso);
+                if (a && b) {
+                    const span = Math.max(1, Math.round((b - a) / 86400000));
+                    durationDaysInput.value = String(span);
+                }
+            }
+            updateEndHint(endIso);
+        } finally {
+            syncingPackageEnd = false;
+        }
+    }
+
     function initPackageDatePickers() {
         if (packageDatePickersReady || typeof mds === "undefined" || !mds.MdsPersianDateTimePicker) return;
-        if (!packageStartDisplay || !packageEndDisplay) return;
+        if (!packageStartDisplay) return;
         try {
-            new mds.MdsPersianDateTimePicker(packageStartDisplay, {
+            packageStartPicker = new mds.MdsPersianDateTimePicker(packageStartDisplay, {
                 targetTextSelector: "#packageStartDisplay",
                 targetDateSelector: "#packageStartDate",
                 selectedDate: new Date(),
                 textFormat: "yyyy/MM/dd",
                 dateFormat: "yyyy/MM/dd",
-                persianNumber: true
+                persianNumber: true,
+                onDayClick: () => syncPackageEndFromStart()
             });
-            new mds.MdsPersianDateTimePicker(packageEndDisplay, {
-                targetTextSelector: "#packageEndDisplay",
-                targetDateSelector: "#packageEndDate",
-                selectedDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-                textFormat: "yyyy/MM/dd",
-                dateFormat: "yyyy/MM/dd",
-                persianNumber: true
-            });
+            // تاریخ پایان همیشه disabled است؛ مقدار در hidden نگه داشته می‌شود
+            if (packageEndDisplay) packageEndDisplay.disabled = true;
             packageDatePickersReady = true;
         } catch (err) {
             console.warn("package datepicker init failed", err);
@@ -107,10 +224,15 @@
 
     function setPackageDates(startIso, endIso) {
         initPackageDatePickers();
-        const start = startIso || todayIso();
-        const end = endIso || addDaysIso(start, 30);
-        if (packageStartHidden) packageStartHidden.value = start;
-        if (packageEndHidden) packageEndHidden.value = end;
+        const start = toIsoDate(startIso) || todayIso();
+        setPickerIso(packageStartPicker, packageStartDisplay, packageStartHidden, start);
+        syncPackageEndFromStart();
+        // اگر هنوز محاسبه نشد (مثلاً روزها لود نشده)، مقدار ذخیره‌شده را موقتاً نشان بده
+        if (!packageEndHidden?.value && endIso) {
+            const end = toIsoDate(endIso);
+            if (packageEndHidden) packageEndHidden.value = end;
+            if (packageEndDisplay) packageEndDisplay.value = PoolApi.formatDate(end);
+        }
     }
 
     function resolvePackageDate(hiddenEl, displayEl) {
@@ -195,7 +317,7 @@
             return;
         }
 
-        newTeacherSelect.innerHTML = '<option value="">انتخاب کنید...</option>' +
+            newTeacherSelect.innerHTML = '<option value="">استاد را انتخاب کنید...</option>' +
             staffOptions.map((s) => {
                 const label = s.name || `کاربر ${s.id}`;
                 return `<option value="${s.id}">${PoolApi.escapeHtml(label)}</option>`;
@@ -209,9 +331,21 @@
             initTeacherDatePicker();
             loadStaffOptions();
         }
+        // با تعداد جلسه: تعداد روز فقط محاسبه می‌شود و قابل ویرایش نیست
+        if (durationDaysInput && !durationDaysInput.dataset.structureLocked) {
+            durationDaysInput.disabled = show;
+        }
+        syncPackageEndFromStart();
     }
 
     sessionInput?.addEventListener("input", toggleScheduleSection);
+    durationDaysInput?.addEventListener("input", syncPackageEndFromStart);
+    durationDaysInput?.addEventListener("change", syncPackageEndFromStart);
+    packageStartHidden?.addEventListener("change", syncPackageEndFromStart);
+    packageStartDisplay?.addEventListener("change", syncPackageEndFromStart);
+    daysOfWeekBox?.addEventListener("change", (e) => {
+        if (e.target?.classList?.contains("day-check")) syncPackageEndFromStart();
+    });
 
     PoolApi.bindMoneyInput(priceInput);
 
@@ -289,7 +423,7 @@
         const rows = sortTeacherRows(rawRows);
 
         if (!rows.length) {
-            teachersTableWrap.innerHTML = '<div class="text-muted small text-center py-2">استادی ثبت نشده</div>';
+            teachersTableWrap.innerHTML = '<div class="text-muted small text-center py-3">هنوز استادی به این کلاس اضافه نشده</div>';
             return;
         }
 
@@ -519,17 +653,70 @@
         };
     }
 
+    function normalizeSearchText(value) {
+        return PoolApi.normalizeDigits(String(value || ""))
+            .toLowerCase()
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    function getFilteredPackages() {
+        const q = normalizeSearchText(document.getElementById("pkgSearchInput")?.value || "");
+        const status = document.getElementById("pkgSearchStatus")?.value ?? "";
+        const kind = document.getElementById("pkgSearchKind")?.value ?? "";
+
+        return allPackages.filter((p) => {
+            if (status === "1" && p.isActive === false) return false;
+            if (status === "0" && p.isActive !== false) return false;
+
+            const sessions = Number(p.session) || 0;
+            if (kind === "session" && sessions <= 0) return false;
+            if (kind === "open" && sessions > 0) return false;
+
+            if (!q) return true;
+            const hay = normalizeSearchText([p.serviceName, p.description].join(" "));
+            return hay.includes(q);
+        });
+    }
+
+    function updateSearchCount(filteredLength) {
+        const el = document.getElementById("pkgSearchCount");
+        if (!el) return;
+        const total = allPackages.length;
+        const hasFilter = !!(document.getElementById("pkgSearchInput")?.value.trim()
+            || document.getElementById("pkgSearchStatus")?.value
+            || document.getElementById("pkgSearchKind")?.value);
+        if (!total) {
+            el.textContent = "";
+            return;
+        }
+        if (!hasFilter) {
+            el.textContent = `${total.toLocaleString("fa-IR")} پکیج`;
+            return;
+        }
+        el.textContent = `${filteredLength.toLocaleString("fa-IR")} از ${total.toLocaleString("fa-IR")} پکیج`;
+    }
+
+    function applyPackageFilters() {
+        const filtered = getFilteredPackages();
+        table.setData(filtered);
+        updateSearchCount(filtered.length);
+    }
+
     let table = PoolTable.createTable({
         container: "#poolTable",
+        wrapClass: "packages-table-root",
+        pageSize: 15,
         columns: [
-            PoolTable.col.index(),
+            { ...PoolTable.col.index(), mobileLabel: "#" },
             PoolTable.col.text("serviceName", "نام پکیج"),
             PoolTable.col.money("price", "قیمت"),
-            PoolTable.col.text("session", "جلسه"),
-            PoolTable.col.text("durationDays", "مدت (روز)"),
+            { ...PoolTable.col.text("session", "جلسه"), mobileLabel: "تعداد جلسه" },
+            { ...PoolTable.col.text("durationDays", "مدت (روز)"), mobileLabel: "مدت (روز)" },
             {
                 key: "period",
                 title: "بازه",
+                mobileLabel: "بازه زمانی",
                 render: (r) => {
                     const a = PoolApi.formatDate(r.startDate);
                     const b = PoolApi.formatDate(r.endDate);
@@ -537,15 +724,16 @@
                     return `${a || "—"} تا ${b || "—"}`;
                 }
             },
-            PoolTable.col.status("isActive"),
-            PoolTable.col.edit()
+            { ...PoolTable.col.status("isActive"), mobileLabel: "وضعیت" },
+            { ...PoolTable.col.edit(), mobileLabel: "عملیات" }
         ],
         emptyText: "پکیجی ثبت نشده است",
         onEdit: (item) => openModal("edit", item),
         onStatusChange: PoolApi.createStatusToggle({
             getTable: () => table,
             url: "/CompanyService/SetActive",
-            buildPayload: (row, isActive) => ({ id: row.id, isActive })
+            buildPayload: (row, isActive) => ({ id: row.id, isActive }),
+            onReload: () => applyPackageFilters()
         })
     });
 
@@ -554,30 +742,63 @@
         try {
             const result = await PoolApi.post(urls.list, { activeOnly: false });
             if (!PoolApi.isSuccess(result)) {
+                allPackages = [];
                 table.setError(PoolApi.getMessage(result));
+                updateSearchCount(0);
                 return;
             }
             allPackages = (result.data || []).map(normalizePackage);
-            table.setData(allPackages);
+            applyPackageFilters();
         } catch {
+            allPackages = [];
             table.setError("خطا در ارتباط با سرور");
+            updateSearchCount(0);
         }
     }
 
+    document.getElementById("pkgSearchInput")?.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(applyPackageFilters, 250);
+    });
+    document.getElementById("pkgSearchStatus")?.addEventListener("change", applyPackageFilters);
+    document.getElementById("pkgSearchKind")?.addEventListener("change", applyPackageFilters);
+    document.getElementById("pkgSearchClear")?.addEventListener("click", () => {
+        const input = document.getElementById("pkgSearchInput");
+        const status = document.getElementById("pkgSearchStatus");
+        const kind = document.getElementById("pkgSearchKind");
+        if (input) input.value = "";
+        if (status) status.value = "";
+        if (kind) kind.value = "";
+        applyPackageFilters();
+        input?.focus();
+    });
+    document.getElementById("pkgSearchReload")?.addEventListener("click", () => {
+        loadTable();
+    });
+
     function setStructureLock(locked) {
         const disable = !!locked;
+        if (durationDaysInput) {
+            if (disable) durationDaysInput.dataset.structureLocked = "1";
+            else delete durationDaysInput.dataset.structureLocked;
+        }
         const ids = [
             "session", "durationDays", "description", "isActive",
             "classStartTime", "classEndTime",
-            "packageStartDisplay", "packageEndDisplay"
+            "packageStartDisplay"
         ];
         ids.forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.disabled = disable;
         });
+        if (packageEndDisplay) packageEndDisplay.disabled = true;
         document.querySelectorAll(".day-check").forEach((el) => {
             el.disabled = disable;
         });
+        if (!disable) {
+            const show = parseInt(sessionInput?.value, 10) > 0;
+            if (durationDaysInput) durationDaysInput.disabled = show;
+        }
         let hint = document.getElementById("structureLockHint");
         if (disable) {
             if (!hint) {
@@ -609,10 +830,8 @@
         resetTeachers();
         document.getElementById("classStartTime").value = "08:00";
         document.getElementById("classEndTime").value = "09:30";
-        setPackageDates(
-            item?.startDate || todayIso(),
-            item?.endDate || addDaysIso(item?.startDate || todayIso(), Number(item?.durationDays) || 30)
-        );
+        const openStart = item?.startDate || todayIso();
+        setPackageDates(openStart, item?.endDate);
         toggleScheduleSection();
         setStructureLock(isEditMode && item?.isStructureLocked);
 
@@ -625,6 +844,7 @@
                     document.getElementById("classEndTime").value = res.data.endTime || "09:30";
                     loadedTeachers = res.data.teachers || [];
                     renderTeachersTable();
+                    syncPackageEndFromStart();
                 } else {
                     await loadTeachers(item.id);
                 }
@@ -683,21 +903,39 @@
         }
 
         const sessionVal = sessionInput.value;
-        const daysVal = durationDaysInput.value;
         const sessionNum = sessionVal ? parseInt(sessionVal, 10) : null;
-        const durationDays = daysVal ? parseInt(daysVal, 10) : 0;
+        syncPackageEndFromStart();
+        const durationDays = parseInt(durationDaysInput.value, 10) || 0;
         const startDate = resolvePackageDate(packageStartHidden, packageStartDisplay);
         const endDate = resolvePackageDate(packageEndHidden, packageEndDisplay);
 
-        if (!durationDays || durationDays <= 0) {
-            PoolApi.showAlert(formAlert, "تعداد روز استفاده الزامی است");
+        if (!startDate) {
+            PoolApi.showAlert(formAlert, "تاریخ شروع الزامی است");
             btn.disabled = false;
             return;
         }
-        if (!startDate || !endDate) {
-            PoolApi.showAlert(formAlert, "تاریخ شروع و پایان الزامی است");
-            btn.disabled = false;
-            return;
+        if (sessionNum > 0) {
+            if (!getSelectedDays().length) {
+                PoolApi.showAlert(formAlert, "روزهای برگزاری کلاس را انتخاب کنید");
+                btn.disabled = false;
+                return;
+            }
+            if (!endDate) {
+                PoolApi.showAlert(formAlert, "تاریخ پایان از روی جلسات محاسبه نشد");
+                btn.disabled = false;
+                return;
+            }
+        } else {
+            if (!durationDays || durationDays <= 0) {
+                PoolApi.showAlert(formAlert, "تعداد روز استفاده الزامی است");
+                btn.disabled = false;
+                return;
+            }
+            if (!endDate) {
+                PoolApi.showAlert(formAlert, "تاریخ پایان الزامی است");
+                btn.disabled = false;
+                return;
+            }
         }
 
         const payload = {

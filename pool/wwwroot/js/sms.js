@@ -66,7 +66,7 @@
                 <span class="sms-channel-icon"><i class="bi bi-robot"></i></span>
                 <span class="sms-channel-text">
                     <strong>ربات</strong>
-                    <small>در SocialBots ربات فعال (تلگرام/بله) ثبت نشده</small>
+                    <small>توکن ثبت نشده — <a href="/Subscription/BotToken">ثبت توکن ربات</a></small>
                 </span>
             </label>`;
             return;

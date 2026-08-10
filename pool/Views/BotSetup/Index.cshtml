@@ -1,0 +1,85 @@
+@{
+    ViewData["Title"] = "ثبت توکن ربات";
+    var configured = ViewData["SocialBotsConfigured"] as bool? == true;
+    var registered = ViewData["HasBotRegistered"] as bool? == true;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/bot-setup.css" asp-append-version="true" />
+}
+
+<div class="botsetup-page" data-configured="@(configured ? "1" : "0")" data-registered="@(registered ? "1" : "0")">
+    <div id="botsetupAlert" class="alert d-none mb-3" role="alert"></div>
+
+    @if (!configured)
+    {
+        <div class="admin-card p-4">
+            <h1 class="h5 mb-2">ثبت توکن ربات</h1>
+            <p class="text-muted mb-0">اتصال SocialBots در تنظیمات فعال نیست.</p>
+        </div>
+    }
+    else
+    {
+        <header class="admin-card botsetup-header mb-3">
+            <div>
+                <h1 class="h4 mb-1"><i class="bi bi-key me-1"></i> ثبت توکن ربات</h1>
+                <p class="text-muted small mb-0">توکن ربات بله یا تلگرام را وارد کنید تا مانیتور و ارسال پیام فعال شود.</p>
+            </div>
+        </header>
+
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <div class="admin-card p-4 h-100">
+                    <h2 class="h6 mb-3">فرم ثبت توکن</h2>
+                    <form id="botsetupForm" autocomplete="off">
+                        <div class="mb-3">
+                            <label class="form-label" for="botsetupPlatform">پلتفرم</label>
+                            <select id="botsetupPlatform" class="form-select" required>
+                                <option value="2">بله</option>
+                                <option value="1">تلگرام</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="botsetupName">نام نمایشی ربات</label>
+                            <input id="botsetupName" class="form-control" type="text" maxlength="80" placeholder="مثلاً ربات باشگاه" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="botsetupUsername">نام کاربری (اختیاری)</label>
+                            <input id="botsetupUsername" class="form-control" type="text" maxlength="80" dir="ltr" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="botsetupToken">توکن</label>
+                            <input id="botsetupToken" class="form-control" type="password" maxlength="200" dir="ltr" required />
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="botsetupSubmit">
+                            <i class="bi bi-save me-1"></i> ذخیره توکن
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="admin-card p-4 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h6 mb-0">ربات‌های ثبت‌شده</h2>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="botsetupRefreshList">بروزرسانی</button>
+                    </div>
+                    <div id="botsetupList" class="botsetup-list">
+                        <div class="text-muted small">در حال بارگذاری...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script>
+      window.__BOT_SETUP_URLS = {
+        list: "/BotSetup/List",
+        register: "/BotSetup/Register",
+        self: "/BotSetup"
+      };
+    </script>
+    <script src="~/js/bot-setup.js?v=dual-1" asp-append-version="true"></script>
+}

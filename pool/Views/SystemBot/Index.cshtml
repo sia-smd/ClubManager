@@ -1,0 +1,78 @@
+@{
+    ViewData["Title"] = "ربات سامانه";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/bot-setup.css" asp-append-version="true" />
+}
+
+<div class="container botreq-page">
+    @await Html.PartialAsync("_PageToolbar")
+
+    <div id="sysbotAlert" class="alert d-none mb-3" role="alert"></div>
+
+    <div class="admin-card p-4 mb-3">
+        <header class="mb-3">
+            <h1 class="h5 mb-1">
+                <i class="bi bi-hdd-network me-1"></i>
+                ربات‌های سامانه
+            </h1>
+            <p class="text-muted small mb-0">
+                همه توکن‌های ثبت‌شده را اینجا مدیریت کنید. فقط ربات‌های <strong>فعال</strong> به باشگاه‌ها برای انتخاب نشان داده می‌شوند.
+            </p>
+        </header>
+
+        <div id="sysbotList" class="sysbot-list mb-2">
+            <div class="text-muted small">در حال بارگذاری...</div>
+        </div>
+    </div>
+
+    <div class="admin-card p-4" style="max-width: 720px;">
+        <h2 class="h6 mb-3" id="sysbotFormTitle">افزودن توکن جدید</h2>
+        <form id="sysbotForm" autocomplete="off">
+            <input type="hidden" id="sysbotId" value="" />
+
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" id="sysbotEnabled" checked />
+                <label class="form-check-label" for="sysbotEnabled">بعد از ذخیره برای باشگاه‌ها فعال باشد</label>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="sysbotPlatform">پلتفرم</label>
+                <select id="sysbotPlatform" class="form-select" required>
+                    <option value="2">بله</option>
+                    <option value="1">تلگرام</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="sysbotName">نام نمایشی</label>
+                <input id="sysbotName" class="form-control" maxlength="100" required value="ربات سامانه" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="sysbotUsername">یوزرنیم (اختیاری)</label>
+                <input id="sysbotUsername" class="form-control" maxlength="80" dir="ltr" placeholder="مثلاً BamdadClubBot" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="sysbotToken">توکن کامل</label>
+                <input id="sysbotToken" class="form-control" type="password" maxlength="300" dir="ltr" placeholder="مثلاً 399765541:GXa85_..." />
+                <div class="form-text" id="sysbotTokenHint">توکن کامل شامل عدد قبل از دو نقطه را وارد کنید.</div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary" id="sysbotSave">
+                    <i class="bi bi-save me-1"></i>
+                    ذخیره
+                </button>
+                <button type="button" class="btn btn-outline-secondary d-none" id="sysbotCancelEdit">انصراف از ویرایش</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api-client.js" asp-append-version="true"></script>
+    <script src="~/js/system-bot-admin.js" asp-append-version="true"></script>
+}

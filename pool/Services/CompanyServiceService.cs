@@ -198,26 +198,58 @@ public class CompanyServiceService
             throw new InvalidOperationException("نام پکیج الزامی است");
         if (dto.Price <= 0)
             throw new InvalidOperationException("قیمت پکیج باید بزرگ‌تر از صفر باشد");
+        if (string.IsNullOrWhiteSpace(dto.StartDate))
+            throw new InvalidOperationException("تاریخ شروع پکیج الزامی است");
+
+        var sessionCount = dto.Session ?? 0;
+        if (sessionCount > 0)
+        {
+            ValidateSchedule(dto);
+            return;
+        }
+
         if ((dto.DurationDays ?? 0) <= 0)
             throw new InvalidOperationException("تعداد روز استفاده الزامی است");
-        if (string.IsNullOrWhiteSpace(dto.StartDate) || string.IsNullOrWhiteSpace(dto.EndDate))
-            throw new InvalidOperationException("تاریخ شروع و پایان پکیج الزامی است");
-
-        ValidateSchedule(dto);
+        if (string.IsNullOrWhiteSpace(dto.EndDate))
+            throw new InvalidOperationException("تاریخ پایان پکیج الزامی است");
     }
 
     private static (DateOnly Start, DateOnly End, int DurationDays) ResolveDates(CompanyServiceCreateDto dto)
     {
         var start = DateParseHelper.ParseToDateOnly(dto.StartDate);
-        var end = DateParseHelper.ParseToDateOnly(dto.EndDate, start);
-        if (end < start)
+        var sessionCount = dto.Session ?? 0;
+
+        // پکیج جلسه‌ای: پایان = تاریخ آخرین جلسه (بر اساس روزهای برگزاری)
+        if (sessionCount > 0)
+        {
+            var classDays = (dto.DaysOfWeek ?? [])
+                .Distinct()
+                .Select(d => (DayOfWeek)d)
+                .ToList();
+            if (classDays.Count == 0)
+                throw new InvalidOperationException("برای پکیج جلسه‌ای، روزهای برگزاری کلاس را انتخاب کنید");
+
+            var planned = SessionScheduleHelper.BuildSessionDates(start, sessionCount, classDays);
+            if (planned.Count == 0)
+                throw new InvalidOperationException("امکان محاسبه تاریخ پایان از روی جلسات وجود ندارد");
+
+            var end = planned[^1];
+            var durationDays = Math.Max(1, end.DayNumber - start.DayNumber);
+            return (start, end, durationDays);
+        }
+
+        var durationDaysFallback = dto.DurationDays ?? 0;
+        if (durationDaysFallback > 0)
+        {
+            var end = start.AddDays(durationDaysFallback);
+            return (start, end, durationDaysFallback);
+        }
+
+        var parsedEnd = DateParseHelper.ParseToDateOnly(dto.EndDate, start);
+        if (parsedEnd < start)
             throw new InvalidOperationException("تاریخ پایان باید بعد از تاریخ شروع باشد");
 
-        var durationDays = dto.DurationDays ?? 0;
-        if (durationDays <= 0)
-            durationDays = Math.Max(1, end.DayNumber - start.DayNumber);
-
-        return (start, end, durationDays);
+        return (start, parsedEnd, Math.Max(1, parsedEnd.DayNumber - start.DayNumber));
     }
 
     private static void ValidateSchedule(CompanyServiceCreateDto dto)

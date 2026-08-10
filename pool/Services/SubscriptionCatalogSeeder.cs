@@ -136,22 +136,59 @@ public static class SubscriptionCatalogSeeder
 
     private static async Task EnsureBotCatalogItemAsync(PoolManagerContext db, ILogger? logger)
     {
-        if (await db.SubscriptionCatalogItems.AnyAsync(i => i.ItemType == SubscriptionItemType.Bot))
-            return;
-
-        db.SubscriptionCatalogItems.Add(new SubscriptionCatalogItem
+        // پاکسازی آیتم‌های اشتباه انگلیسی که قبلاً به‌اشتباه seed شده بودند
+        var junk = await db.SubscriptionCatalogItems
+            .Where(i => i.Name == "Robot" || i.Name == "Membership")
+            .ToListAsync();
+        if (junk.Count > 0)
         {
-            Name = "اشتراک ربات بله / تلگرام",
-            Description = "فعال‌سازی ربات اطلاع‌رسانی و مانیتور ربات برای باشگاه",
-            ItemType = SubscriptionItemType.Bot,
-            Quantity = 1,
-            OriginalPrice = 10_000_000,
-            Price = 10_000_000,
-            EnablesBot = true,
-            SortOrder = 50,
-            IsActive = true
-        });
-        await db.SaveChangesAsync();
-        logger?.LogInformation("Seeded Bot subscription catalog item.");
+            foreach (var item in junk)
+                item.IsActive = false;
+            await db.SaveChangesAsync();
+            logger?.LogWarning("Deactivated {Count} junk subscription catalog item(s): Robot/Membership", junk.Count);
+        }
+
+        var botItems = await db.SubscriptionCatalogItems
+            .Where(i => i.ItemType == SubscriptionItemType.Bot)
+            .ToListAsync();
+
+        var good = botItems.FirstOrDefault(i =>
+            i.Name != "Robot" && i.Name != "Membership");
+
+        if (good is null)
+        {
+            db.SubscriptionCatalogItems.Add(new SubscriptionCatalogItem
+            {
+                Name = "اشتراک ربات بله / تلگرام",
+                Description = "فعال‌سازی ربات اطلاع‌رسانی و مانیتور ربات برای باشگاه",
+                ItemType = SubscriptionItemType.Bot,
+                Quantity = 1,
+                OriginalPrice = 10_000_000,
+                Price = 10_000_000,
+                EnablesBot = true,
+                SortOrder = 50,
+                IsActive = true
+            });
+            await db.SaveChangesAsync();
+            logger?.LogInformation("Seeded Bot subscription catalog item.");
+            return;
+        }
+
+        var dirty = false;
+        if (!good.EnablesBot)
+        {
+            good.EnablesBot = true;
+            dirty = true;
+        }
+        if (!good.IsActive)
+        {
+            good.IsActive = true;
+            dirty = true;
+        }
+        if (dirty)
+        {
+            await db.SaveChangesAsync();
+            logger?.LogInformation("Repaired Bot subscription catalog item {Id}.", good.Id);
+        }
     }
 }

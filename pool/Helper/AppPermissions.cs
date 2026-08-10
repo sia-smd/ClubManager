@@ -10,6 +10,7 @@ public static class AppPermissions
     // سوپر ادمین
     public const string ManageClubs = "system.manage_clubs";
     public const string ManageSubscriptionCatalog = "system.manage_subscription_catalog";
+    public const string ManageBotRequests = "system.manage_bot_requests";
 
     // مدیریت باشگاه
     public const string ManageUsers = "club.manage_users";

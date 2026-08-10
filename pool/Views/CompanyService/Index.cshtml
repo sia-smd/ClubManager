@@ -2,10 +2,55 @@
     ViewData["Title"] = "پکیج‌ها";
 }
 
-<div class="container">
+<div class="container packages-page">
     @await Html.PartialAsync("_PageToolbar")
 
-    <div class="admin-card">
+    <div class="admin-card shadow-sm mb-3 user-search-card">
+        <div class="p-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-lg-5">
+                    <label class="form-label small text-muted mb-1" for="pkgSearchInput">جستجوی پکیج</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white">
+                            <i class="bi bi-search text-muted"></i>
+                        </span>
+                        <input type="search"
+                               class="form-control"
+                               id="pkgSearchInput"
+                               placeholder="نام پکیج یا توضیحات..."
+                               autocomplete="off" />
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <label class="form-label small text-muted mb-1" for="pkgSearchStatus">وضعیت</label>
+                    <select id="pkgSearchStatus" class="form-select form-select-sm">
+                        <option value="">همه</option>
+                        <option value="1">فعال</option>
+                        <option value="0">غیرفعال</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <label class="form-label small text-muted mb-1" for="pkgSearchKind">نوع</label>
+                    <select id="pkgSearchKind" class="form-select form-select-sm">
+                        <option value="">همه</option>
+                        <option value="session">جلسه‌ای</option>
+                        <option value="open">روزشمار</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-4 col-lg-3 d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="pkgSearchClear">
+                        پاک کردن
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="pkgSearchReload">
+                        <i class="bi bi-arrow-clockwise"></i> بروزرسانی
+                    </button>
+                </div>
+            </div>
+            <div id="pkgSearchCount" class="small text-muted mt-2 mb-0"></div>
+        </div>
+    </div>
+
+    <div class="admin-card packages-list-card">
         <div id="poolTable"></div>
     </div>
 </div>
@@ -43,9 +88,10 @@
                             <input type="hidden" id="packageStartDate" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label" for="packageEndDisplay">تاریخ پایان</label>
-                            <input type="text" class="form-control" id="packageEndDisplay" autocomplete="off" required />
+                            <label class="form-label" for="packageEndDisplay">تاریخ پایان <span class="text-muted small">(خودکار)</span></label>
+                            <input type="text" class="form-control" id="packageEndDisplay" autocomplete="off" disabled tabindex="-1" />
                             <input type="hidden" id="packageEndDate" />
+                            <div class="form-text" id="packageEndHint">بر اساس تاریخ شروع، تعداد جلسات و روزهای برگزاری محاسبه می‌شود.</div>
                         </div>
                         <div class="col-12" id="classScheduleSection" style="display:none">
                             <hr />
@@ -64,31 +110,47 @@
                                     <input type="time" class="form-control" id="classEndTime" value="09:30" />
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label">مدیریت اساتید</label>
                                     <div id="teacherFormAlert" class="alert alert-danger d-none mb-2 py-2 small"></div>
-                                    <div class="border rounded p-3 bg-light-subtle">
-                                        <div class="row g-2 align-items-end mb-3" id="addTeacherRow">
-                                            <div class="col-md-5">
-                                                <label class="form-label small mb-1" for="newTeacherUserId">استاد</label>
-                                                <select class="form-select" id="newTeacherUserId">
-                                                    <option value="">انتخاب کنید...</option>
-                                                </select>
+                                    <section class="pkg-teacher-panel" aria-labelledby="pkgTeacherTitle">
+                                        <header class="pkg-teacher-panel-head">
+                                            <div class="pkg-teacher-panel-icon" aria-hidden="true">
+                                                <i class="bi bi-person-badge"></i>
                                             </div>
-                                            <div class="col-md-4">
-                                                <label class="form-label small mb-1" for="newTeacherStartDisplay">تاریخ شروع</label>
-                                                <input type="text" class="form-control" id="newTeacherStartDisplay" autocomplete="off" />
-                                                <input type="hidden" id="newTeacherStartDate" />
+                                            <div class="pkg-teacher-panel-copy">
+                                                <h6 class="pkg-teacher-panel-title" id="pkgTeacherTitle">افزودن استاد به کلاس</h6>
+                                                <p class="pkg-teacher-panel-hint mb-0">استاد را انتخاب کنید، تاریخ شروع همکاری را بزنید و به این کلاس اضافه کنید.</p>
                                             </div>
-                                            <div class="col-md-3">
-                                                <button type="button" class="btn btn-primary w-100" id="btnAddTeacher">
-                                                    <i class="bi bi-person-plus"></i> افزودن
-                                                </button>
+                                        </header>
+
+                                        <div class="pkg-teacher-add-box" id="addTeacherRow">
+                                            <div class="row g-2 align-items-end">
+                                                <div class="col-md-5">
+                                                    <label class="form-label small mb-1" for="newTeacherUserId">انتخاب استاد</label>
+                                                    <select class="form-select" id="newTeacherUserId">
+                                                        <option value="">استاد را انتخاب کنید...</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label class="form-label small mb-1" for="newTeacherStartDisplay">تاریخ شروع همکاری</label>
+                                                    <input type="text" class="form-control" id="newTeacherStartDisplay" autocomplete="off" placeholder="مثلاً ۱۴۰۴/۰۵/۲۰" />
+                                                    <input type="hidden" id="newTeacherStartDate" />
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <button type="button" class="btn btn-primary w-100 pkg-teacher-add-btn" id="btnAddTeacher">
+                                                        <i class="bi bi-person-plus-fill"></i>
+                                                        <span>افزودن استاد به کلاس</span>
+                                                    </button>
+                                                </div>
                                             </div>
                                         </div>
-                                        <div id="teachersTableWrap">
-                                            <div class="text-muted small text-center py-2">استادی ثبت نشده</div>
+
+                                        <div class="pkg-teacher-list-head">
+                                            <span>اساتید ثبت‌شده این کلاس</span>
                                         </div>
-                                    </div>
+                                        <div id="teachersTableWrap" class="pkg-teacher-list">
+                                            <div class="text-muted small text-center py-2">هنوز استادی به این کلاس اضافه نشده</div>
+                                        </div>
+                                    </section>
                                 </div>
                             </div>
                         </div>
@@ -137,6 +199,7 @@
 
 @section Styles {
     <link href="~/lib/DatePicker/mds.bs.datetimepicker.style.css" rel="stylesheet" />
+    <link href="~/css/companyservice.css" rel="stylesheet" asp-append-version="true" />
 }
 @section Scripts {
     <script src="~/lib/DatePicker/mds.bs.datetimepicker.js"></script>

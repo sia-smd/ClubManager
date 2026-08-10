@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using pool.Helper;
@@ -90,6 +91,20 @@ public abstract class BaseController : Controller
             return true;
 
         var m = message.ToLowerInvariant();
+        var hasPersian = message.Any(c => c is >= '\u0600' and <= '\u06FF');
+        var looksLikeStack =
+            m.Contains("exception")
+            || m.Contains("stack trace")
+            || m.Contains("hresult")
+            || m.Contains("sqlclient")
+            || m.Contains("entity framework")
+            || m.Contains("system.")
+            || m.Contains(" at ");
+
+        // پیام‌های فارسی کسب‌وکاری را به‌خاطر نام سرویس انگلیسی سانسور نکن
+        if (hasPersian && !looksLikeStack && !message.Contains("://"))
+            return false;
+
         return m.Contains("localhost")
                || m.Contains("127.0.0.1")
                || m.Contains("connection")
@@ -97,15 +112,10 @@ public abstract class BaseController : Controller
                || m.Contains("timeout")
                || m.Contains("socket")
                || m.Contains("httprequest")
-               || m.Contains("exception")
-               || m.Contains("stack trace")
-               || m.Contains("hresult")
-               || m.Contains("sqlclient")
-               || m.Contains("entity framework")
+               || looksLikeStack
                || m.Contains("socialbots")
                || m.Contains("appsettings")
                || m.Contains("username/password")
-               || m.Contains("system.")
                || message.Contains("://");
     }
 

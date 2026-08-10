@@ -238,8 +238,18 @@ window.PoolTable = (function () {
                 }
 
                 const cells = columns.map((col) => {
-                    const cellCls = [col.cellClass, col.align ? `text-${col.align}` : ""].filter(Boolean).join(" ");
-                    return `<td class="${cellCls}">${renderCell(col, row, ctx, tableOptions)}</td>`;
+                    const cellCls = [
+                        col.cellClass,
+                        col.align ? `text-${col.align}` : "",
+                        col.type === "edit" ? "pool-td-actions" : "",
+                        col.type === "index" ? "pool-td-index" : "",
+                        col.type === "status" ? "pool-td-status" : ""
+                    ].filter(Boolean).join(" ");
+                    const label = col.mobileLabel ?? col.title ?? "";
+                    const labelAttr = label
+                        ? ` data-label="${PoolApi.escapeHtml(label)}"`
+                        : "";
+                    return `<td class="${cellCls}"${labelAttr}>${renderCell(col, row, ctx, tableOptions)}</td>`;
                 }).join("");
 
                 return `<tr class="${rowCls.trim()}"${rowStyle}>${cells}</tr>`;

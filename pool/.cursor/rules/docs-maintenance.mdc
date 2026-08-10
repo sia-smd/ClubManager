@@ -1,0 +1,38 @@
+---
+description: Keep ClubManager docs/DEVELOPER.md and docs/AGENT.md updated when making meaningful changes
+alwaysApply: true
+---
+
+# Documentation maintenance (ClubManager / pool)
+
+This repo has two living docs:
+
+| File | Audience |
+|------|----------|
+| `docs/DEVELOPER.md` | Human developer — deep explanation, tables, relationships, complex queries |
+| `docs/AGENT.md` | AI agents — compact project map, hard rules, where to edit |
+
+## When you MUST update them
+
+After changes that affect any of:
+
+- Domain behavior or business rules
+- Database tables / columns / relationships / schema steps
+- Auth, permissions, tenancy
+- Bot/SocialBots contracts (external keys, polling, system bots, `/api/bot`)
+- Public API / important service entry points
+- Config keys or local/prod URLs that agents need
+- Known pitfalls (double replies, build locks, EF translation traps)
+
+Update **both** files when relevant (AGENT = short; DEVELOPER = detailed). If only comments/UI copy change with no behavior shift, skip.
+
+## How to update
+
+1. Patch the affected sections; do not leave stale “Recent decisions” contradicting code.
+2. In `DEVELOPER.md`, keep Persian developer-facing clarity for schema/query notes.
+3. In `AGENT.md`, keep hard rules and cheat sheets accurate for the next session.
+4. Do not create parallel random READMEs for the same content — extend these two.
+
+## At session start (agents)
+
+If the task is non-trivial ClubManager work, read `docs/AGENT.md` first (and `docs/DEVELOPER.md` when touching schema, debt, sessions, or bots).

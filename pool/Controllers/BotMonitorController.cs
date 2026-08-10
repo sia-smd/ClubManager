@@ -11,39 +11,52 @@ public class BotMonitorController : BaseController
 {
     private readonly ISocialBotsApp _bots;
     private readonly CompanySubscriptionAccessor _subscription;
+    private readonly CompanyBotSetupService _botSetup;
 
-    public BotMonitorController(ISocialBotsApp bots, CompanySubscriptionAccessor subscription)
+    public BotMonitorController(
+        ISocialBotsApp bots,
+        CompanySubscriptionAccessor subscription,
+        CompanyBotSetupService botSetup)
     {
         _bots = bots;
         _subscription = subscription;
+        _botSetup = botSetup;
     }
 
     [HttpGet]
     public IActionResult Index() => RedirectToAction(nameof(Telegram));
 
     [HttpGet]
-    public IActionResult Telegram() => PlatformView(platform: 1, title: "تلگرام");
+    public Task<IActionResult> Telegram() => PlatformViewAsync(platform: 1, title: "تلگرام");
 
     [HttpGet]
-    public IActionResult Bale() => PlatformView(platform: 2, title: "بله");
+    public Task<IActionResult> Bale() => PlatformViewAsync(platform: 2, title: "بله");
 
-    private IActionResult PlatformView(int platform, string title)
+    private async Task<IActionResult> PlatformViewAsync(int platform, string title)
     {
         if (!_subscription.HasBot)
             return RedirectToAction("Index", "Home");
 
+        var companyId = this.RequireCompanyId();
+        var registered = await _botSetup.IsRegisteredAsync(companyId);
+        if (!registered)
+            return RedirectToAction("BotToken", "Subscription");
+
         ViewData["SocialBotsConfigured"] = _bots.IsConfigured;
         ViewData["Platform"] = platform;
         ViewData["PlatformTitle"] = title;
-        return TryView(() => View("Index"));
+        return View("Index");
     }
 
     [HttpGet]
     public Task<IActionResult> Bots() =>
         TryApiAsync<object>(async () =>
         {
-            EnsureBotSubscription();
-            var data = await _bots.GetBotsAsync();
+            await EnsureBotSubscriptionAsync();
+            var companyId = this.RequireCompanyId();
+            var (ids, _, _) = await _botSetup.ResolveSendTargetAsync(companyId);
+            var all = await _bots.GetBotsAsync();
+            var data = all.Where(b => ids.Contains(b.Id)).ToList();
             return ApiSuccessResult<object>.Create(data, title: "موفق");
         });
 
@@ -51,7 +64,7 @@ public class BotMonitorController : BaseController
     public Task<IActionResult> Summary(Guid? botId) =>
         TryApiAsync<object>(async () =>
         {
-            EnsureBotSubscription();
+            botId = await EnsureCompanyBotIdAsync(botId);
             var data = await _bots.GetActivitySummaryAsync(botId);
             return ApiSuccessResult<object>.Create(data, title: "موفق");
         });
@@ -69,7 +82,7 @@ public class BotMonitorController : BaseController
         int pageSize = 50) =>
         TryApiAsync<object>(async () =>
         {
-            EnsureBotSubscription();
+            botId = await EnsureCompanyBotIdAsync(botId);
             var data = await _bots.GetActivityAsync(botId, type, from, to, phone, q, linkedOnly, page, pageSize);
             return ApiSuccessResult<object>.Create(data, title: "موفق");
         });
@@ -84,17 +97,39 @@ public class BotMonitorController : BaseController
         int pageSize = 20) =>
         TryApiAsync<object>(async () =>
         {
-            EnsureBotSubscription();
+            await EnsureCompanyBotIdAsync(botId);
             var data = await _bots.GetBotUsersAsync(botId, page, pageSize, phone, q, linkedOnly);
             return ApiSuccessResult<object>.Create(data, title: "موفق");
         });
 
-    private void EnsureBotSubscription()
+    private async Task EnsureBotSubscriptionAsync()
     {
         if (!_subscription.HasBot)
             throw new UserFacingException("اشتراک ربات برای این باشگاه فعال نیست. از بخش اشتراک باشگاه خریداری کنید.");
 
         if (!_bots.IsConfigured)
             throw new UserFacingException(UserErrorMessages.Bot);
+
+        var companyId = this.RequireCompanyId();
+        if (!await _botSetup.IsRegisteredAsync(companyId))
+            throw new UserFacingException("ربات این باشگاه هنوز راه‌اندازی نشده است.");
+    }
+
+    private async Task<Guid?> EnsureCompanyBotIdAsync(Guid? botId)
+    {
+        await EnsureBotSubscriptionAsync();
+        var companyId = this.RequireCompanyId();
+        var (ids, _, _) = await _botSetup.ResolveSendTargetAsync(companyId);
+        if (ids.Count == 0)
+            throw new UserFacingException("ربات این باشگاه هنوز راه‌اندازی نشده است.");
+
+        if (botId is Guid id)
+        {
+            if (!ids.Contains(id))
+                throw new UserFacingException("دسترسی به این ربات مجاز نیست.");
+            return id;
+        }
+
+        return ids[0];
     }
 }

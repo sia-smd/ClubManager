@@ -82,6 +82,10 @@ public partial class PoolManagerContext : DbContext
 
     public virtual DbSet<CompanySubscriptionPurchase> CompanySubscriptionPurchases { get; set; }
 
+    public virtual DbSet<CompanyBotSetup> CompanyBotSetups { get; set; }
+
+    public virtual DbSet<SystemBotSetting> SystemBotSettings { get; set; }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         // Connection string comes from appsettings via Program.cs (AddDbContext).

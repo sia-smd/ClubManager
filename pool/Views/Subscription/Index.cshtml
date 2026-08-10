@@ -97,6 +97,16 @@
             </div>
         }
 
+        <div id="botTokenCta" class="alert alert-danger border-0 shadow-sm mb-4 d-none" role="status">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <strong class="d-block">اشتراک ربات فعال شد — توکن ثبت نشده</strong>
+                    <span class="small">تا وقتی توکن را ثبت نکنید، مانیتور و ارسال پیام ربات کار نمی‌کند.</span>
+                </div>
+                <a class="btn btn-sm btn-light" href="/Subscription/BotToken">ثبت توکن ربات</a>
+            </div>
+        </div>
+
         <!-- Plans -->
         <section class="sub-section">
             <div class="sub-section-head">
@@ -185,4 +195,21 @@
 @section Scripts {
     <script src="~/js/api-client.js" asp-append-version="true"></script>
     <script src="~/js/subscription.js" asp-append-version="true"></script>
+    <script>
+        // اگر اسکریپت اصلی لود نشد، صفحه روی اسپینر نماند
+        setTimeout(function () {
+            var loading = document.getElementById("pageLoading");
+            var content = document.getElementById("pageContent");
+            if (loading && content && !loading.classList.contains("d-none") && content.classList.contains("d-none")) {
+                loading.classList.add("d-none");
+                content.classList.remove("d-none");
+                var alertEl = document.getElementById("subscriptionAlert");
+                if (alertEl) {
+                    alertEl.textContent = "بارگذاری کامل نشد. صفحه را یک‌بار رفرش کنید (Ctrl+F5).";
+                    alertEl.className = "alert alert-warning sub-toast-alert";
+                    alertEl.classList.remove("d-none");
+                }
+            }
+        }, 8000);
+    </script>
 }

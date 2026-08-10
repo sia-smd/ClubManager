@@ -31,7 +31,8 @@ public class MembershipGateMiddleware
         var controller = context.Request.RouteValues["controller"]?.ToString() ?? "";
 
         if (controller.Equals("Auth", StringComparison.OrdinalIgnoreCase)
-            || controller.Equals("Subscription", StringComparison.OrdinalIgnoreCase))
+            || controller.Equals("Subscription", StringComparison.OrdinalIgnoreCase)
+            || controller.Equals("BotSetup", StringComparison.OrdinalIgnoreCase))
         {
             await _next(context);
             return;
