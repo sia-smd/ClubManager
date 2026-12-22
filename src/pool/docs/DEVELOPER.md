@@ -1,6 +1,6 @@
 # ClubManager (pool) — راهنمای توسعه‌دهنده
 
-> سند فنی برای developer. مسیر پروژه: `E:\pool\ClubManager\pool`  
+> سند فنی برای developer. مسیر پروژه: `E:\pool\ClubManager\src\pool`
 > SocialBots embed: `E:\SocialBots\bots\src\SocialBots.Infrastructure`  
 > هر تغییر معماری / دامنه / جدول / قرارداد API باید این فایل را هم به‌روز کند.
 
@@ -348,3 +348,20 @@ CLI مفید:
 ---
 
 *آخرین به‌روزرسانی محتوایی مرتبط با: پکیج‌های جلسه‌ای، SystemBot چندتوکنی، dedupe polling ربات، فیلتر/pagination پکیج‌ها.*
+
+
+## Club domains and subdomains
+
+- SuperAdmin can set multiple full hostnames in Company create/edit (one per line), e.g. `club.example.ir` and `myclub.ir`. Empty domains keep the shared-host workflow.
+- `CompanyDomain` stores normalized lowercase IDN ASCII hostnames; Host is the primary key, globally unique even for inactive clubs. No automatic www aliases or wildcard matching.
+- `CompanyHostMiddleware` resolves exact Request.Host matches before authentication; unknown or inactive club hosts return 404. `CompanyTenantMiddleware` rejects an authenticated club session belonging to another host tenant, including Auth endpoints. SuperAdmin retains system access.
+- Login company lists, pending company selection, and company switching are restricted to the host tenant. On shared hosts the existing multi-company workflow remains available.
+- Configure `Tenancy:SharedHosts` (JSON array, or `Tenancy__SharedHosts__0`, etc.). Defaults: `poolmanager.bamdad.co`, `localhost`, `127.0.0.1`, `::1`. Explicit configuration replaces defaults. Shared hosts cannot be assigned to clubs.
+- Deployment: point each domain/subdomain DNS at the server, configure the web-server/reverse-proxy host binding and TLS certificate, and preserve the original Host header. Do not configure a shared cookie Domain; logins on different hostnames are independent. If AllowedHosts is restricted, include all permitted hosts there too.
+- Schema startup step `CompanyDomain.Create` adds the table/index idempotently; no EF migration is required. DNS, TLS and server bindings are managed outside the application. No automatic domain ownership verification or certificate provisioning is performed.
+
+## Repository layout
+
+- `src/pool/`: application source and application-local docs.
+- `tests/`: reserved for future tests; currently empty.
+- `pool.sln`: repository-root solution with src/tests solution folders.

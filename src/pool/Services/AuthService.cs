@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using pool.Helper;
 using pool.Models;
@@ -15,17 +15,20 @@ public class AuthService
     private readonly PoolManagerContext _db;
     private readonly CompanySubscriptionService _subscriptionService;
     private readonly PermissionService _permissionService;
+    private readonly CompanyHostContext _tenant;
 
     public AuthService(
         IHttpContextAccessor httpContextAccessor,
         PoolManagerContext db,
         CompanySubscriptionService subscriptionService,
-        PermissionService permissionService)
+        PermissionService permissionService,
+        CompanyHostContext tenant)
     {
         _httpContextAccessor = httpContextAccessor;
         _db = db;
         _subscriptionService = subscriptionService;
         _permissionService = permissionService;
+        _tenant = tenant;
     }
 
     public async Task<LoginAttemptResult> LoginAsync(string username, string password)
@@ -127,6 +130,8 @@ public class AuthService
 
     public async Task<LoginResult?> CompleteLoginWithCompanyAsync(int companyId)
     {
+        if (_tenant.CompanyId is int hostCompanyId && hostCompanyId != companyId)
+            return null;
         var httpContext = _httpContextAccessor.HttpContext;
         if (httpContext is null)
             return null;
@@ -208,6 +213,7 @@ public class AuthService
             from r in roleGroup.DefaultIfEmpty()
             where uc.UserId == userId
                   && uc.IsActive
+                  && (_tenant.CompanyId == null || uc.CompanyId == _tenant.CompanyId)
                   && (c == null || c.IsActive != false)
             orderby c != null ? c.CompanyName : null
             select new LoginCompanyOptionDto
@@ -231,6 +237,8 @@ public class AuthService
 
     public async Task<LoginResult?> SwitchCompanyAsync(int userId, int companyId)
     {
+        if (_tenant.CompanyId is int hostCompanyId && hostCompanyId != companyId)
+            return null;
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.IsActive != false);
         if (user is null)
             return null;

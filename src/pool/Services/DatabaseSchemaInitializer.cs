@@ -49,6 +49,17 @@ public static class DatabaseSchemaInitializer
 
     private static readonly (string Name, string Sql)[] MigrationSteps =
     [
+        ("CompanyDomain.Create", """
+            IF OBJECT_ID(N'dbo.CompanyDomain', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.CompanyDomain (
+                    Host VARCHAR(253) NOT NULL CONSTRAINT PK_CompanyDomain PRIMARY KEY,
+                    CompanyId INT NOT NULL,
+                    CONSTRAINT FK_CompanyDomain_Company FOREIGN KEY (CompanyId) REFERENCES dbo.Company(Id)
+                );
+                CREATE INDEX IX_CompanyDomain_CompanyId ON dbo.CompanyDomain(CompanyId);
+            END
+            """),
         ("Credit.CustomerUserId", """
             IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Credit') AND name = 'CustomerUserId')
                 ALTER TABLE dbo.Credit ADD CustomerUserId INT NULL;

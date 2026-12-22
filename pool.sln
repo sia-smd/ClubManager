@@ -1,9 +1,13 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.13.35931.197 d17.13
+VisualStudioVersion = 17.13.35931.197
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "pool", "pool\pool.csproj", "{C09E1CC2-6099-4836-8C05-D96EB4C523B7}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "pool", "src\pool\pool.csproj", "{C09E1CC2-6099-4836-8C05-D96EB4C523B7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{411B9CB3-AEF9-44D1-B945-72411E37DB01}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -18,6 +22,9 @@ Global
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{C09E1CC2-6099-4836-8C05-D96EB4C523B7} = {411B9CB3-AEF9-44D1-B945-72411E37DB01}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {A122AB49-7C45-42FE-9B22-25E309E3D1CC}

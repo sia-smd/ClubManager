@@ -14,7 +14,7 @@ public sealed class CompanyTenantMiddleware
 
     public CompanyTenantMiddleware(RequestDelegate next) => _next = next;
 
-    public async Task InvokeAsync(HttpContext context, PoolManagerContext db)
+    public async Task InvokeAsync(HttpContext context, PoolManagerContext db, pool.Services.CompanyHostContext tenant)
     {
         if (context.User.Identity?.IsAuthenticated != true)
         {
@@ -25,6 +25,12 @@ public sealed class CompanyTenantMiddleware
         if (AdminClaims.IsSuperAdmin(context.User))
         {
             await _next(context);
+            return;
+        }
+
+        if (tenant.CompanyId is int hostCompanyId && context.User.GetCompanyId() != hostCompanyId)
+        {
+            await RejectAsync(context, "نشست ورود متعلق به این باشگاه نیست. دوباره وارد شوید.");
             return;
         }
 

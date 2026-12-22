@@ -11,6 +11,7 @@ namespace pool.Services;
 public class CompanyAdminService
 {
     private readonly PoolManagerContext _db;
+    private readonly IConfiguration _config;
     private readonly ChatIntegrationService _chat;
     private readonly CompanySubscriptionService _subscriptionService;
     private readonly SubscriptionOptions _subscriptionOptions;
@@ -18,12 +19,14 @@ public class CompanyAdminService
 
     public CompanyAdminService(
         PoolManagerContext db,
+        IConfiguration config,
         ChatIntegrationService chat,
         CompanySubscriptionService subscriptionService,
         IOptions<SubscriptionOptions> subscriptionOptions,
         ILogger<CompanyAdminService> logger)
     {
         _db = db;
+        _config = config;
         _chat = chat;
         _subscriptionService = subscriptionService;
         _subscriptionOptions = subscriptionOptions.Value;
@@ -47,6 +50,7 @@ public class CompanyAdminService
                 Phone = c.Phone,
                 Address = c.Address,
                 Description = c.Description,
+                Domains = _db.CompanyDomains.Where(d => d.CompanyId == c.Id).Select(d => d.Host).ToList(),
                 IsActive = c.IsActive ?? false,
                 ChatChannelId = c.ChatChannelId,
                 DailyDeductionRate = _db.CompanySubscriptions
@@ -89,6 +93,7 @@ public class CompanyAdminService
 
     public async Task<CompanyListItemDto> CreateAsync(CompanyCreateDto dto, int createdByUserId)
     {
+        var hosts = await CompanyHostContext.ValidateAsync(dto.Domains, 0, _db, _config);
         var name = dto.CompanyName.Trim();
         if (string.IsNullOrWhiteSpace(name))
             throw new InvalidOperationException("نام باشگاه الزامی است");
@@ -124,6 +129,8 @@ public class CompanyAdminService
 
             _db.Companies.Add(entity);
             await _db.SaveChangesAsync();
+
+            _db.CompanyDomains.AddRange(hosts.Select(host => new CompanyDomain { Host = host, CompanyId = entity.Id }));
 
             var unitId = await UnitIdHelper.AllocateNextIdAsync(_db);
             _db.Units.Add(new Unit
@@ -193,6 +200,12 @@ public class CompanyAdminService
 
         var entity = await _db.Companies.FirstOrDefaultAsync(c => c.Id == dto.Id)
             ?? throw new InvalidOperationException("باشگاه یافت نشد");
+
+        var hosts = await CompanyHostContext.ValidateAsync(dto.Domains, dto.Id, _db, _config);
+        var existingDomains = await _db.CompanyDomains.Where(d => d.CompanyId == dto.Id).ToListAsync();
+        _db.CompanyDomains.RemoveRange(existingDomains.Where(d => !hosts.Contains(d.Host)));
+        _db.CompanyDomains.AddRange(hosts.Where(h => !existingDomains.Any(d => d.Host == h))
+            .Select(h => new CompanyDomain { Host = h, CompanyId = dto.Id }));
 
         entity.CompanyName = dto.CompanyName.Trim();
         entity.Description = dto.Description?.Trim();

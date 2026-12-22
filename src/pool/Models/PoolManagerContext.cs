@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using pool.Helper;
@@ -25,6 +25,8 @@ public partial class PoolManagerContext : DbContext
     public virtual DbSet<ChatSyncJob> ChatSyncJobs { get; set; }
 
     public virtual DbSet<Company> Companies { get; set; }
+
+    public DbSet<CompanyDomain> CompanyDomains { get; set; }
 
     public virtual DbSet<CompanyService> CompanyServices { get; set; }
 

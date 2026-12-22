@@ -9,6 +9,7 @@ public class CompanyListItemDto
     public string? Phone { get; set; }
     public string? Address { get; set; }
     public string? Description { get; set; }
+    public List<string> Domains { get; set; } = [];
     public bool IsActive { get; set; }
     public string? ChatChannelId { get; set; }
     public decimal DailyDeductionRate { get; set; }
@@ -28,6 +29,7 @@ public class CompanyCreateDto
     public string? Phone { get; set; }
     public string? Address { get; set; }
     public string? Description { get; set; }
+    public List<string> Domains { get; set; } = [];
     public bool IsActive { get; set; } = true;
     public decimal DailyDeductionRate { get; set; }
 

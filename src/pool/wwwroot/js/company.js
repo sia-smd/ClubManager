@@ -37,6 +37,7 @@
             phone: item.phone ?? item.Phone ?? "",
             address: item.address ?? item.Address ?? "",
             description: item.description ?? item.Description ?? "",
+            domains: item.domains ?? item.Domains ?? [],
             isActive: item.isActive ?? item.IsActive,
             chatChannelId: item.chatChannelId ?? item.ChatChannelId ?? "",
             dailyDeductionRate: item.dailyDeductionRate ?? item.DailyDeductionRate ?? 0,
@@ -70,6 +71,7 @@
     const tableColumns = [
         PoolTable.col.index(),
         PoolTable.col.text("companyName", "نام باشگاه"),
+        { title: "دامنه‌ها", render: row => row.domains.map(host => `<div dir="ltr">${PoolApi.escapeHtml(host)}</div>`).join("") || "—" },
         {
             title: "مدیر باشگاه",
             render: (row) => adminCell(row)
@@ -110,6 +112,7 @@
                 phone: row.phone || null,
                 address: row.address || null,
                 description: row.description || null,
+                domains: row.domains || [],
                 dailyDeductionRate: row.dailyDeductionRate || 0,
                 isActive
             })
@@ -142,6 +145,7 @@
         document.getElementById("phone").value = item?.phone || "";
         document.getElementById("address").value = item?.address || "";
         document.getElementById("description").value = item?.description || "";
+        document.getElementById("domains").value = (item?.domains || []).join("\n");
         document.getElementById("dailyDeductionRate").value = item?.dailyDeductionRate
             ? PoolApi.formatMoney(item.dailyDeductionRate, { forInput: true })
             : "";
@@ -180,6 +184,7 @@
         const dailyRateRaw = PoolApi.parseMoney(document.getElementById("dailyDeductionRate")?.value);
         const payload = {
             companyName: document.getElementById("companyName").value.trim(),
+            domains: document.getElementById("domains").value.split(/[\s,،]+/).filter(Boolean),
             phone: document.getElementById("phone").value.trim() || null,
             address: document.getElementById("address").value.trim() || null,
             description: document.getElementById("description").value.trim() || null,

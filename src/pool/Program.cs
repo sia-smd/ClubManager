@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using pool.Configuration;
 using pool.Helper;
@@ -37,6 +37,7 @@ builder.Services.AddScoped<DiscountSiteService>();
 builder.Services.AddScoped<TypeServiceService>();
 builder.Services.AddScoped<CompanyServiceService>();
 builder.Services.AddScoped<CompanyAdminService>();
+builder.Services.AddScoped<CompanyHostContext>();
 builder.Services.AddScoped<CreditService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<UserSessionService>();
@@ -228,6 +229,8 @@ else
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+
+app.UseMiddleware<pool.Middleware.CompanyHostMiddleware>();
 
 app.UseRouting();
 
